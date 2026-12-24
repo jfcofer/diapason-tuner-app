@@ -1,6 +1,6 @@
 # 0040 — The callback's front end crosses a ring of small blocks to a thread-less analyzer
 
-**Status:** Accepted · 2026-12-24
+**Status:** Accepted · 2026-12-24 · in part superseded by [0041](0041-analysis-thread.md)
 
 ## Context
 
