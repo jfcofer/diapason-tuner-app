@@ -7,7 +7,7 @@ owner: unassigned
 created: 2026-11-01
 ---
 
-**Blocked on phone recordings of these instruments, and on `T-035`** (re-scoped 2026-11-02). `T-026` shows a guitar through a
+**Blocked on phone recordings of these instruments** (re-scoped 2026-11-02). `adr/0037` says how they come in. `T-026` shows a guitar through a
 phone failing in ways no library recording did, with its first two partials balanced differently (up to 17 dB on
 G3). A budget set from libraries alone would promise nothing, so these budgets need phone takes as well.
 
