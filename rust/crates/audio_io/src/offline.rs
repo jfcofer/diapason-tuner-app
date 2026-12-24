@@ -124,6 +124,7 @@ impl OfflineBackend {
                 frames: block,
                 sample_rate: stream.config.sample_rate,
                 input_channels,
+                input_frames: if input_channels == 0 { 0 } else { block },
                 output_channels,
                 timestamp,
             };
@@ -300,6 +301,10 @@ mod tests {
         FrozenHostClock,
         /// The callback is told a different rate from the one the backend reports granting.
         MisreportedRate,
+        /// Every block claims a microphone frame more than it holds.
+        OverstatedInput,
+        /// Half of every block is said to be padding, and is not silent.
+        LoudPadding,
     }
 
     /// `OfflineBackend` with one [`Fault`] injected: the suite's own negative tests.
@@ -320,6 +325,12 @@ mod tests {
                 Fault::EndStamped => info.timestamp.frame += info.frames as u64,
                 Fault::FrozenHostClock => info.timestamp.host_time_ns = 0,
                 Fault::MisreportedRate => info.sample_rate += 1,
+                Fault::OverstatedInput => info.input_frames += 1,
+                Fault::LoudPadding => {
+                    info.input_frames /= 2;
+                    let loud = [0.5; CONFIG.max_block_frames];
+                    return self.inner.process(&loud[..input.len()], output, &info);
+                }
                 Fault::StuckTimestamp => {}
             }
             self.inner.process(input, output, &info);
@@ -418,6 +429,18 @@ mod tests {
     #[should_panic(expected = "callback sample rate disagrees")]
     fn the_suite_rejects_a_misreported_sample_rate() {
         run_faulty(Fault::MisreportedRate);
+    }
+
+    #[test]
+    #[should_panic(expected = "claims more microphone frames than it holds")]
+    fn the_suite_rejects_overstated_input() {
+        run_faulty(Fault::OverstatedInput);
+    }
+
+    #[test]
+    #[should_panic(expected = "padding that is not silence")]
+    fn the_suite_rejects_padding_that_is_not_silent() {
+        run_faulty(Fault::LoudPadding);
     }
 
     #[test]

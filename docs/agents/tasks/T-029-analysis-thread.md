@@ -1,9 +1,9 @@
 ---
 id: T-029
 title: Give the analyzer a thread, and rebuild it with every stream
-status: todo
+status: in-progress
 milestone: M3
-owner: unassigned
+owner: claude
 created: 2026-11-01
 ---
 
@@ -53,5 +53,15 @@ Read: `docs/adr/0022`, `rust/crates/session/src/{driver,supervisor}.rs`, `docs/A
 The FFI and Dart (`T-030`). Low-power mode's 20 Hz (L9, M3).
 
 ## Implementation notes
+
+**Plan approved by the owner, 2026-12-24,** with `T-030` in the same PR. Owner's decision on the open rate question: ask AAudio for
+48 kHz, only on a phone whose native rate the tuner cannot analyse.
+
+- **The underrun criterion is met by skipping the padding, not by a gap** (deviation from Context). A short AAudio read loses nothing:
+  the late samples come first in the next read. Only the zeros `read_input` inserts are wrong.
+- **The wait is not a quarter of a burst** (deviation): 5 ms on the Redmi would break Mid's 110 ms row. It rests three quarters of a
+  burst after taking blocks, then looks every 1 ms.
+- **The analyzer runs the lock,** against `dsp::note::nearest`, because Dart sees 60 of the 400 frames a second.
+- Commits: underruns → lock and settings → thread, `epoch`, cadence → 48 kHz request → Dart stream (`T-030`) → docs.
 
 ## Verification performed

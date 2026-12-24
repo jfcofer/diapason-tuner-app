@@ -16,10 +16,12 @@ pub(crate) const RING_BLOCKS: usize = 128;
 /// Consecutive samples of the first input channel, through the front end.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Block {
-    /// The stream frame of the first sample. A block that does not start where the last one ended
-    /// follows a gap, because the ring was full. Input the microphone failed to deliver is no gap here:
-    /// the backend pads it with silence and the frames go on (`T-029`).
+    /// The stream frame of the first sample: its time on the audio clock.
     pub(crate) frame: u64,
+    /// How many samples the microphone had delivered before the first one. A block that does not start
+    /// where the last one ended follows a gap, because the ring was full. The microphone being late is
+    /// no gap: the stream clock goes on, and the samples join (`docs/adr/0041`).
+    pub(crate) position: u64,
     /// The rate the stream ran at, one of [`SUPPORTED_RATES`].
     pub(crate) rate: u32,
     /// The gate's state after these samples.
@@ -29,7 +31,8 @@ pub(crate) struct Block {
 }
 
 impl Block {
-    /// The samples it carries.
+    /// The samples it carries. None if the microphone delivered nothing in that callback, which the
+    /// consumer still has to hear about: a microphone that stays silent ends the reading.
     pub(crate) fn samples(&self) -> &[f32] {
         self.samples.get(..usize::from(self.len)).unwrap_or(&[])
     }
@@ -42,6 +45,8 @@ pub(crate) struct Tap {
     fronts: [(u32, Front); SUPPORTED_RATES.len()],
     blocks: rtrb::Producer<Block>,
     unpitched: triple_buffer::Output<bool>,
+    /// Samples the microphone has delivered so far.
+    position: u64,
     dropped: u64,
 }
 
@@ -58,6 +63,7 @@ impl Tap {
             fronts: [(low, front(low)?), (high, front(high)?)],
             blocks,
             unpitched,
+            position: 0,
             dropped: 0,
         })
     }
@@ -67,8 +73,9 @@ impl Tap {
         self.dropped
     }
 
-    /// Pass the first channel of `input` through the front end and across the ring. A full ring drops
-    /// the newest block and counts it: waiting is not an option here, and the consumer sees the gap.
+    /// Pass the first channel of what the microphone delivered through the front end and across the
+    /// ring, and none of the silence a late one was padded with. A full ring drops the newest block and
+    /// counts it: waiting is not an option here, and the consumer sees the gap.
     ///
     /// `false` if nothing could be analysed: no input, or a rate the tuner's chain does not support.
     pub(crate) fn push(&mut self, input: &[f32], info: &CallbackInfo) -> bool {
@@ -81,7 +88,21 @@ impl Tap {
         }
         front.set_unpitched(*self.unpitched.read());
         let mut frame = info.timestamp.frame;
-        for chunk in input.chunks(BLOCK_SAMPLES * info.input_channels) {
+        let delivered = input
+            .get(..info.input_frames * info.input_channels)
+            .unwrap_or(input);
+        if delivered.is_empty() {
+            // Not counted if the ring is full: it carries no sound to lose.
+            let _ = self.blocks.push(Block {
+                frame,
+                position: self.position,
+                rate,
+                gate: front.gate().state(),
+                len: 0,
+                samples: [0.0; BLOCK_SAMPLES],
+            });
+        }
+        for chunk in delivered.chunks(BLOCK_SAMPLES * info.input_channels) {
             let mut samples = [0.0; BLOCK_SAMPLES];
             let mut len = 0_u16;
             let first_channel = chunk.iter().step_by(info.input_channels);
@@ -95,6 +116,7 @@ impl Tap {
             let gate = front.process(filled);
             let block = Block {
                 frame,
+                position: self.position,
                 rate,
                 gate,
                 len,
@@ -105,6 +127,7 @@ impl Tap {
                 self.dropped += 1;
             }
             frame += u64::from(len);
+            self.position += u64::from(len);
         }
         true
     }

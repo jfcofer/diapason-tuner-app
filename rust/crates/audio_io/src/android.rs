@@ -458,13 +458,20 @@ impl CallbackState {
         for block in output.chunks_mut(max_block_frames * output_channels) {
             let frames = block.len() / output_channels;
             let input = &mut self.input_buffer[..frames * input_channels];
-            if let Some(stream) = &self.input {
-                match read_input(stream, input, frames) {
-                    Input::Full => {}
-                    Input::Short(_) => self.shared.handle.record_input_underrun(),
-                    Input::Broken => self.shared.handle.mark_disconnected(),
-                }
-            }
+            let input_frames = match &self.input {
+                None => 0,
+                Some(stream) => match read_input(stream, input, frames) {
+                    Input::Full => frames,
+                    Input::Short(got) => {
+                        self.shared.handle.record_input_underrun();
+                        got
+                    }
+                    Input::Broken => {
+                        self.shared.handle.mark_disconnected();
+                        0
+                    }
+                },
+            };
             // When the block's first frame reaches the speaker (AUDIO_ENGINE.md §6), extrapolated
             // from the frame AAudio last reported as presented. Until it has presented one, the
             // best estimate is when the block is rendered. Kept strictly rising either way.
@@ -482,6 +489,7 @@ impl CallbackState {
                 frames,
                 sample_rate,
                 input_channels,
+                input_frames,
                 output_channels,
                 timestamp,
             };
@@ -541,7 +549,8 @@ fn presentation_anchor(stream: *mut aaudio::AAudioStream) -> Option<Anchor> {
 enum Input {
     /// Every frame asked for.
     Full,
-    /// Fewer frames than asked for, this many; the rest is silence.
+    /// Fewer frames than asked for, this many; the rest is silence. Nothing is lost: AAudio keeps what
+    /// it has not handed over, and the next read starts there.
     Short(usize),
     /// The input stream failed, typically because the microphone went away. All silence.
     Broken,
