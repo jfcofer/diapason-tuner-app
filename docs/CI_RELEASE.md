@@ -29,10 +29,14 @@ GNU grep) and relies on the action installing the pins by construction.
 **Supply chain.** Third-party actions are pinned by commit SHA with the release in a comment;
 `permissions: contents: read` at the top. Dependabot (`.github/dependabot.yml`) proposes weekly
 grouped bumps for actions, Cargo and pub; toolchain pins and flutter_rust_bridge are excluded,
-because those move only with an ADR.
+because those move only with an ADR. `.github/workflows/advisories.yml` runs `just deny` on `main`
+every Monday: an advisory or a yanked crate turns `main` red with no commit to show it. GitHub stops
+scheduled runs in a public repository after 60 days without activity.
 
 Caching: `Swatinem/rust-cache` (registry, `target/`, and `~/.cargo/bin`, so the FRB codegen install
-is a no-op when warm) and flutter-action's SDK and pub caches.
+is a no-op when warm), flutter-action's SDK and pub caches, Gradle's downloads for `build-android`,
+and the ktfmt jar, which is verified against its pinned hash either way. The last two are there because
+Maven Central rate-limits shared runners.
 
 ## 2. Flavours
 

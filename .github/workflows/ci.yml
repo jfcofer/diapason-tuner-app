@@ -116,6 +116,7 @@ jobs:
         with:
           flutter: "true"
           java: "true"
+          gradle-cache: "true"
           rust: "true"
           android-ndk: "true"
       - run: just deps   # pub get + Dart codegen

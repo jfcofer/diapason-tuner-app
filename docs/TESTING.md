@@ -37,7 +37,7 @@ deterministic the test must be.
   index. Zero tolerance — this test exists to make drift impossible to reintroduce.
 - **Benches**: criterion, in `rust/crates/dsp/benches/`. `just bench` fails a regression over 10 %
   against the baseline `tools/bench-compare.sh` names; how it is recorded is in that script.
-- `miri` runs over `ffi` and `audio_io` unsafe blocks in a weekly CI job, not on every PR.
+- `miri` over the `unsafe` blocks is planned, not running: `CI_RELEASE.md` §1 says why.
 
 ## 3. Dart
 

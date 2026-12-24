@@ -11,6 +11,9 @@ inputs:
   java:
     description: Install the pinned Temurin JDK.
     default: "false"
+  gradle-cache:
+    description: Keep Gradle's downloads between runs, for a job that runs Gradle. Requires java.
+    default: "false"
   rust:
     description: Install the Rust toolchain rust-toolchain.toml names, with its components and targets.
     default: "false"
@@ -40,6 +43,7 @@ runs:
       shell: bash
       run: |
         set -a; . tools/versions.env; set +a
+        . tools/jvm.sh
         {
           echo "flutter=$FLUTTER_VERSION"
           echo "java=$JAVA_MAJOR"
@@ -47,6 +51,8 @@ runs:
           echo "frb=$FRB_VERSION"
           echo "actionlint=$ACTIONLINT_VERSION"
           echo "xcodeproj=$XCODEPROJ_VERSION"
+          echo "ktfmt-jar=$(ktfmt_jar)"
+          echo "ktfmt-key=ktfmt-$KTFMT_VERSION-$KTFMT_SHA256"
         } >> "$GITHUB_OUTPUT"
 
     - if: inputs.flutter == 'true'
@@ -61,6 +67,8 @@ runs:
       with:
         distribution: temurin
         java-version: ${{ steps.pins.outputs.java }}
+        # Maven Central answers shared runners with 429 often enough to fail a build (T-037).
+        cache: ${{ inputs.gradle-cache == 'true' && 'gradle' || '' }}
 
     # With no arguments rustup installs what rust-toolchain.toml names: the exact version, its
     # components and every cross-compile target. CI cannot pick a different compiler.
@@ -106,7 +114,14 @@ runs:
         VERSION: ${{ steps.pins.outputs.xcodeproj }}
       run: gem install --user-install --no-document xcodeproj -v "$VERSION"
 
-    # The same script `just setup` runs: it verifies the jar against the pinned SHA-256.
+    - if: inputs.ktfmt == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.pins.outputs.ktfmt-jar }}
+        key: ${{ steps.pins.outputs.ktfmt-key }}
+
+    # The same script `just setup` runs. It verifies the jar against the pinned SHA-256, cached or
+    # downloaded.
     - if: inputs.ktfmt == 'true'
       shell: bash
       run: tools/ktfmt.sh install
