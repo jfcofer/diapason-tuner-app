@@ -23,7 +23,9 @@ REMOTE=/data/local/tmp/diapason-bench
 # docs/AUDIO_ENGINE.md §1, the frame-cost and CPU rows.
 FRAME_TARGET_NS=1500000 FRAME_FAIL_NS=4000000
 CPU_TARGET_PERCENT=8 CPU_FAIL_PERCENT=15
-# chain/analysis, chord and strum each take one 10 ms block (benches/chain.rs).
+# The callback row is a share of one burst's period. chain/front is only the tuner's part of it.
+CALLBACK_TARGET_PERCENT=15 CALLBACK_FAIL_PERCENT=40
+# chain/front, analysis, chord, strum and weak each take one 10 ms block (benches/chain.rs).
 BLOCK_NS=10000000
 
 cannot() { echo "✗ $1" >&2; exit 2; }
@@ -161,11 +163,12 @@ for id in chain/frame/low chain/frame/mid chain/frame/high nsdf/4096; do
         "$(awk -v n="$FRAME_TARGET_NS" 'BEGIN { print n / 1000000 }')" \
         "$(awk -v n="$FRAME_FAIL_NS" 'BEGIN { print n / 1000000 }')" ms
 done
-for id in chain/analysis chain/chord chain/strum chain/weak; do
+for id in chain/front chain/analysis chain/chord chain/strum chain/weak; do
+    target="$CPU_TARGET_PERCENT" fail="$CPU_FAIL_PERCENT"
+    [[ "$id" == chain/front ]] && target="$CALLBACK_TARGET_PERCENT" fail="$CALLBACK_FAIL_PERCENT"
     ns="$(jq -r --arg s "$little" --arg id "$id" '.[$s][$id] // empty' <<<"$medians")"
     [[ -n "$ns" ]] || cannot "no result for $id"
-    judge "$id" "$(awk -v n="$ns" -v b="$BLOCK_NS" 'BEGIN { print 100 * n / b }')" \
-        "$CPU_TARGET_PERCENT" "$CPU_FAIL_PERCENT" %
+    judge "$id" "$(awk -v n="$ns" -v b="$BLOCK_NS" 'BEGIN { print 100 * n / b }')" "$target" "$fail" %
 done
 
 echo
