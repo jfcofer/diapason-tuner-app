@@ -269,8 +269,8 @@ fn run<B: AudioBackend>(
             }
         }
         // A request or a tick may have opened a stream, and its ring is already filling.
-        if let Some(feed) = supervisor.take_feed() {
-            analysis.listen(feed);
+        if let Some(analyzer) = supervisor.take_analyzer() {
+            analysis.listen(analyzer);
         }
         if supervisor.listening()
             && cadence.reading_due(started.elapsed())

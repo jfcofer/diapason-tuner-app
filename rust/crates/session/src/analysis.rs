@@ -3,41 +3,25 @@
 use std::io;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use diapason_engine::{Analyzer, WAKE_SECONDS};
 
-/// How often the thread looks for input once a burst is due.
+/// How long the thread waits between two looks at the ring: a line of the latency ledger
+/// (`docs/AUDIO_ENGINE.md` §1).
+///
+/// It has to look, because the callback may wake nothing (`AGENTS.md` §6), and it looks all the time,
+/// because nothing says when the next block is due: the Redmi cuts each burst in two, at a point that
+/// moves (`docs/adr/0041`).
 fn look() -> Duration {
     Duration::from_secs_f64(WAKE_SECONDS)
-}
-
-/// One stream's analyzer, on its way to the thread.
-pub(crate) struct Feed {
-    pub(crate) analyzer: Analyzer,
-    /// How long the device takes to play one burst, so how often input arrives. Zero if unknown.
-    pub(crate) burst: Duration,
-}
-
-impl Feed {
-    /// How long after one look to look again. The callback may wake nothing (`AGENTS.md` §6), so the
-    /// thread has to look. Right after a burst there is nothing to find for most of the next one, and
-    /// then it looks often enough that a block waits at most [`look`]: a line of the latency ledger
-    /// (`docs/AUDIO_ENGINE.md` §1).
-    fn rest(&self, took: bool) -> Duration {
-        if took {
-            (self.burst * 3 / 4).max(look())
-        } else {
-            look()
-        }
-    }
 }
 
 /// The analysis thread, for the session's whole life. It sleeps while no stream has a microphone.
 /// Dropping it ends the thread and waits for it, which takes at most one look.
 pub(crate) struct AnalysisThread {
     /// `None` only while dropping: closing the channel is what ends the thread.
-    feeds: Option<mpsc::Sender<Feed>>,
+    analyzers: Option<mpsc::Sender<Analyzer>>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -45,28 +29,28 @@ impl AnalysisThread {
     /// # Errors
     /// If the operating system would not start a thread.
     pub(crate) fn spawn() -> io::Result<Self> {
-        let (feeds, incoming) = mpsc::channel();
+        let (analyzers, incoming) = mpsc::channel();
         let thread = thread::Builder::new()
             .name("dia-analysis".to_owned())
             .spawn(move || run(&incoming))?;
         Ok(Self {
-            feeds: Some(feeds),
+            analyzers: Some(analyzers),
             thread: Some(thread),
         })
     }
 
-    /// Analyse `feed` from now on, in place of whatever came before it.
-    pub(crate) fn listen(&self, feed: Feed) {
-        if let Some(feeds) = &self.feeds {
+    /// Run `analyzer` from now on, in place of whatever came before it.
+    pub(crate) fn listen(&self, analyzer: Analyzer) {
+        if let Some(analyzers) = &self.analyzers {
             // It fails only if the thread is gone, and then there is nobody to analyse anything.
-            let _ = feeds.send(feed);
+            let _ = analyzers.send(analyzer);
         }
     }
 }
 
 impl Drop for AnalysisThread {
     fn drop(&mut self) {
-        self.feeds = None;
+        self.analyzers = None;
         if let Some(thread) = self.thread.take() {
             // As in `Session::drop`: nothing useful can be done with a debug build's panic here.
             let _ = thread.join();
@@ -74,20 +58,13 @@ impl Drop for AnalysisThread {
     }
 }
 
-fn run(feeds: &mpsc::Receiver<Feed>) {
-    while let Ok(first) = feeds.recv() {
-        let mut feed = first;
-        loop {
-            let looked = Instant::now();
-            let took = feed.analyzer.pump() > 0;
-            if !took && feed.analyzer.is_abandoned() {
-                // Its stream closed. Wait for the next one without looking.
-                break;
-            }
-            // From the look, not from the end of the work, or a long analysis would miss the next burst.
-            let next = looked + feed.rest(took);
-            match feeds.recv_timeout(next.saturating_duration_since(Instant::now())) {
-                Ok(new) => feed = new,
+fn run(analyzers: &mpsc::Receiver<Analyzer>) {
+    while let Ok(first) = analyzers.recv() {
+        let mut analyzer = first;
+        // Until its stream closes. Then wait for the next one without looking.
+        while analyzer.pump() > 0 || !analyzer.is_abandoned() {
+            match analyzers.recv_timeout(look()) {
+                Ok(new) => analyzer = new,
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
             }
@@ -98,6 +75,7 @@ fn run(feeds: &mpsc::Receiver<Feed>) {
 #[cfg(test)]
 mod tests {
     use std::f32::consts::TAU;
+    use std::time::Instant;
 
     use diapason_audio_io::{AudioBackend, BlockPattern, OfflineBackend, StreamConfig};
     use diapason_engine::{Engine, TunerSettings};
@@ -108,7 +86,7 @@ mod tests {
     const DEADLINE: Duration = Duration::from_secs(10);
     const BURST: usize = 960;
 
-    fn feed(burst: Duration) -> (Engine, OfflineBackend, Feed) {
+    fn stream() -> (Engine, OfflineBackend, Analyzer) {
         let (engine, processor, analyzer) =
             Engine::prepare_tuner(BURST, 48_000, TunerSettings::default()).expect("prepare");
         let mut backend = OfflineBackend::new(BlockPattern::Fixed(BURST));
@@ -120,26 +98,15 @@ mod tests {
             output_channels: 1,
         };
         backend.open(config, Box::new(processor)).expect("open");
-        (engine, backend, Feed { analyzer, burst })
-    }
-
-    #[test]
-    fn it_rests_after_a_burst_and_then_looks_every_millisecond() {
-        let ms = Duration::from_millis;
-        for (burst, rest) in [(ms(20), ms(15)), (ms(4), ms(3)), (ms(1), ms(1))] {
-            let (_engine, _backend, feed) = feed(burst);
-            assert_eq!((feed.rest(true), feed.rest(false)), (rest, ms(1)));
-        }
-        let (_engine, _backend, unknown) = feed(Duration::ZERO);
-        assert_eq!(unknown.rest(true), ms(1), "never a busy loop");
+        (engine, backend, analyzer)
     }
 
     #[test]
     fn it_reads_one_stream_after_another() {
         let thread = AnalysisThread::spawn().expect("spawn");
         for hz in [110.0_f32, 196.0] {
-            let (mut engine, mut backend, feed) = feed(Duration::ZERO);
-            thread.listen(feed);
+            let (mut engine, mut backend, analyzer) = stream();
+            thread.listen(analyzer);
             let mut frame = 0_u16;
             let started = Instant::now();
             // Half a second of sound, each burst waiting until the last was read: no wall clock in it.
