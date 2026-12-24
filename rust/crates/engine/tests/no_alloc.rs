@@ -15,8 +15,7 @@ use assert_no_alloc::{AllocDisabler, assert_no_alloc};
 use diapason_audio_io::{
     AudioBackend, AudioCallback, BlockPattern, CallbackInfo, OfflineBackend, StreamConfig,
 };
-use diapason_dsp::range::Range;
-use diapason_engine::{Command, Engine, Selection};
+use diapason_engine::{Command, Engine, TunerSettings};
 
 #[global_allocator]
 static ALLOCATOR: AllocDisabler = AllocDisabler;
@@ -88,9 +87,8 @@ impl AudioCallback for Late {
 #[test]
 fn the_tuners_front_end_never_allocates_late_or_when_the_ring_overflows() {
     // Prepared for 44.1 kHz against a 48 kHz stream: the front follows the granted rate, armed.
-    let home = Selection::Auto(Range::Mid);
     let (mut engine, processor, mut analyzer) =
-        Engine::prepare_tuner(MAX_BLOCK, 44_100, home).expect("prepare");
+        Engine::prepare_tuner(MAX_BLOCK, 44_100, TunerSettings::default()).expect("prepare");
     // Pumped for five seconds, then left alone until the ring has overflowed.
     let frames = ten_seconds(Box::new(Late(processor, 0)), |chunk| {
         if chunk < 50 {

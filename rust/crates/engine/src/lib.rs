@@ -44,6 +44,7 @@
 mod analyzer;
 mod command;
 mod processor;
+mod settings;
 mod snapshot;
 mod tap;
 
@@ -51,6 +52,7 @@ pub use analyzer::{Analyzer, Phase, Reading};
 pub use command::Command;
 pub use diapason_dsp::chain::Selection;
 pub use processor::Processor;
+pub use settings::TunerSettings;
 pub use snapshot::EngineSnapshot;
 
 use diapason_audio_io::{MAX_BLOCK_FRAMES, SAMPLE_RATES};
@@ -87,7 +89,13 @@ pub enum EngineError {
 pub struct Engine {
     commands: rtrb::Producer<Command>,
     snapshots: triple_buffer::Output<EngineSnapshot>,
-    readings: Option<triple_buffer::Output<Reading>>,
+    tuner: Option<Tuner>,
+}
+
+/// The control side's ends of an [`Analyzer`].
+struct Tuner {
+    readings: triple_buffer::Output<Reading>,
+    settings: triple_buffer::Input<TunerSettings>,
 }
 
 impl Engine {
@@ -130,7 +138,7 @@ impl Engine {
             Self {
                 commands: producer,
                 snapshots: output,
-                readings: None,
+                tuner: None,
             },
             processor,
         ))
@@ -138,7 +146,7 @@ impl Engine {
 
     /// [`Engine::prepare`], with the tuner: the [`Processor`] also passes its input through
     /// `dsp`'s front end and across a ring to the [`Analyzer`], and [`Engine::reading`] has what it
-    /// heard. `selection` is the range it starts in.
+    /// heard.
     ///
     /// Something must call [`Analyzer::pump`] while the stream runs. Otherwise the ring fills, and
     /// the callback drops and counts every block after that ([`EngineSnapshot::blocks_dropped`]).
@@ -148,18 +156,22 @@ impl Engine {
     pub fn prepare_tuner(
         max_block_size: usize,
         sample_rate: u32,
-        selection: Selection,
+        settings: TunerSettings,
     ) -> Result<(Self, Processor, Analyzer), EngineError> {
         let (mut engine, mut processor) = Self::prepare(max_block_size, sample_rate)?;
         let (producer, consumer) = rtrb::RingBuffer::new(RING_BLOCKS);
         let (reading_input, reading_output) = triple_buffer::triple_buffer(&Reading::NONE);
         let (unpitched_input, unpitched_output) = triple_buffer::triple_buffer(&false);
+        let (settings_input, settings_output) = triple_buffer::triple_buffer(&settings);
         processor.tap = Some(
             Tap::new(producer, unpitched_output)
                 .map_err(|_| EngineError::InvalidConfig("the tuner's front end"))?,
         );
-        engine.readings = Some(reading_output);
-        let analyzer = Analyzer::new(consumer, reading_input, unpitched_input, selection);
+        engine.tuner = Some(Tuner {
+            readings: reading_output,
+            settings: settings_input,
+        });
+        let analyzer = Analyzer::new(consumer, reading_input, unpitched_input, settings_output);
         Ok((engine, processor, analyzer))
     }
 
@@ -173,6 +185,14 @@ impl Engine {
             .map_err(|_| EngineError::QueueFull)
     }
 
+    /// Change the tuner's settings. The [`Analyzer`] follows on its next [`Analyzer::pump`]; without
+    /// one, this does nothing. Never blocks.
+    pub fn set_tuner(&mut self, settings: TunerSettings) {
+        if let Some(tuner) = &mut self.tuner {
+            tuner.settings.write(settings);
+        }
+    }
+
     /// The most recent snapshot the audio thread published. Never blocks.
     #[must_use]
     pub fn snapshot(&mut self) -> EngineSnapshot {
@@ -183,7 +203,7 @@ impl Engine {
     /// [`Engine::prepare`], or nothing analysed yet. Never blocks.
     #[must_use]
     pub fn reading(&mut self) -> Option<Reading> {
-        let reading = *self.readings.as_mut()?.read();
+        let reading = *self.tuner.as_mut()?.readings.read();
         (reading != Reading::NONE).then_some(reading)
     }
 }

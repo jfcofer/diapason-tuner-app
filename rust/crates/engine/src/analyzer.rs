@@ -1,11 +1,14 @@
 //! The analysis side of the tuner, with no thread of its own (`docs/adr/0040`).
 
-use diapason_dsp::chain::{Analysis, Frame, Selection};
+use diapason_dsp::chain::{Analysis, ChainError, Frame};
 use diapason_dsp::convert::{index_from_f64, index_to_f64};
 use diapason_dsp::gate::GateState;
+use diapason_dsp::lock::Lock;
+use diapason_dsp::note;
 use diapason_dsp::octave::Octave;
 use diapason_dsp::pitch::PitchEstimate;
 
+use crate::TunerSettings;
 use crate::tap::{BLOCK_SAMPLES, Block, RING_BLOCKS};
 
 /// A frequency integrated over the frames that had one: how far a strobe has turned.
@@ -52,6 +55,9 @@ pub struct Reading {
     /// Two strings ring at once, and [`Self::display`] holds the note before them
     /// (`docs/adr/0033`).
     pub held: bool,
+    /// [`Self::estimate`] has stayed in tune with its nearest note long enough to say so
+    /// (`docs/AUDIO_ENGINE.md` §3). Decided here because it needs every frame.
+    pub locked: bool,
     /// [`Self::estimate`]'s frequency, integrated.
     pub raw_phase: Phase,
     /// [`Self::display`], integrated.
@@ -67,6 +73,7 @@ impl Reading {
         display: None,
         octave: Octave::Known,
         held: false,
+        locked: false,
         raw_phase: Phase {
             cycles: 0.0,
             samples: 0,
@@ -102,26 +109,101 @@ impl Reading {
     }
 }
 
+/// The chain for one rate and one selection, with what follows it frame by frame.
+struct Chain {
+    analysis: Analysis,
+    lock: Lock,
+    /// The pitch class the lock is about. The octave is not part of it: the guard may still be settling
+    /// that while the cents stand (`docs/adr/0032`).
+    class: Option<i32>,
+    /// [`Analysis::position`] as of the reading: what the phase has been integrated over.
+    integrated: u64,
+}
+
+impl Chain {
+    /// # Errors
+    /// [`ChainError`] at a rate the chain does not support.
+    fn new(rate: u32, settings: &TunerSettings) -> Result<Self, ChainError> {
+        Ok(Self {
+            analysis: Analysis::new(rate, settings.selection)?,
+            lock: Lock::new(rate, settings.tolerance_cents),
+            class: None,
+            integrated: 0,
+        })
+    }
+
+    /// Nothing is played: the next frame's samples start here, and no lock outlives the note.
+    fn quiet(&mut self) {
+        self.integrated = self.analysis.position();
+        self.unlock();
+    }
+
+    fn unlock(&mut self) {
+        self.lock.reset();
+        self.class = None;
+    }
+
+    /// Analyse `block`, and pass each frame through the lock and into `reading`.
+    fn listen(
+        &mut self,
+        block: &Block,
+        a4_hz: f64,
+        reading: &mut Reading,
+        each: &mut impl FnMut(&Reading),
+    ) {
+        let Self {
+            analysis,
+            lock,
+            class,
+            integrated,
+        } = self;
+        // `Analysis` counts the samples it was given; the stream counts the ones that were played.
+        let before = analysis.position();
+        analysis.push(block.samples(), block.gate, |frame| {
+            let nearest = frame
+                .estimate
+                .and_then(|e| note::nearest(e.frequency_hz, a4_hz, 0));
+            if let Some(nearest) = nearest {
+                let heard = Some(nearest.note.rem_euclid(12));
+                if *class != heard {
+                    lock.reset();
+                    *class = heard;
+                }
+            }
+            // Timed by the samples heard: a late microphone neither shortens the hold nor stretches it.
+            reading.locked = lock.observe(
+                nearest.map(|n| n.cents),
+                frame.estimate.map_or(0.0, |e| e.clarity),
+                frame.end,
+            );
+            reading.gate = block.gate;
+            let new = frame.end.saturating_sub(*integrated);
+            reading.follow(frame, block.frame + (frame.end - before), new);
+            *integrated = frame.end;
+            each(reading);
+        });
+    }
+}
+
 /// The consumer of the callback's blocks: [`Analysis`] over them, and a [`Reading`] out.
 ///
 /// Sans-IO, as `session`'s supervisor is: [`Analyzer::pump`] does what there is to do and returns, so
 /// tests drive the whole path offline, and the thread that calls it on a device lives in `session`,
-/// where sleeping is allowed (`T-029`). Created by [`crate::Engine::prepare_tuner`].
+/// where sleeping is allowed. Created by [`crate::Engine::prepare_tuner`].
 pub struct Analyzer {
     blocks: rtrb::Consumer<Block>,
     readings: triple_buffer::Input<Reading>,
     unpitched: triple_buffer::Input<bool>,
-    selection: Selection,
-    /// Built from the first block's rate, and again if the rate changes.
-    analysis: Option<Analysis>,
+    updates: triple_buffer::Output<TunerSettings>,
+    settings: TunerSettings,
+    /// Built from the first block's rate, and again if the rate or the selection changes.
+    chain: Option<Chain>,
     reading: Reading,
     /// How many samples the microphone had delivered by the end of the last block: where the next one
     /// starts if nothing was lost.
     position: u64,
     /// The stream frame just after the newest sample.
     heard_until: u64,
-    /// [`Analysis::position`] as of [`Self::reading`]: what the phase has been integrated over.
-    integrated: u64,
     /// The microphone has delivered nothing for [`FORGET_SECONDS`], and the chain has forgotten.
     starved: bool,
 }
@@ -131,18 +213,19 @@ impl Analyzer {
         blocks: rtrb::Consumer<Block>,
         readings: triple_buffer::Input<Reading>,
         unpitched: triple_buffer::Input<bool>,
-        selection: Selection,
+        mut updates: triple_buffer::Output<TunerSettings>,
     ) -> Self {
+        let settings = *updates.read();
         Self {
             blocks,
             readings,
             unpitched,
-            selection,
-            analysis: None,
+            updates,
+            settings,
+            chain: None,
             reading: Reading::NONE,
             position: 0,
             heard_until: 0,
-            integrated: 0,
             starved: false,
         }
     }
@@ -153,9 +236,15 @@ impl Analyzer {
         self.blocks.pop().ok()
     }
 
+    /// The stream is gone: its [`crate::Processor`] was dropped, so no block will ever come again.
+    #[must_use]
+    pub fn is_abandoned(&self) -> bool {
+        self.blocks.is_abandoned()
+    }
+
     /// Analyse the blocks waiting in the ring, at most a ring's worth, and publish the newest
     /// [`Reading`] if there were any. Returns how many there were. Never blocks; allocates only when
-    /// the stream's rate is new.
+    /// the stream's rate or the selection is new.
     pub fn pump(&mut self) -> usize {
         self.pump_each(|_| {})
     }
@@ -163,6 +252,7 @@ impl Analyzer {
     /// [`Self::pump`], handing over the reading after every analysed frame, and after every block with
     /// the gate closed: what a test compares with the chain itself, or a log records.
     pub fn pump_each(&mut self, mut each: impl FnMut(&Reading)) -> usize {
+        self.follow_settings();
         let mut taken = 0;
         // Bounded, so a caller with other work gets back to it even if it cannot keep up.
         while taken < RING_BLOCKS {
@@ -171,39 +261,53 @@ impl Analyzer {
             taken += 1;
         }
         if taken > 0 {
-            let unpitched = self.analysis.as_ref().is_some_and(Analysis::unpitched);
+            let unpitched = self.chain.as_ref().is_some_and(|c| c.analysis.unpitched());
             self.unpitched.write(unpitched);
             self.readings.write(self.reading);
         }
         taken
     }
 
+    fn follow_settings(&mut self) {
+        let new = *self.updates.read();
+        if new == self.settings {
+            return;
+        }
+        if new.selection != self.settings.selection {
+            // The next block builds a chain for it.
+            self.chain = None;
+        } else if let Some(chain) = &mut self.chain {
+            chain.lock.set_tolerance(new.tolerance_cents);
+            chain.unlock();
+        }
+        self.settings = new;
+    }
+
     fn analyse(&mut self, block: &Block, each: &mut impl FnMut(&Reading)) {
-        let samples = block.samples();
-        let len = u64::try_from(samples.len()).unwrap_or(0);
+        let len = u64::try_from(block.samples().len()).unwrap_or(0);
         let contiguous = block.position == self.position;
         self.position = block.position + len;
-        if self.analysis.is_none() || block.rate != self.reading.rate {
+        if self.chain.is_none() || block.rate != self.reading.rate {
             // The callback pushes only supported rates, so this fails for none it can send.
-            self.analysis = Analysis::new(block.rate, self.selection).ok();
-            self.integrated = 0;
+            self.chain = Chain::new(block.rate, &self.settings).ok();
             self.reading.rate = block.rate;
             self.reading.silence(block.frame);
         }
-        let Some(analysis) = &mut self.analysis else {
+        let Some(chain) = &mut self.chain else {
             return;
         };
         // A late microphone's samples still join, but one silent for longer than the chain remembers has
         // stopped, and no note may outlive it.
         let silent_for = block.frame.saturating_sub(self.heard_until);
-        let starved = silent_for >= u64::try_from(forget_samples(analysis)).unwrap_or(u64::MAX);
+        let memory = u64::try_from(forget_samples(&chain.analysis)).unwrap_or(u64::MAX);
+        let starved = silent_for >= memory;
         if !contiguous || (starved && !self.starved) {
-            forget(analysis);
-            self.integrated = analysis.position();
+            forget(&mut chain.analysis);
+            chain.quiet();
             self.reading.silence(block.frame);
         }
-        self.starved = starved && samples.is_empty();
-        if samples.is_empty() {
+        self.starved = starved && len == 0;
+        if len == 0 {
             if starved {
                 self.reading.silence(block.frame);
                 each(&self.reading);
@@ -211,23 +315,13 @@ impl Analyzer {
             return;
         }
         self.heard_until = block.frame + len;
-        // `Analysis` counts the samples it was given; the stream counts the ones that were played.
-        let before = analysis.position();
-        let reading = &mut self.reading;
-        let integrated = &mut self.integrated;
-        analysis.push(samples, block.gate, |frame| {
-            let end = block.frame + (frame.end - before);
-            reading.gate = block.gate;
-            reading.follow(frame, end, frame.end.saturating_sub(*integrated));
-            *integrated = frame.end;
-            each(reading);
-        });
+        chain.listen(block, self.settings.a4_hz, &mut self.reading, each);
         if block.gate == GateState::Closed {
-            self.integrated = analysis.position();
-            reading.silence(self.heard_until);
-            each(reading);
+            chain.quiet();
+            self.reading.silence(self.heard_until);
+            each(&self.reading);
         } else {
-            reading.gate = block.gate;
+            self.reading.gate = block.gate;
         }
     }
 }
@@ -253,6 +347,7 @@ fn forget(analysis: &mut Analysis) {
 
 #[cfg(test)]
 mod tests {
+    use diapason_dsp::chain::Selection;
     use diapason_dsp::range::Range;
     use diapason_dsp::synth::{Pluck, pluck};
 
