@@ -9,7 +9,8 @@ created: 2026-10-31
 
 **Re-scoped by `T-026`'s captures** (2026-11-02). The case is real on a phone, and it includes the fourth, which
 `adr/0034` thought it had withheld: a real E2 + A2 shows A1, which neither string plays, on 651 of 742 needle
-frames. A real A2 + E3 mostly shows A2. Start after `T-035`: it may change how a weak fundamental reads. Takes:
+frames. A real A2 + E3 mostly shows A2. `T-035` left this as it was, except that 123 of those frames are now flagged
+ambiguous, and A2 + E3 is blank a little more (`adr/0038`). Takes:
 `fourth_e2_a2`, `fifth_a2_e3`, `strum_open`, `strum_slow`, in `~/.local/share/diapason/captures/2026-11-02/`.
 
 ## Goal
@@ -45,7 +46,7 @@ their judged window.
 ## Acceptance criteria
 
 - [ ] `just verify` passes, and all six CI jobs are green.
-- [ ] A cut of the real fourth, under the ADR `T-035` writes, shows no third note, or a measured ceiling the
+- [ ] A cut of the real fourth, under `adr/0037`, shows no third note, or a measured ceiling the
   owner accepts.
 - [ ] The three families show no third note, or a measured ceiling the owner accepts. They are
   moved from measured to gated (`tests/chain.rs`).

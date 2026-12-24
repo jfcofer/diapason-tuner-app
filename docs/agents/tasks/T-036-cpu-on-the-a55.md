@@ -7,7 +7,8 @@ owner: unassigned
 created: 2026-11-02
 ---
 
-**Blocked on `T-035`,** which changes the path that costs the most. `T-027` waits on this task's decision.
+**Blocked on the Redmi** (2026-12-24): the first step is a phone bench, and no phone was attached. `T-035` is done, and
+cost nothing measurable on the host. `T-027` waits on this task's decision.
 
 ## Goal
 
@@ -25,8 +26,10 @@ Read: `T-026`, `docs/adr/0028`, `docs/AUDIO_ENGINE.md` §1, `rust/crates/dsp/ben
   2 × 235, High 4 × 106, Mid verifier 4 × 48, the filters 163. Held in Mid, the same sum is about 8.3 %.
 - **Hops are not the cheap lever.** Doubling High's hop adds 7.5 ms to its ledger line (one hop, two of smoothing):
   87.7 ms against a target of 85. Mid would reach 116 against 110.
-- **Options to weigh:** run the Low verifier on fewer frames, which `T-035` may need more of; cut the filters,
+- **Options to weigh:** run the Low verifier on fewer frames, though `adr/0038` gives Low the last word on an octave; cut the filters,
   which cost 4.5 × as much on an A55 as an A76, where the rest cost about 3 ×; or judge the budget differently.
+- **`chain/weak`** is new: a held low E with weak odd partials. On the host it costs twice `chain/analysis`, so a real
+  low E may be the worst single note.
 - **The bench cannot settle it alone:** it omits `Front` and everything above `dsp`, which add load, and it
   presumably holds the core near its top frequency, which real load would not. `T-031` can measure the real thread.
 
