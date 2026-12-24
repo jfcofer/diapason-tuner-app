@@ -135,11 +135,9 @@ impl Tap {
 
 #[cfg(test)]
 mod tests {
-    use diapason_audio_io::{AudioBackend, BlockPattern, OfflineBackend, StreamConfig};
-    use diapason_dsp::range::Range;
-
     use super::*;
-    use crate::{Analyzer, Engine, Selection};
+    use crate::{Analyzer, Engine, TunerSettings};
+    use diapason_audio_io::{AudioBackend, BlockPattern, OfflineBackend, StreamConfig};
 
     /// Runs `input` through a tuner's processor in blocks of `pattern`, and hands back what crossed the
     /// ring, taken after each render of `chunk` frames.
@@ -149,9 +147,9 @@ mod tests {
         pattern: BlockPattern,
         chunk: usize,
     ) -> (Vec<Block>, Engine, Analyzer) {
-        let home = Selection::Auto(Range::Mid);
         let (engine, processor, mut analyzer) =
-            Engine::prepare_tuner(config.max_block_frames, 48_000, home).expect("prepare");
+            Engine::prepare_tuner(config.max_block_frames, 48_000, TunerSettings::default())
+                .expect("prepare");
         let mut backend = OfflineBackend::new(pattern);
         backend.open(config, Box::new(processor)).expect("open");
         let mut blocks: Vec<Block> = Vec::new();
@@ -254,9 +252,8 @@ mod tests {
         };
         let mut backend = OfflineBackend::new(BlockPattern::Fixed(256));
         for config in [silent, mono(96_000)] {
-            let home = Selection::Auto(Range::Mid);
             let (mut engine, processor, mut analyzer) =
-                Engine::prepare_tuner(2_000, 48_000, home).expect("prepare");
+                Engine::prepare_tuner(2_000, 48_000, TunerSettings::default()).expect("prepare");
             backend.open(config, Box::new(processor)).expect("open");
             let input = vec![0.1; 1_024 * config.input_channels];
             backend.render(&input, &mut [0.0; 1_024]).expect("render");
