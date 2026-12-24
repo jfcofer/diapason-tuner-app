@@ -243,7 +243,8 @@ ios-project-check: ios-project
         || (git status --short -- {{ios_generated}}; echo "iOS project drifted. Run: just ios-project" && exit 1)
 
 # `--release` measures callback timing instead; it has no allocation trap, so no canary.
-# audio_io's conformance suite and allocation canary on a connected Android device (T-002b).
+# audio_io's conformance suite and allocation canary, and a minute of the whole session listening, on
+# a connected Android device (T-002b, T-029).
 test-android-device *args:
     @tools/test-android-device.sh {{args}}
 

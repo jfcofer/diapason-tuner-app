@@ -135,9 +135,10 @@ impl Tap {
 
 #[cfg(test)]
 mod tests {
+    use diapason_audio_io::{AudioBackend, BlockPattern, OfflineBackend, StreamConfig};
+
     use super::*;
     use crate::{Analyzer, Engine, TunerSettings};
-    use diapason_audio_io::{AudioBackend, BlockPattern, OfflineBackend, StreamConfig};
 
     /// Runs `input` through a tuner's processor in blocks of `pattern`, and hands back what crossed the
     /// ring, taken after each render of `chunk` frames.
