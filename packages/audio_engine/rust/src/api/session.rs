@@ -1,12 +1,12 @@
-//! The audio session across the bridge: commands in, ~30 Hz snapshots out.
+//! The audio session across the bridge: commands in, ~30 Hz snapshots and the tuner's readings out.
 //!
 //! Type mapping only (`AGENTS.md` §5). Every decision is in `diapason_session`, which `cargo test`
 //! reaches on virtual time. Enums here carry no data, so the generated Dart needs no code
 //! generator beyond flutter_rust_bridge (`docs/ARCHITECTURE.md` §8).
 
 use diapason_session::{
-    DeviceCapabilities, Fault, InputPreset, MicrophoneAccess, Session, SessionError,
-    SessionSnapshot, SessionState, spawn_platform_session,
+    DeviceCapabilities, Fault, InputPreset, MicrophoneAccess, Octave, Session, SessionError,
+    SessionSnapshot, SessionState, TunerReading, spawn_platform_session,
 };
 
 use crate::frb_generated::StreamSink;
@@ -93,6 +93,18 @@ impl AudioSession {
         Ok(self
             .session
             .subscribe(move |snapshot| sink.add(snapshot.into()).is_ok())?)
+    }
+
+    /// Deliver the tuner's readings to `sink`, up to 60 a second while the microphone is open,
+    /// replacing any earlier subscriber. A stream of its own, so that the snapshot stays at its rate
+    /// (`docs/adr/0042`). Delivery stops when Dart cancels the stream.
+    ///
+    /// # Errors
+    /// [`AudioSessionError::Gone`] if the session has shut down.
+    pub fn readings(&self, sink: StreamSink<TunerReadingDto>) -> Result<(), AudioSessionError> {
+        Ok(self
+            .session
+            .subscribe_readings(move |reading| sink.add(reading.into()).is_ok())?)
     }
 }
 
@@ -225,6 +237,10 @@ pub struct SessionSnapshotDto {
     pub last_error: Option<String>,
     /// Commands the audio thread's queue could not take.
     pub commands_dropped: u32,
+    /// The microphone reaches the tuner's analysis.
+    pub analysing: bool,
+    /// Blocks of input the analysis was too far behind to take.
+    pub blocks_dropped: u64,
 }
 
 impl From<&SessionSnapshot> for SessionSnapshotDto {
@@ -264,6 +280,69 @@ impl From<&SessionSnapshot> for SessionSnapshotDto {
             input_fault: snapshot.input_fault.map(Into::into),
             last_error: snapshot.last_error.as_ref().map(ToString::to_string),
             commands_dropped: snapshot.commands_dropped,
+            analysing: snapshot.engine.analysing,
+            blocks_dropped: snapshot.engine.blocks_dropped,
+        }
+    }
+}
+
+/// One reading of the tuner's, flattened for Dart: scalars only, because it crosses 60 times a second.
+/// Field meanings are documented on `diapason_session::TunerReading`, which this mirrors.
+pub struct TunerReadingDto {
+    /// Rises with every stream opened.
+    pub epoch: u32,
+    /// The stream frame just after the newest sample it depends on.
+    pub end: u64,
+    /// The rate the stream runs at.
+    pub sample_rate: u32,
+    /// Something is being played.
+    pub playing: bool,
+    /// The latest frame's pitch, unsmoothed, in hertz.
+    pub frequency_hz: Option<f64>,
+    /// How sure that is. Zero without one.
+    pub clarity: f32,
+    /// What the needle shows, in hertz.
+    pub needle_hz: Option<f64>,
+    /// The octave is known, not only the letter.
+    pub octave_known: bool,
+    /// The needle holds the note before two strings rang at once.
+    pub held: bool,
+    /// The note has stayed in tune long enough.
+    pub locked: bool,
+    /// The unsmoothed pitch, integrated: cycles.
+    pub phase_cycles: f64,
+    /// The samples those cycles were turned over.
+    pub phase_samples: u64,
+    /// The needle's pitch, integrated: cycles.
+    pub needle_phase_cycles: f64,
+    /// The samples those cycles were turned over.
+    pub needle_phase_samples: u64,
+    /// The newest block's first frame.
+    pub clock_frame: u64,
+    /// When that frame is heard, on the host clock.
+    pub clock_host_time_ns: u64,
+}
+
+impl From<&TunerReading> for TunerReadingDto {
+    fn from(from: &TunerReading) -> Self {
+        let reading = &from.reading;
+        Self {
+            epoch: from.epoch,
+            end: reading.end,
+            sample_rate: reading.rate,
+            playing: reading.gate.is_open(),
+            frequency_hz: reading.estimate.map(|estimate| estimate.frequency_hz),
+            clarity: reading.estimate.map_or(0.0, |estimate| estimate.clarity),
+            needle_hz: reading.display,
+            octave_known: reading.octave == Octave::Known,
+            held: reading.held,
+            locked: reading.locked,
+            phase_cycles: reading.raw_phase.cycles,
+            phase_samples: reading.raw_phase.samples,
+            needle_phase_cycles: reading.display_phase.cycles,
+            needle_phase_samples: reading.display_phase.samples,
+            clock_frame: from.clock.frame,
+            clock_host_time_ns: from.clock.host_time_ns,
         }
     }
 }

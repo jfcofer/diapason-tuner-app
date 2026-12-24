@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_engine/audio_engine.dart';
 import 'package:audio_engine/testing.dart';
 import 'package:core_domain/core_domain.dart';
@@ -12,13 +14,80 @@ class _IgnoresPermission extends FakeAudioEngine {
   void setMicrophoneAccess({required bool granted}) {}
 }
 
+/// An engine whose readings do not care whether the microphone is open.
+class _HearsWithoutMicrophone extends FakeAudioEngine {
+  final StreamController<TunerReading> _always = StreamController.broadcast();
+
+  @override
+  Stream<TunerReading> get readings => _always.stream;
+
+  @override
+  void emitReading(TunerReading reading) => _always.add(reading);
+}
+
+/// Plays four bursts of silence into [engine] on each call, on one clock that goes on.
+void Function() _play(FakeAudioEngine engine, {int framesPerReading = 960}) {
+  var end = 0;
+  return () {
+    for (var i = 0; i < 4; i++) {
+      end += framesPerReading;
+      engine.emitReading(TunerReading(epoch: 1, end: end, sampleRate: 48000));
+    }
+  };
+}
+
+Matcher _violation(String message) =>
+    throwsA(isA<EngineContractViolation>().having((v) => v.message, 'message', contains(message)));
+
 void main() {
   test('the fake honours the engine contract with the microphone granted', () async {
-    await verifyEngineContract(FakeAudioEngine(), reportsInputPreset: true);
+    final engine = FakeAudioEngine();
+    await verifyEngineContract(engine, reportsInputPreset: true, play: _play(engine));
   });
 
   test('the fake honours the engine contract with the microphone refused', () async {
-    await verifyEngineContract(FakeAudioEngine(), microphoneGranted: false);
+    final engine = FakeAudioEngine();
+    await verifyEngineContract(engine, microphoneGranted: false, play: _play(engine));
+  });
+
+  test('the contract catches readings without the microphone', () async {
+    final engine = _HearsWithoutMicrophone();
+    await expectLater(
+      verifyEngineContract(engine, play: _play(engine)),
+      _violation('without the microphone'),
+    );
+  });
+
+  test('the contract catches readings after a stop', () async {
+    final engine = _HearsWithoutMicrophone();
+    // Silent until the microphone opens, as it should be, but not once it closes.
+    final play = _play(engine);
+    var opened = false;
+    await expectLater(
+      verifyEngineContract(
+        engine,
+        play: () {
+          opened = opened || engine.current.inputActive;
+          if (opened) play();
+        },
+      ),
+      _violation('after a stop'),
+    );
+  });
+
+  test('the contract catches an engine that hears nothing', () async {
+    await expectLater(
+      verifyEngineContract(FakeAudioEngine(), deadline: const Duration(milliseconds: 100)),
+      _violation('three readings'),
+    );
+  });
+
+  test('the contract catches a clock that stands still', () async {
+    final engine = FakeAudioEngine();
+    await expectLater(
+      verifyEngineContract(engine, play: _play(engine, framesPerReading: 0)),
+      _violation('did not rise'),
+    );
   });
 
   test('a new listener gets the current state at once', () async {

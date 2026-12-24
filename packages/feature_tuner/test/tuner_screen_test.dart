@@ -132,6 +132,16 @@ void main() {
     expect(find.text('Buffer: 1920 of 7680 frames, 512 input frames shed'), findsOneWidget);
   });
 
+  testWidgets('with diagnostics on, what the analysis missed is shown', (tester) async {
+    final engine = await pumpTuner(tester, permission: FakeMicrophonePermission());
+    await tapAndSettle(tester, const Key('tuner.micAction'));
+    expect(find.text('Analysis: running, 0 blocks dropped'), findsOneWidget);
+
+    engine.emit(engine.current.copyWith(diagnostics: const StreamDiagnostics(backend: 'fake')));
+    await tester.pumpAndSettle();
+    expect(find.text('Analysis: not at this sample rate'), findsOneWidget);
+  });
+
   testWidgets('without diagnostics, no test tone and no preset readout', (tester) async {
     await pumpTuner(tester, permission: FakeMicrophonePermission(), diagnostics: false);
     await tapAndSettle(tester, const Key('tuner.micAction'));

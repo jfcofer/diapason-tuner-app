@@ -23,6 +23,7 @@ class FakeAudioEngine implements EngineHandle {
 
   final EngineStatus _status;
   final StreamController<SessionSnapshot> _controller = StreamController.broadcast();
+  final StreamController<TunerReading> _readings = StreamController.broadcast();
 
   /// Whether a permitted microphone opens. False plays a device that refuses it.
   bool microphoneWorks;
@@ -55,6 +56,9 @@ class FakeAudioEngine implements EngineHandle {
     yield current;
     yield* _controller.stream;
   }
+
+  @override
+  Stream<TunerReading> get readings => _readings.stream;
 
   /// The tone asked for, as the real engine's desired state: it sounds only while a stream runs.
   double? _toneHz;
@@ -99,6 +103,7 @@ class FakeAudioEngine implements EngineHandle {
           maxBlockFrames: 1024,
           requestedInputPreset: micOpen ? InputPreset.voiceRecognition : null,
           inputPreset: micOpen ? InputPreset.voiceRecognition : null,
+          analysing: micOpen,
         ),
       ),
     );
@@ -148,6 +153,11 @@ class FakeAudioEngine implements EngineHandle {
   /// Publish [snapshot] as if the engine had, for tests that need a particular state: a fault,
   /// a rebuild, a level.
   void emit(SessionSnapshot snapshot) => _publish(snapshot);
+
+  /// Hear [reading]. Dropped unless the microphone is open, as the real engine has none to give then.
+  void emitReading(TunerReading reading) {
+    if (current.inputActive) _readings.add(reading);
+  }
 
   void _publish(SessionSnapshot snapshot) {
     current = snapshot;

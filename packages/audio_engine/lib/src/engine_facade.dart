@@ -5,7 +5,8 @@ import 'package:audio_engine/src/rust/api/simple.dart' as ffi;
 import 'package:audio_engine/src/rust/frb_generated.dart';
 import 'package:core_domain/core_domain.dart';
 
-/// Talks to the Rust engine: commands in, [SessionSnapshot]s out (`docs/ARCHITECTURE.md` §4).
+/// Talks to the Rust engine: commands in, [SessionSnapshot]s and [TunerReading]s out
+/// (`docs/ARCHITECTURE.md` §4).
 ///
 /// Implementations: [AudioEngine] over the real bridge, and `FakeAudioEngine` in memory. Both
 /// must pass `verifyEngineContract` (`package:audio_engine/testing.dart`). Features and widget
@@ -23,6 +24,11 @@ abstract interface class EngineHandle {
   /// The session about 30 times a second, whether or not a stream is open. Broadcast: a new
   /// listener gets the current state within one period (the fake replays its latest at once).
   Stream<SessionSnapshot> get snapshots;
+
+  /// What the tuner hears, up to 60 times a second while the microphone is open and there is
+  /// something new, silence included. None without the microphone, and none once it is closed.
+  /// Broadcast. Nothing crosses the bridge while nobody listens, so listen only while it is shown.
+  Stream<TunerReading> get readings;
 
   /// Run the stream, with the microphone if [input]. Asking for the microphone again retries it
   /// after an input fault.
@@ -56,6 +62,14 @@ class AudioEngine implements EngineHandle {
   ffi.AudioSession? _session;
   Stream<SessionSnapshot>? _snapshots;
 
+  /// Rust keeps one subscriber, so every listener shares it. It is there only while they are: a
+  /// bridge stream nobody listens to would queue 60 readings a second for good.
+  late final StreamController<TunerReading> _readings = StreamController.broadcast(
+    onListen: () => _bridged = _live.readings().map(_toReading).listen(_readings.add),
+    onCancel: () => _bridged?.cancel(),
+  );
+  StreamSubscription<TunerReading>? _bridged;
+
   ffi.AudioSession get _live {
     final session = _session;
     if (session == null) throw StateError('call initialize() before using the engine');
@@ -88,6 +102,12 @@ class AudioEngine implements EngineHandle {
   @override
   Stream<SessionSnapshot> get snapshots =>
       _snapshots ?? (throw StateError('call initialize() before using the engine'));
+
+  @override
+  Stream<TunerReading> get readings {
+    if (_session == null) throw StateError('call initialize() before using the engine');
+    return _readings.stream;
+  }
 
   @override
   void start({required bool input}) => _live.start(input: input);
@@ -139,7 +159,26 @@ SessionSnapshot _toDomain(ffi.SessionSnapshotDto dto) => SessionSnapshot(
     inputPath: _path(dto.inputLowLatency, dto.inputExclusive),
     lastError: dto.lastError,
     commandsDropped: dto.commandsDropped,
+    analysing: dto.analysing,
+    blocksDropped: dto.blocksDropped,
   ),
+);
+
+TunerReading _toReading(ffi.TunerReadingDto dto) => TunerReading(
+  epoch: dto.epoch,
+  end: dto.end,
+  sampleRate: dto.sampleRate,
+  playing: dto.playing,
+  frequencyHz: dto.frequencyHz,
+  clarity: dto.clarity,
+  needleHz: dto.needleHz,
+  octaveKnown: dto.octaveKnown,
+  held: dto.held,
+  locked: dto.locked,
+  phase: TurnedPhase(cycles: dto.phaseCycles, samples: dto.phaseSamples),
+  needlePhase: TurnedPhase(cycles: dto.needlePhaseCycles, samples: dto.needlePhaseSamples),
+  clockFrame: dto.clockFrame,
+  clockHostTimeNs: dto.clockHostTimeNs,
 );
 
 InputPreset? _preset(ffi.InputPresetDto? preset) => switch (preset) {

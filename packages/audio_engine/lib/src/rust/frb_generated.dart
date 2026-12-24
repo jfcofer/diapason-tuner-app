@@ -65,7 +65,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1730272424;
+  int get rustContentHash => -2029503070;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'diapason_ffi',
@@ -75,6 +75,8 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 }
 
 abstract class RustLibApi extends BaseApi {
+  Stream<TunerReadingDto> crateApiSessionAudioSessionReadings({required AudioSession that});
+
   void crateApiSessionAudioSessionSetMicrophoneAccess({
     required AudioSession that,
     required bool granted,
@@ -116,6 +118,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   });
 
   @override
+  Stream<TunerReadingDto> crateApiSessionAudioSessionReadings({required AudioSession that}) {
+    final sink = RustStreamSink<TunerReadingDto>();
+    unawaited(
+      handler.executeNormal(
+        NormalTask(
+          callFfi: (port_) {
+            final serializer = SseSerializer(generalizedFrbRustBinding);
+            sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioSession(
+              that,
+              serializer,
+            );
+            sse_encode_StreamSink_tuner_reading_dto_Sse(sink, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 1, port: port_);
+          },
+          codec: SseCodec(
+            decodeSuccessData: sse_decode_unit,
+            decodeErrorData: sse_decode_audio_session_error,
+          ),
+          constMeta: kCrateApiSessionAudioSessionReadingsConstMeta,
+          argValues: [that, sink],
+          apiImpl: this,
+        ),
+      ),
+    );
+    return sink.stream;
+  }
+
+  TaskConstMeta get kCrateApiSessionAudioSessionReadingsConstMeta =>
+      const TaskConstMeta(debugName: 'AudioSession_readings', argNames: ['that', 'sink']);
+
+  @override
   void crateApiSessionAudioSessionSetMicrophoneAccess({
     required AudioSession that,
     required bool granted,
@@ -129,7 +162,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             serializer,
           );
           sse_encode_bool(granted, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 1)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 2)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -160,7 +193,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
               serializer,
             );
             sse_encode_StreamSink_session_snapshot_dto_Sse(sink, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 2, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3, port: port_);
           },
           codec: SseCodec(
             decodeSuccessData: sse_decode_unit,
@@ -185,7 +218,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_box_autoadd_device_capabilities_dto(capabilities, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
         },
         codec: SseCodec(
           decodeSuccessData:
@@ -213,7 +246,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             serializer,
           );
           sse_encode_bool(input, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -245,7 +278,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_f_32(frequencyHz, serializer);
           sse_encode_f_32(amplitude, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -273,7 +306,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -299,7 +332,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -321,7 +354,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
         },
         codec: SseCodec(decodeSuccessData: sse_decode_engine_status, decodeErrorData: null),
         constMeta: kCrateApiSimpleEngineStatusConstMeta,
@@ -340,7 +373,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10, port: port_);
         },
         codec: SseCodec(decodeSuccessData: sse_decode_unit, decodeErrorData: null),
         constMeta: kCrateApiSimpleInitAppConstMeta,
@@ -405,6 +438,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RustStreamSink<TunerReadingDto> dco_decode_StreamSink_tuner_reading_dto_Sse(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError();
+  }
+
+  @protected
   String dco_decode_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as String;
@@ -436,6 +475,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   double dco_decode_box_autoadd_f_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
+  double dco_decode_box_autoadd_f_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as double;
   }
@@ -493,6 +538,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double dco_decode_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
   FaultDto dco_decode_fault_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return FaultDto.values[raw as int];
@@ -535,6 +586,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double? dco_decode_opt_box_autoadd_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_f_64(raw);
+  }
+
+  @protected
   FaultDto? dco_decode_opt_box_autoadd_fault_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_fault_dto(raw);
@@ -562,7 +619,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SessionSnapshotDto dco_decode_session_snapshot_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 28) throw Exception('unexpected arr length: expect 28 but see ${arr.length}');
+    if (arr.length != 30) throw Exception('unexpected arr length: expect 30 but see ${arr.length}');
     return SessionSnapshotDto(
       state: dco_decode_session_state_dto(arr[0]),
       backend: dco_decode_String(arr[1]),
@@ -592,6 +649,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       inputFault: dco_decode_opt_box_autoadd_fault_dto(arr[25]),
       lastError: dco_decode_opt_String(arr[26]),
       commandsDropped: dco_decode_u_32(arr[27]),
+      analysing: dco_decode_bool(arr[28]),
+      blocksDropped: dco_decode_CastedPrimitive_u_64(arr[29]),
     );
   }
 
@@ -599,6 +658,31 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SessionStateDto dco_decode_session_state_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return SessionStateDto.values[raw as int];
+  }
+
+  @protected
+  TunerReadingDto dco_decode_tuner_reading_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 16) throw Exception('unexpected arr length: expect 16 but see ${arr.length}');
+    return TunerReadingDto(
+      epoch: dco_decode_u_32(arr[0]),
+      end: dco_decode_CastedPrimitive_u_64(arr[1]),
+      sampleRate: dco_decode_u_32(arr[2]),
+      playing: dco_decode_bool(arr[3]),
+      frequencyHz: dco_decode_opt_box_autoadd_f_64(arr[4]),
+      clarity: dco_decode_f_32(arr[5]),
+      needleHz: dco_decode_opt_box_autoadd_f_64(arr[6]),
+      octaveKnown: dco_decode_bool(arr[7]),
+      held: dco_decode_bool(arr[8]),
+      locked: dco_decode_bool(arr[9]),
+      phaseCycles: dco_decode_f_64(arr[10]),
+      phaseSamples: dco_decode_CastedPrimitive_u_64(arr[11]),
+      needlePhaseCycles: dco_decode_f_64(arr[12]),
+      needlePhaseSamples: dco_decode_CastedPrimitive_u_64(arr[13]),
+      clockFrame: dco_decode_CastedPrimitive_u_64(arr[14]),
+      clockHostTimeNs: dco_decode_CastedPrimitive_u_64(arr[15]),
+    );
   }
 
   @protected
@@ -690,6 +774,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RustStreamSink<TunerReadingDto> sse_decode_StreamSink_tuner_reading_dto_Sse(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    throw UnimplementedError('Unreachable ()');
+  }
+
+  @protected
   String sse_decode_String(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     final inner = sse_decode_list_prim_u_8_strict(deserializer);
@@ -727,6 +819,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   double sse_decode_box_autoadd_f_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return sse_decode_f_32(deserializer);
+  }
+
+  @protected
+  double sse_decode_box_autoadd_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return sse_decode_f_64(deserializer);
   }
 
   @protected
@@ -776,6 +874,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   double sse_decode_f_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getFloat32();
+  }
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getFloat64();
   }
 
   @protected
@@ -833,6 +937,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return sse_decode_box_autoadd_f_32(deserializer);
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return sse_decode_box_autoadd_f_64(deserializer);
     } else {
       return null;
     }
@@ -913,6 +1028,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     final var_inputFault = sse_decode_opt_box_autoadd_fault_dto(deserializer);
     final var_lastError = sse_decode_opt_String(deserializer);
     final var_commandsDropped = sse_decode_u_32(deserializer);
+    final var_analysing = sse_decode_bool(deserializer);
+    final var_blocksDropped = sse_decode_CastedPrimitive_u_64(deserializer);
     return SessionSnapshotDto(
       state: var_state,
       backend: var_backend,
@@ -942,6 +1059,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       inputFault: var_inputFault,
       lastError: var_lastError,
       commandsDropped: var_commandsDropped,
+      analysing: var_analysing,
+      blocksDropped: var_blocksDropped,
     );
   }
 
@@ -950,6 +1069,45 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     final inner = sse_decode_i_32(deserializer);
     return SessionStateDto.values[inner];
+  }
+
+  @protected
+  TunerReadingDto sse_decode_tuner_reading_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    final var_epoch = sse_decode_u_32(deserializer);
+    final var_end = sse_decode_CastedPrimitive_u_64(deserializer);
+    final var_sampleRate = sse_decode_u_32(deserializer);
+    final var_playing = sse_decode_bool(deserializer);
+    final var_frequencyHz = sse_decode_opt_box_autoadd_f_64(deserializer);
+    final var_clarity = sse_decode_f_32(deserializer);
+    final var_needleHz = sse_decode_opt_box_autoadd_f_64(deserializer);
+    final var_octaveKnown = sse_decode_bool(deserializer);
+    final var_held = sse_decode_bool(deserializer);
+    final var_locked = sse_decode_bool(deserializer);
+    final var_phaseCycles = sse_decode_f_64(deserializer);
+    final var_phaseSamples = sse_decode_CastedPrimitive_u_64(deserializer);
+    final var_needlePhaseCycles = sse_decode_f_64(deserializer);
+    final var_needlePhaseSamples = sse_decode_CastedPrimitive_u_64(deserializer);
+    final var_clockFrame = sse_decode_CastedPrimitive_u_64(deserializer);
+    final var_clockHostTimeNs = sse_decode_CastedPrimitive_u_64(deserializer);
+    return TunerReadingDto(
+      epoch: var_epoch,
+      end: var_end,
+      sampleRate: var_sampleRate,
+      playing: var_playing,
+      frequencyHz: var_frequencyHz,
+      clarity: var_clarity,
+      needleHz: var_needleHz,
+      octaveKnown: var_octaveKnown,
+      held: var_held,
+      locked: var_locked,
+      phaseCycles: var_phaseCycles,
+      phaseSamples: var_phaseSamples,
+      needlePhaseCycles: var_needlePhaseCycles,
+      needlePhaseSamples: var_needlePhaseSamples,
+      clockFrame: var_clockFrame,
+      clockHostTimeNs: var_clockHostTimeNs,
+    );
   }
 
   @protected
@@ -1040,6 +1198,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_StreamSink_tuner_reading_dto_Sse(
+    RustStreamSink<TunerReadingDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(
+      self.setupAndSerialize(
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_tuner_reading_dto,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+      ),
+      serializer,
+    );
+  }
+
+  @protected
   void sse_encode_String(String self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_prim_u_8_strict(utf8.encoder.convert(self), serializer);
@@ -1076,6 +1251,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_box_autoadd_f_32(double self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_f_32(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_64(self, serializer);
   }
 
   @protected
@@ -1120,6 +1301,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_f_32(double self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putFloat32(self);
+  }
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putFloat64(self);
   }
 
   @protected
@@ -1174,6 +1361,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_f_32(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_f_64(self, serializer);
     }
   }
 
@@ -1248,12 +1445,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_fault_dto(self.inputFault, serializer);
     sse_encode_opt_String(self.lastError, serializer);
     sse_encode_u_32(self.commandsDropped, serializer);
+    sse_encode_bool(self.analysing, serializer);
+    sse_encode_CastedPrimitive_u_64(self.blocksDropped, serializer);
   }
 
   @protected
   void sse_encode_session_state_dto(SessionStateDto self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_tuner_reading_dto(TunerReadingDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.epoch, serializer);
+    sse_encode_CastedPrimitive_u_64(self.end, serializer);
+    sse_encode_u_32(self.sampleRate, serializer);
+    sse_encode_bool(self.playing, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.frequencyHz, serializer);
+    sse_encode_f_32(self.clarity, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.needleHz, serializer);
+    sse_encode_bool(self.octaveKnown, serializer);
+    sse_encode_bool(self.held, serializer);
+    sse_encode_bool(self.locked, serializer);
+    sse_encode_f_64(self.phaseCycles, serializer);
+    sse_encode_CastedPrimitive_u_64(self.phaseSamples, serializer);
+    sse_encode_f_64(self.needlePhaseCycles, serializer);
+    sse_encode_CastedPrimitive_u_64(self.needlePhaseSamples, serializer);
+    sse_encode_CastedPrimitive_u_64(self.clockFrame, serializer);
+    sse_encode_CastedPrimitive_u_64(self.clockHostTimeNs, serializer);
   }
 
   @protected
@@ -1301,6 +1521,15 @@ class AudioSessionImpl extends RustOpaque implements AudioSession {
     rustArcDecrementStrongCountPtr:
         RustLib.instance.api.rust_arc_decrement_strong_count_AudioSessionPtr,
   );
+
+  /// Deliver the tuner's readings to `sink`, up to 60 a second while the microphone is open,
+  /// replacing any earlier subscriber. A stream of its own, so that the snapshot stays at its rate
+  /// (`docs/adr/0042`). Delivery stops when Dart cancels the stream.
+  ///
+  /// # Errors
+  /// [`AudioSessionError::Gone`] if the session has shut down.
+  Stream<TunerReadingDto> readings() =>
+      RustLib.instance.api.crateApiSessionAudioSessionReadings(that: this);
 
   /// Tell the session whether the microphone permission is granted. Returns at once; a running
   /// stream follows it on the next tick.

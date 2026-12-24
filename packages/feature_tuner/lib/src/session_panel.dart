@@ -75,6 +75,7 @@ class _Readout extends StatelessWidget {
         _callbackLine(snapshot.diagnostics.worstCallback, load),
       if (snapshot.diagnostics.bufferFrames case final buffer? when diagnostics)
         _bufferLine(buffer, snapshot.diagnostics),
+      if (snapshot.inputActive && diagnostics) _analysisLine(snapshot.diagnostics),
       if (snapshot.inputFault case final fault?) 'Microphone unavailable: ${fault.name}',
       if (snapshot.fault case final fault?) 'Audio stopped: ${fault.name}',
       if (snapshot.rebuilds > 0) 'Audio route changed ${snapshot.rebuilds}×',
@@ -102,3 +103,8 @@ String _callbackLine(Duration worst, double load) =>
 String _bufferLine(int buffer, StreamDiagnostics diagnostics) =>
     'Buffer: $buffer of ${diagnostics.bufferCapacityFrames ?? '?'} frames, '
     '${diagnostics.inputFramesShed} input frames shed';
+
+/// Whether the tuner's analysis hears the microphone, and what it was too slow to take.
+String _analysisLine(StreamDiagnostics diagnostics) => diagnostics.analysing
+    ? 'Analysis: running, ${diagnostics.blocksDropped} blocks dropped'
+    : 'Analysis: not at this sample rate';

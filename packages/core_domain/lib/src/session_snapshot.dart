@@ -89,6 +89,8 @@ class StreamDiagnostics {
     this.inputPath,
     this.lastError,
     this.commandsDropped = 0,
+    this.analysing = false,
+    this.blocksDropped = 0,
   });
 
   /// The backend's name, such as `aaudio`.
@@ -147,6 +149,12 @@ class StreamDiagnostics {
   /// Commands the audio thread could not take. They are replayed on the next rebuild.
   final int commandsDropped;
 
+  /// The microphone reaches the tuner's analysis. False without one, and at a rate it cannot analyse.
+  final bool analysing;
+
+  /// Blocks of microphone input the analysis was too far behind to take.
+  final int blocksDropped;
+
   @override
   bool operator ==(Object other) =>
       other is StreamDiagnostics &&
@@ -167,7 +175,9 @@ class StreamDiagnostics {
       other.outputPath == outputPath &&
       other.inputPath == inputPath &&
       other.lastError == lastError &&
-      other.commandsDropped == commandsDropped;
+      other.commandsDropped == commandsDropped &&
+      other.analysing == analysing &&
+      other.blocksDropped == blocksDropped;
 
   @override
   int get hashCode => Object.hash(
@@ -189,6 +199,8 @@ class StreamDiagnostics {
     inputPath,
     lastError,
     commandsDropped,
+    analysing,
+    blocksDropped,
   );
 
   @override
