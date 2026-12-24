@@ -215,7 +215,9 @@ only_depends_on() {
 before=$VIOLATIONS
 only_depends_on rust/crates/session/Cargo.toml session diapason_engine diapason_audio_io
 for crate in dsp engine audio_io; do
-    if first_party_deps "rust/crates/$crate/Cargo.toml" | grep -qx diapason_session; then
+    # Captured first, as in imports_match: a `grep -q` on a pipe could hide a match under pipefail.
+    deps="$(first_party_deps "rust/crates/$crate/Cargo.toml")"
+    if grep -qx diapason_session <<<"$deps"; then
         violation "$crate depends on session" "session sits above $crate, never beneath it."
     fi
 done

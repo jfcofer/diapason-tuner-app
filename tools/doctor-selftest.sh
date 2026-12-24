@@ -154,6 +154,9 @@ expect_failure rust "wrong rustc version" \
 expect_failure repo-tools "wrong actionlint version" \
     'sed -i "s/^ACTIONLINT_VERSION=.*/ACTIONLINT_VERSION=0.0.1/" tools/versions.env' \
     'actionlint.*need 0\.0\.1'
+expect_failure repo-tools "wrong shellcheck version" \
+    'sed -i "s/^SHELLCHECK_VERSION=.*/SHELLCHECK_VERSION=0.0.1/" tools/versions.env' \
+    'shellcheck.*need 0\.0\.1'
 expect_failure repo-tools "wrong xcodeproj gem version" \
     'sed -i "s/^XCODEPROJ_VERSION=.*/XCODEPROJ_VERSION=0.0.1/" tools/versions.env' \
     'xcodeproj gem.*0\.0\.1 not installed'
