@@ -592,7 +592,14 @@ pub fn partial_near(frame: &[f32], sample_rate: u32, hz: f64) -> Option<Partial>
     let at = |point: usize| hz * ((index_to_f64(point) - half) * step / 1_200.0).exp2();
     let mut levels = [0.0_f64; PARTIAL_POINTS];
     for (point, level) in levels.iter_mut().enumerate() {
-        *level = hann_power(frame, mean, rate, at(point));
+        *level = at(point);
+    }
+    let (fours, rest) = levels.as_chunks_mut::<4>();
+    for hz in fours {
+        *hz = hann_powers(frame, mean, rate, *hz);
+    }
+    for hz in rest {
+        [*hz] = hann_powers(frame, mean, rate, [*hz]);
     }
     let (best, &peak) = levels
         .iter()
@@ -618,24 +625,42 @@ pub fn partial_near(frame: &[f32], sample_rate: u32, hz: f64) -> Option<Partial>
     })
 }
 
-/// `|X(f)|²` of `frame` less its `mean`, under a Hann window, both rotations by recurrence, in `f64`.
-fn hann_power(frame: &[f32], mean: f64, rate: f64, hz: f64) -> f64 {
-    let omega = std::f64::consts::TAU * hz / rate;
+/// `|X(f)|²` of `frame` less its `mean`, under a Hann window, at each of the frequencies `hz`, every
+/// rotation by recurrence, in `f64`. The `W` frequencies share one pass over the frame and one window,
+/// so the compiler can run them side by side; each is summed in the frame's order, so its result does
+/// not depend on which others it is computed with.
+fn hann_powers<const W: usize>(frame: &[f32], mean: f64, rate: f64, hz: [f64; W]) -> [f64; W] {
     let theta = std::f64::consts::TAU / index_to_f64(frame.len().saturating_sub(1).max(1));
-    let (step, window_step) = ((omega.cos(), -omega.sin()), (theta.cos(), theta.sin()));
-    let (mut z, mut w) = ((1.0_f64, 0.0_f64), (1.0_f64, 0.0_f64));
-    let (mut re, mut im) = (0.0, 0.0);
+    let window_step = (theta.cos(), theta.sin());
+    let mut w = (1.0_f64, 0.0_f64);
+    let omega = hz.map(|hz| std::f64::consts::TAU * hz / rate);
+    let (step_re, step_im) = (omega.map(f64::cos), omega.map(|omega| -omega.sin()));
+    let (mut z_re, mut z_im) = ([1.0_f64; W], [0.0_f64; W]);
+    let (mut re, mut im) = ([0.0_f64; W], [0.0_f64; W]);
     for &x in frame {
         let weighted = (f64::from(x) - mean) * 0.5 * (1.0 - w.0);
-        re += weighted * z.0;
-        im += weighted * z.1;
-        z = (z.0 * step.0 - z.1 * step.1, z.0 * step.1 + z.1 * step.0);
+        let sums = re.iter_mut().zip(&mut im);
+        let steps = step_re.iter().zip(&step_im);
+        for (((re, im), (z_re, z_im)), (step_re, step_im)) in
+            sums.zip(z_re.iter_mut().zip(&mut z_im)).zip(steps)
+        {
+            *re += weighted * *z_re;
+            *im += weighted * *z_im;
+            (*z_re, *z_im) = (
+                *z_re * step_re - *z_im * step_im,
+                *z_re * step_im + *z_im * step_re,
+            );
+        }
         w = (
             w.0 * window_step.0 - w.1 * window_step.1,
             w.0 * window_step.1 + w.1 * window_step.0,
         );
     }
-    re * re + im * im
+    let mut powers = re;
+    for (power, im) in powers.iter_mut().zip(im) {
+        *power = *power * *power + im * im;
+    }
+    powers
 }
 
 #[cfg(test)]
@@ -936,6 +961,38 @@ mod tests {
         // n(τ) = 1 everywhere: no zero crossing, so no key maximum.
         let mut mpm = Mpm::new(MpmConfig::with_window(256)).unwrap();
         assert_eq!(mpm.analyze(&[0.25; 256], 48_000), None);
+    }
+
+    #[test]
+    fn frequencies_computed_together_equal_each_alone_and_the_definition() {
+        let (rate, mean) = (12_000.0, 0.01);
+        for length in [2, 301, 1_200] {
+            let mut frame = vec![0.0_f32; length];
+            Noise::new(7).fill(&mut frame, 0.5);
+            let hz = [41.2, 82.4, 130.8, 1_001.5];
+            let together = hann_powers(&frame, mean, rate, hz);
+            for (hz, power) in hz.into_iter().zip(together) {
+                let [alone] = hann_powers(&frame, mean, rate, [hz]);
+                assert_eq!(
+                    power.to_bits(),
+                    alone.to_bits(),
+                    "{length} samples, {hz} Hz"
+                );
+                let (mut re, mut im) = (0.0, 0.0);
+                for (n, &x) in frame.iter().enumerate() {
+                    let turn = index_to_f64(n) * std::f64::consts::TAU;
+                    let hann = 0.5 * (1.0 - (turn / index_to_f64(length - 1)).cos());
+                    let weighted = (f64::from(x) - mean) * hann;
+                    re += weighted * (turn * hz / rate).cos();
+                    im -= weighted * (turn * hz / rate).sin();
+                }
+                let direct = re * re + im * im;
+                assert!(
+                    (power - direct).abs() < 1e-9,
+                    "{hz} Hz: {power} vs {direct}"
+                );
+            }
+        }
     }
 
     #[test]
