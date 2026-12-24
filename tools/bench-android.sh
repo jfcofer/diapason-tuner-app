@@ -161,7 +161,7 @@ for id in chain/frame/low chain/frame/mid chain/frame/high nsdf/4096; do
         "$(awk -v n="$FRAME_TARGET_NS" 'BEGIN { print n / 1000000 }')" \
         "$(awk -v n="$FRAME_FAIL_NS" 'BEGIN { print n / 1000000 }')" ms
 done
-for id in chain/analysis chain/chord chain/strum; do
+for id in chain/analysis chain/chord chain/strum chain/weak; do
     ns="$(jq -r --arg s "$little" --arg id "$id" '.[$s][$id] // empty' <<<"$medians")"
     [[ -n "$ns" ]] || cannot "no result for $id"
     judge "$id" "$(awk -v n="$ns" -v b="$BLOCK_NS" 'BEGIN { print 100 * n / b }')" \

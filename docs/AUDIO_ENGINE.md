@@ -193,7 +193,7 @@ octave below an estimate under twice that: High's below 213.8 Hz, Mid's from 56.
 partial, which High holds. So each frame of a range below the selected one is analysed too, as a
 **verifier**: Mid and Low under High, Low under Mid. An estimate whose range cannot test its octave
 is flagged `ambiguous octave` until a verifier that sees the octave below reads the estimate itself
-in a window that started after the note did (`RangeSelector::octave`). A verifier's pitch below the
+in a window that started after the note did (`RangeSelector::octave`), and is not itself in doubt (§3, half a period). A verifier's pitch below the
 current band moves the chain to that pitch's range under six conditions:
 - the current range's last clear pitch is 2, 3 or 4 times it, or there is none;
 - at 3 or 4 times it, the current range cannot see it (`adr/0031`). A range that sees the longer
@@ -277,6 +277,12 @@ defences, which work as one, over the selected range's frames:
   at 2τ, so the octave below a note is as clear as the note: measured, at least 0.999 of it. A weak
   fundamental's second partial reads 0.55–0.65 of it (`pitch::tests`). Preferring the old octave
   without a bound would hold a leap from E2 to E3 on E2 for good.
+- **Half a period** (`adr/0038`). A string whose odd partials hold under about 5 % of its energy passes step 4's 0.9
+  at half its period, and reads an octave high in every range: a real low E through a phone. So a reading under 0.98 of
+  the NSDF's peak at twice its period (`HALF_PERIOD`) is suspect, and the odd partials of the note below decide, in
+  Low's window: its fundamental, or its third and fifth, and the reading is that note; the third alone, which a fifth's
+  upper string also sounds, and the octave is ambiguous. A string left ringing an octave below sounds the same, so the
+  rule stands aside once the guard has heard the upper one enter (`OctaveGuard::octave_above_entered`).
 - **After a note, estimates must prove they are one note.** While a note shown with its octave
   known for a window may still sound, two strings sound together and read as neither, near one of
   them. An estimate that is barely clear (under 0.75) or an octave of that note must repeat at 2τ:

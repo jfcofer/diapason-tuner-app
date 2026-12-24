@@ -289,8 +289,8 @@ fn no_stage_allocates() {
             ] {
                 selector.observe(observation, position);
             }
-            selector.observe_verifier(Range::Low, Some(82.41), position);
-            selector.observe_verifier(Range::Mid, Some(82.41), position);
+            selector.observe_verifier(Range::Low, Some(82.41), true, position);
+            selector.observe_verifier(Range::Mid, Some(82.41), true, position);
             let _ = selector.octave(Range::High, 164.8);
             gate.set_unpitched(true);
         });

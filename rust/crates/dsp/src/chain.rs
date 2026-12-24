@@ -57,6 +57,27 @@ pub const RESOLVED_BINS: f64 = 4.0;
 /// far weaker: a ukulele's E4, whose octave partial is 3 × 220 Hz, under its A4.
 pub const FIFTH_UPPER_SHARE: f64 = 0.25;
 
+/// A reading whose clarity is under this fraction of the NSDF's peak at twice its period is half a
+/// period, or two sounds (`docs/adr/0038`): a note is as periodic at its period as at twice it.
+pub const HALF_PERIOD: f32 = 0.98;
+
+/// What a range read in one frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Reading {
+    estimate: PitchEstimate,
+    /// The frame is clearly more periodic an octave below, and nothing proves a string there: the
+    /// octave is not known, and this reading vouches for none.
+    undecided: bool,
+}
+
+/// What sounds an octave below a reading (`docs/adr/0038`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Below {
+    String,
+    Hint,
+    Nothing,
+}
+
 /// What two strings ringing at once rang over: the chord latch of [`Analysis`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Over {
@@ -241,6 +262,8 @@ pub struct Analysis {
     /// the stream position of its frame: what corroborates a blind estimate
     /// ([`Self::corroborated`]).
     below: [Option<(f64, u64)>; 2],
+    /// Low's latest reading as a verifier did not vouch for its octave ([`Self::vouches`]).
+    low_doubts: bool,
     /// The clarity of the current range's latest estimate, before any test: what a watcher's
     /// reading must exceed ([`RangeSelector::observe_watcher`]).
     current_clarity: Option<f32>,
@@ -323,6 +346,7 @@ impl Analysis {
             guard: OctaveGuard::new(),
             display: Needle::new(sample_rate),
             below: [None; 2],
+            low_doubts: false,
             current_clarity: None,
             chord_until: 0,
             chord_over: None,
@@ -402,15 +426,102 @@ impl Analysis {
         }
     }
 
-    fn analyse(&mut self, range: Range) -> Option<PitchEstimate> {
+    /// `range`'s reading of the frame it just completed.
+    fn analyse(&mut self, range: Range) -> Option<Reading> {
         let rate = self.table.spec(range).analysis_rate;
         let index = slot(range);
         let window = self.frames.get(index)?.window();
-        let estimate = self.detectors.get_mut(index)?.analyze(window, rate);
-        if estimate.is_some() {
-            self.pitched_at = self.position;
+        let pick = self.detectors.get_mut(index)?.analyze(window, rate)?;
+        self.pitched_at = self.position;
+        Some(self.fundamental(range, pick))
+    }
+
+    /// `pick`, or the note an octave below it that `Mpm` passed over (`docs/adr/0038`). `Mpm` takes
+    /// the first NSDF peak within 0.9 of the highest, and a string whose odd partials hold under
+    /// about 5 % of its energy has one at half its period: a low E through a phone's microphone.
+    ///
+    /// Where the NSDF is clearly higher at twice `pick`'s period ([`HALF_PERIOD`]), the odd partials
+    /// of the note an octave below decide ([`Self::below_it`]): a string there is the reading, and a
+    /// hint of one leaves the octave undecided.
+    fn fundamental(&self, range: Range, pick: PitchEstimate) -> Reading {
+        let low = pick.frequency_hz / 2.0;
+        // A string left ringing an octave below the one just plucked sounds the same partials
+        // (`docs/adr/0029`): only having heard the upper one enter tells the two apart.
+        let double = self
+            .longer_period(range, &pick)
+            .filter(|double| pick.clarity < HALF_PERIOD * double.clarity)
+            .filter(|_| !self.guard.octave_above_entered(low));
+        let (estimate, undecided) = match double.map(|double| (double, self.below_it(low))) {
+            Some((double, Below::String)) => (double, false),
+            Some((_, Below::Hint)) => (pick, true),
+            Some((_, Below::Nothing)) | None => (pick, false),
+        };
+        Reading {
+            estimate,
+            undecided,
         }
-        estimate
+    }
+
+    /// The NSDF's peak at twice `pick`'s period, if it is the higher. The NSDF as it stands at the two
+    /// lags rules out nearly every frame first: a refined peak costs a pass over the window.
+    fn longer_period(&self, range: Range, pick: &PitchEstimate) -> Option<PitchEstimate> {
+        let lag = pick.period_samples;
+        let higher = self.searches_double(range, pick)
+            && self.value_at(range, lag) < self.value_at(range, 2.0 * lag);
+        higher
+            .then(|| self.peak_near(range, 2.0 * lag))?
+            .filter(|double| pick.clarity < double.clarity)
+    }
+
+    /// What sounds at `hz`, an octave below a reading, by its odd partials: the even ones are the
+    /// reading's own. A string sounds its fundamental, or its third and fifth. The third alone is a
+    /// hint: a fifth's upper string sounds there (A2 and E3 over A1). In Low's window, the longest:
+    /// a shorter one runs neighbours an octave apart together.
+    fn below_it(&self, hz: f64) -> Below {
+        let at = |k: f64| self.rings(Range::Low, k * hz);
+        if at(1.0) {
+            Below::String
+        } else if !at(3.0) {
+            Below::Nothing
+        } else if at(5.0) {
+            Below::String
+        } else {
+            Below::Hint
+        }
+    }
+
+    /// Whether the range the next frame is analysed in, if not `range`, can test the octave below `hz`.
+    fn known_after(&self, range: Range, hz: f64) -> bool {
+        let next = self.current();
+        next == range || self.table.tests_octave(next, hz)
+    }
+
+    /// Whether a verifier's `reading` makes the octave of the current pitch known: not if it is
+    /// undecided itself, nor if the frame is at all more periodic an octave below and a string
+    /// sounds there, unless the current note entered over that string and has stood since
+    /// ([`RangeSelector::stands`]). Low, which hears the longest window, overrules Mid.
+    fn vouches(&mut self, range: Range, reading: &Reading) -> bool {
+        let hz = reading.estimate.frequency_hz;
+        // Of another pitch than the current one, it makes no octave known either way.
+        let asked = self
+            .selector
+            .pitch()
+            .is_some_and(|pitch| (1_200.0 * (hz / pitch).log2()).abs() <= SAME_NOTE_CENTS);
+        if !asked {
+            return !reading.undecided;
+        }
+        let vouches = !reading.undecided
+            && if self.guard.octave_above_entered(hz / 2.0) {
+                self.selector.stands(self.position)
+            } else {
+                self.selector.verified(self.current(), hz)
+                    || self.longer_period(range, &reading.estimate).is_none()
+                    || self.below_it(hz / 2.0) != Below::String
+            };
+        if range == Range::Low {
+            self.low_doubts = !vouches;
+        }
+        vouches && !self.low_doubts
     }
 
     fn feed(&mut self, range: Range, sample: f32, on_frame: &mut impl FnMut(&Frame)) {
@@ -475,7 +586,11 @@ impl Analysis {
             && range < current
         {
             // A verifier's reading must pass the same tests, or a chord's would verify an octave.
-            let analysed = self.analyse(range);
+            let read = self.analyse(range);
+            if range == Range::Low {
+                self.low_doubts = false;
+            }
+            let analysed = read.map(|r| r.estimate);
             if let Some(e) = analysed {
                 self.guard.heard(e.frequency_hz);
             }
@@ -487,8 +602,9 @@ impl Analysis {
             let reading = raw
                 .filter(|e| self.proven(range, e) && self.one_string(range, e))
                 .map(|e| e.frequency_hz);
+            let vouches = read.is_some_and(|r| self.vouches(range, &r));
             self.selector
-                .observe_verifier(range, reading, self.position);
+                .observe_verifier(range, reading, vouches, self.position);
             if self.selector.current() != current {
                 self.guard.switched();
             }
@@ -498,6 +614,7 @@ impl Analysis {
         {
             let reading = self
                 .analyse(range)
+                .map(|r| r.estimate)
                 .filter(|e| self.within_range(range, e))
                 .map(|e| (e.frequency_hz, e.clarity));
             self.selector
@@ -516,7 +633,9 @@ impl Analysis {
         // estimate the range cannot test the octave of is taken only from `UNVERIFIED_CLARITY`; and
         // after a note, which may still sound, an estimate near it must be a period, which a
         // chord's is not (`OctaveGuard::must_repeat`).
-        let analysed = self.analyse(range);
+        let read = self.analyse(range);
+        let undecided = read.is_some_and(|r| r.undecided);
+        let analysed = read.map(|r| r.estimate);
         self.current_clarity = analysed.map(|e| e.clarity);
         if let Some(e) = analysed {
             self.guard.heard(e.frequency_hz);
@@ -595,6 +714,15 @@ impl Analysis {
             lock,
             self.forget_frames(range),
         );
+        // Nor is an octave known if the range taking over could not test it: Mid's first reading of a
+        // note above its band. Both doubts are the frame's, not the guard's: a fifth's lower string
+        // is undecided too, and the guard must lock it to know the chord (`docs/adr/0033`).
+        let doubted = |hz| undecided || !self.known_after(range, hz);
+        let octave = if shown.is_some_and(doubted) {
+            Octave::Ambiguous
+        } else {
+            octave
+        };
         (guarded.map(|g| g.estimate), octave)
     }
 

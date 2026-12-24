@@ -2160,20 +2160,112 @@ fn a_high_note_over_a_tone_at_a_third_of_it_never_hands_down_to_that_tone() {
     });
 }
 
-/// Partials 1–12 of a string whose odd partials are weak (4.7 % of the energy): its NSDF at half
-/// its period is 0.906, past `Mpm`'s 0.9, so High reads 2f₀ though it sees f₀ (`T-020` review).
-const WEAK_ODD: [f64; 12] = [0.1, 1.0, 0.35, 0.8, 0.1, 0.8, 0.1, 0.7, 0.1, 0.6, 0.05, 0.5];
-
 fn weak_odd(out: &mut [f32], f0: f64, rate: u32, amplitude: f64, phase: f64) {
-    synth::partials(out, f0, rate, amplitude, phase, &WEAK_ODD);
+    synth::partials(out, f0, rate, amplitude, phase, &synth::WEAK_ODD);
+}
+
+/// What a steady note from silence showed of its octave, in ms after the onset.
+#[derive(Debug, Default)]
+struct OctavesKnown {
+    /// Frames with another note or octave shown as known, on the estimate or the needle.
+    wrong: usize,
+    /// The last of them.
+    last_wrong_ms: Option<f64>,
+    /// The first frame with the note's own octave known.
+    first_ms: Option<f64>,
+    /// Whether every frame of the last quarter second had it known.
+    settled: bool,
+}
+
+fn octaves_known(rate: u32, home: Range, generate: Generator, hz: f64) -> OctavesKnown {
+    let onset = samples(0.5, rate);
+    let mut signal = vec![0.0_f32; onset + samples(1.5, rate)];
+    generate(&mut signal[onset..], hz, rate, 0.25, 0.0);
+    let mut result = OctavesKnown {
+        settled: true,
+        ..OctavesKnown::default()
+    };
+    let mut tuner = Tuner::new(rate, Selection::Auto(home));
+    tuner.push(&signal, |frame| {
+        let end = index_to_f64(usize::try_from(frame.end).unwrap());
+        let ms = (end - index_to_f64(onset)) * 1e3 / f64::from(rate);
+        let known = frame.octave == Octave::Known;
+        let off = |shown: f64| cents(shown, hz).abs() > WRONG_NOTE_CENTS;
+        let estimate = frame.estimate.map(|e| e.frequency_hz);
+        if known && (estimate.is_some_and(off) || frame.display.is_some_and(off)) {
+            result.wrong += 1;
+            result.last_wrong_ms = Some(ms);
+        }
+        let right = known && estimate.is_some_and(|shown| !off(shown));
+        if right {
+            result.first_ms.get_or_insert(ms);
+        }
+        result.settled &= right || ms <= 1_250.0;
+    });
+    result
+}
+
+/// **A string whose odd partials are weak never shows the octave above as known** (`T-035`,
+/// `docs/adr/0038`). A real low E through a phone has them under 5 % of its energy, so `Mpm` takes
+/// half its period, in a range that sees the whole of it too: Mid sent it to High as an E3, and
+/// then vouched for that E3, for as long as the note rang. From every home, at both rates, no frame
+/// shows it so, and the string itself is known by the time Low can test it. From 107 Hz up High sees
+/// the string, and reads it an octave up until its window fills ([`ONSET_MS`]): recorded, 6 frames
+/// at most, where there were 22 to 65 ms.
+#[test]
+fn a_string_with_weak_odd_partials_never_shows_the_octave_above_as_known() {
+    for_each_home(&[82.41, 98.0, 110.0, 123.47, 146.83], |rate, home, hz| {
+        let what = format_args!("weak odd partials {hz} Hz at {rate} Hz from home {home:?}");
+        let seen = octaves_known(rate, home, weak_odd, hz);
+        report(format_args!("{what}: {seen:?}"));
+        if hz < 107.0 {
+            assert_eq!(seen.wrong, 0, "{what}: {seen:?}");
+        }
+        assert_known_after_the_onset(&seen, what);
+    });
+}
+
+/// High's window and a hop or two: before it fills, a frame holds part of a note, and may misread it.
+const ONSET_MS: f64 = 25.0;
+
+fn assert_known_after_the_onset(seen: &OctavesKnown, what: std::fmt::Arguments<'_>) {
+    let quiet = seen.last_wrong_ms.is_none_or(|ms| ms <= ONSET_MS);
+    let known = seen.first_ms.is_some_and(|ms| ms <= 250.0);
+    assert!(quiet && known && seen.settled, "{what}: {seen:?}");
+}
+
+/// The other side of the rule above: a note that *is* the octave is never taken down to the one below.
+#[test]
+fn a_real_octave_is_not_taken_for_the_string_below_it() {
+    for generate in [synth::sawtooth as Generator, weak_fundamental] {
+        for_each_home(&[164.82, 196.0, 220.0, 246.94, 293.66], |rate, home, hz| {
+            let what = format_args!("a real {hz} Hz at {rate} Hz from home {home:?}");
+            let seen = octaves_known(rate, home, generate, hz);
+            report(format_args!("{what}: {seen:?}"));
+            assert_known_after_the_onset(&seen, what);
+        });
+    }
+}
+
+/// `check` for each of `notes`, from every home range at both rates, a thread each.
+fn for_each_home(notes: &[f64], check: impl Fn(u32, Range, f64) + Copy + Send) {
+    std::thread::scope(|scope| {
+        for &hz in notes {
+            for rate in SUPPORTED_RATES {
+                for home in Range::ALL {
+                    scope.spawn(move || check(rate, home, hz));
+                }
+            }
+        }
+    });
 }
 
 /// **Half of a pitch the range sees can still be its hidden fundamental** (`docs/adr/0031`). A
 /// note at 107–150 Hz with weak odd partials, from home High, reads 2f₀ there, with its octave
 /// known, until Mid, the verifier, reads f₀ twice and moves the chain. Limiting moves to pitches
 /// High cannot see left 2f₀ on screen for the whole note (521–593 frames); the rule spares half.
-/// The right note, octave known, arrives within High's fail line. Its first judged frames are
-/// wrong, and recorded: High tests the octave of 2f₀ itself and finds none below.
+/// The right note, octave known, arrives within High's fail line. Its first judged frames were
+/// wrong, 16 or 17 of them, until `docs/adr/0038`: at most two now.
 #[test]
 fn a_note_with_weak_odd_partials_reaches_its_octave_from_high() {
     for rate in SUPPORTED_RATES {
@@ -2189,8 +2281,10 @@ fn a_note_with_weak_odd_partials_reaches_its_octave_from_high() {
                         trap.wrong, trap.note_ms
                     ));
                     assert!(
-                        trap.note_ms
-                            .is_some_and(|ms| ms <= fail_line_ms(Range::High)),
+                        trap.wrong <= 2
+                            && trap
+                                .note_ms
+                                .is_some_and(|ms| ms <= fail_line_ms(Range::High)),
                         "{hz} Hz at {rate} Hz: {trap:?}"
                     );
                 });
