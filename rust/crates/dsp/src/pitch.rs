@@ -163,9 +163,10 @@ impl fmt::Debug for Mpm {
 impl Mpm {
     /// A detector for `config`, with every buffer and FFT plan it will need.
     ///
-    /// The FFT length `L` is the smallest power of two `≥ 2N`. Zero-padding to at least `2N − 1`
-    /// is what makes the FFT's circular correlation equal the *linear* `r(τ)` above: the circular
-    /// result at lag `τ` is `r(τ) + r(L − τ)`, and `r` vanishes beyond `N − 1`.
+    /// The FFT length `L` is the smallest `2ᵏ` or `3·2ᵏ` that is `≥ N + N/2`. That much zero-padding
+    /// is what makes the FFT's circular correlation equal the *linear* `r(τ)` above at every lag
+    /// searched: the circular result at lag `τ` is `r(τ) + r(L − τ)`, `r` vanishes from lag `N` on,
+    /// and `L − τ ≥ N` for `τ ≤ N/2`. Beyond `N/2` the two overlap, and nothing reads those lags.
     ///
     /// # Errors
     ///
@@ -180,11 +181,11 @@ impl Mpm {
         if !(0.0..=1.0).contains(&config.clarity_floor) {
             return Err(MpmError::ClarityFloor(config.clarity_floor));
         }
-        let fft_len = (2 * config.window).next_power_of_two();
+        let max_lag = config.window / 2;
+        let fft_len = fft_len(config.window + max_lag);
         let mut planner = RealFftPlanner::<f64>::new();
         let forward = planner.plan_fft_forward(fft_len);
         let inverse = planner.plan_fft_inverse(fft_len);
-        let max_lag = config.window / 2;
         Ok(Self {
             config,
             max_lag,
@@ -416,6 +417,18 @@ impl Mpm {
             *value = 2.0 * product / energy;
         }
         Some(values)
+    }
+}
+
+/// The smallest `2ᵏ` or `3·2ᵏ` no shorter than `needed`: the lengths whose FFTs are the fastest per
+/// sample. Even for any `needed` above 3, as `realfft` wants.
+fn fft_len(needed: usize) -> usize {
+    let power = needed.next_power_of_two();
+    let three_quarters = power / 4 * 3;
+    if three_quarters >= needed {
+        three_quarters
+    } else {
+        power
     }
 }
 
@@ -652,7 +665,8 @@ mod tests {
 
     #[test]
     fn the_fft_nsdf_equals_the_definition() {
-        for (window, seed) in [(16, 1), (100, 2), (512, 3)] {
+        // 512 needs exactly the 768 its FFT has, so its last lag has no zero to spare.
+        for (window, seed) in [(16, 1), (100, 2), (512, 3), (827, 4)] {
             let mut frame = vec![0.0_f32; window];
             Noise::new(seed).fill(&mut frame, 0.5);
             let mut tone = vec![0.0_f32; window];
