@@ -6,7 +6,11 @@
 //! - [`Supervisor`] makes every decision, and is sans-IO: it is told the time, so tests drive it
 //!   through `OfflineBackend` on virtual time.
 //! - [`Session`] is the thin driver around it: one thread, a control channel, the monotonic clock,
-//!   and a subscriber that receives a snapshot about 30 times a second.
+//!   and two subscribers: one gets a snapshot about 30 times a second, the other what the tuner
+//!   hears, 60 times a second while the microphone is open.
+//!
+//! While a stream has the microphone, a second thread runs the engine's `Analyzer`
+//! (`docs/adr/0041`).
 //!
 //! Desired state is the source of truth. Each time the stream opens, the supervisor builds a
 //! fresh engine and replays what was asked for, because a backend drops the old callback whenever
@@ -32,14 +36,22 @@
     )
 )]
 
+mod analysis;
 mod capabilities;
 mod driver;
 mod platform;
 mod supervisor;
 
 pub use capabilities::{DeviceCapabilities, choose_input_preset};
-pub use diapason_audio_io::{BackendReport, GrantedPath, InputPreset, StreamConfig};
-pub use diapason_engine::{BuildInfo, EngineSnapshot};
+pub use diapason_audio_io::{
+    BackendReport, GrantedPath, InputPreset, StreamConfig, StreamTimestamp,
+};
+pub use diapason_engine::{
+    BuildInfo, EngineSnapshot, GateState, Octave, Phase, PitchEstimate, Range, Reading, Selection,
+    TunerSettings,
+};
 pub use driver::{Session, SessionError};
 pub use platform::spawn_platform_session;
-pub use supervisor::{Fault, MicrophoneAccess, SessionSnapshot, SessionState, Supervisor};
+pub use supervisor::{
+    Fault, MicrophoneAccess, SessionSnapshot, SessionState, Supervisor, TunerReading,
+};

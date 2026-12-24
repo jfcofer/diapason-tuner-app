@@ -60,6 +60,11 @@ pub const BAND_LIMIT_PASSBAND_HZ: f64 = 1_500.0;
 /// at 48 kHz, the largest input gap measured on the Redmi (journal `2026-10-21`).
 pub const IO_SECONDS: f64 = 0.020;
 
+/// How long a block of input may wait in the ring for the analysis thread, in seconds: how often it
+/// looks once one is due. The callback may wake nothing (`AGENTS.md` §6), so it has to look
+/// (`docs/adr/0041`).
+pub const WAKE_SECONDS: f64 = 0.001;
+
 /// The tuner's snapshot period, in seconds: published at the display rate, 60 Hz, so a new estimate
 /// waits up to this long. The owner's decision of 2026-10-23 (`docs/adr/0028`): M3 must publish
 /// tuner snapshots at 60 Hz, and this line of the ledger binds it.
@@ -218,6 +223,8 @@ impl RangeSpec {
 pub struct Ledger {
     /// Input I/O, provisional ([`IO_SECONDS`]).
     pub io: f64,
+    /// Waiting for the analysis thread to look ([`WAKE_SECONDS`]).
+    pub wake: f64,
     /// The low-pass filter's group delay on the range's path.
     pub group_delay: f64,
     /// The window filling with the new note.
@@ -245,7 +252,7 @@ impl Ledger {
     /// Plucked string to moving needle.
     #[must_use]
     pub fn total_seconds(&self) -> f64 {
-        self.io + self.chain_seconds() + self.smoothing + self.snapshot + self.display
+        self.io + self.wake + self.chain_seconds() + self.smoothing + self.snapshot + self.display
     }
 }
 
@@ -432,6 +439,7 @@ impl RangeTable {
         let hop = spec.hop_seconds();
         Ledger {
             io: IO_SECONDS,
+            wake: WAKE_SECONDS,
             group_delay: index_to_f64(self.group_delay(spec.path)) / f64::from(self.sample_rate),
             window: spec.window_seconds(),
             settling: range.settling_seconds(),
@@ -1576,8 +1584,9 @@ mod tests {
             .take_while(|line| line.starts_with('|'))
             .map(|line| line.trim_matches('|').split('|').collect())
             .collect();
-        let lines: [(&str, Line); 10] = [
+        let lines: [(&str, Line); 11] = [
             ("Input I/O", |l| l.io),
+            ("Analysis thread", |l| l.wake),
             ("Filter group delay", |l| l.group_delay),
             ("Window fill", |l| l.window),
             ("Settling", |l| l.settling),
@@ -1661,7 +1670,7 @@ mod tests {
         let low = table.ledger(Range::Low);
         let expected_chain = low.group_delay + 0.1 + 0.015 + 0.005;
         assert!((low.chain_seconds() - expected_chain).abs() < 1e-12);
-        let fixed = IO_SECONDS + SNAPSHOT_SECONDS + DISPLAY_SECONDS;
+        let fixed = IO_SECONDS + WAKE_SECONDS + SNAPSHOT_SECONDS + DISPLAY_SECONDS;
         assert!((low.total_seconds() - (expected_chain + 0.01 + fixed)).abs() < 1e-12);
     }
 }
