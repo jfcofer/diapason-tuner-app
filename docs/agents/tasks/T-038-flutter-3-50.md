@@ -31,7 +31,8 @@ Read: `docs/adr/0011`, `docs/adr/0035` (what happens if a Flutter bump forces Sw
 
 - **Dependabot already resolves for a newer Flutter than the pin.** Its pigeon PR merged a `pubspec.lock` with `test_api` 0.7.14,
   which 3.47's `flutter_test` cannot use. `flutter pub get` rewrote three packages in CI and the job stayed green. The lock was
-  corrected in `T-036`'s PR; nothing stops the next one until the pin catches up.
+  corrected in `T-036`'s PR; nothing stops the next one until the pin catches up. The next one is there already: the open `dart-minor` PR (2026-12-24, six
+  updates, green) takes `test_api` to 0.7.14 again. Do not merge it before this task.
 
 ## Acceptance criteria
 

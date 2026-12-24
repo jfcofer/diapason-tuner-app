@@ -26,8 +26,10 @@ pub trait AudioCallback: Send + 'static {            // runs on the RT thread: A
 
 Buffers are interleaved `f32`, and block sizes vary up to `max_block_frames`.
 
-- The device's granted sample rate is used as it is (§2). `CallbackInfo` carries it, and the
-  engine retunes to it without allocating.
+- The device's granted sample rate is used as it is (§2), unless `StreamConfig::exact_rate` insists on
+  one. `CallbackInfo` carries it, and the engine retunes to it without allocating.
+- A block the microphone filled only in part is padded with silence, and `CallbackInfo::input_frames`
+  says how much of it is real. What is missing is late, not lost (`adr/0041`).
 - Channel counts must be honoured, or `open` fails.
 - The stream clock starts at frame 0 and advances by exactly the frames delivered.
 - Each block's host time is strictly later than the last one's.
@@ -52,13 +54,15 @@ falls back to shared by itself), `USAGE_MEDIA`, float samples, mono in / stereo 
 streams on one clock: the output callback reads the input stream without blocking (`adr/0020`).
 
 *Use* the device's native values rather than forcing 48 kHz/256. The output leaves the rate
-unspecified, so AAudio picks the native one, and the input asks for whatever the output was
-granted. Requesting a rate or buffer the device does not want is the most common cause of the fast
-path silently not being granted. The buffer starts at two bursts and grows one burst at a time,
-up to its capacity, whenever the output underruns. Only the first callback discards microphone
-input, draining what queued up before the speaker started; shedding later was measured and
-rejected (`adr/0025`). Read back what was granted: `AAudioBackend::granted_paths` reports whether
-low latency and exclusive mode were actually given.
+unspecified, so AAudio picks the native one, and the input asks for whatever the output was granted.
+Requesting a rate or buffer the device does not want is the most common cause of the fast path
+silently not being granted. The one exception is a native rate the tuner cannot analyse (neither
+44.1 nor 48 kHz): there, and only with the microphone, the session asks for 48 kHz (`adr/0041`). The
+buffer starts at two bursts and grows one burst at a time, up to its capacity, whenever the output
+underruns. Input overruns cannot be trusted: AOSP's shared path reports 0 whatever happened. Only
+the first callback discards microphone input, draining what queued up before the speaker started;
+shedding later was measured and rejected (`adr/0025`). Read back what was granted:
+`AAudioBackend::granted_paths` reports whether low latency and exclusive mode were actually given.
 
 **Input preset matters more than anything else for tuner accuracy.** Android's default input applies
 AGC, noise suppression and a voice-band filter, all of which destroy pitch content. Request

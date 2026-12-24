@@ -19,13 +19,18 @@ ones are measured on the reference devices in `TESTING.md` §7.
 | Display stability, held note | ≤ 1 cent peak-to-peak wobble | visible flutter |
 | Metronome inter-onset jitter | 0 samples (exact) | any drift over 30 min |
 | Analysis frame cost (4096-pt NSDF) | ≤ 1.5 ms on a 2021 mid-range phone | > 4 ms |
-| CPU while tuning | ≤ 8 % of one core | > 15 % |
+| CPU while tuning, as a share of one core at its full speed | ≤ 8 % | > 15 % |
 | Audio callback worst case | ≤ 15 % of one burst's period (`adr/0025`) | > 40 % |
 | Added binary size per ABI | ≤ 2.5 MB | > 4 MB |
 
-**Measured on the Redmi** (`T-036`, `just bench-android`, `dsp/benches/baseline-redmi.json`): on its slowest core, frame cost
-is within its target. **CPU is over its target and under its fail line:** 9.6 % on a single note, 9.1 % with two strings ringing
-and 12.2 % on a weak low E, before everything above `dsp`. The owner accepted that miss (`adr/0039`). `Front`, the tuner's share of the
+**Measured on the Redmi** (`T-036`, `just bench-android`, `dsp/benches/baseline-redmi.json`): on its
+slowest core, frame cost is within its target. **CPU is over its target and under its fail line:**
+9.6 % on a single note, 9.1 % with two strings ringing and 12.2 % on a weak low E, before everything
+above `dsp`. The owner accepted that miss (`adr/0039`). **The share is of a core at its full speed**
+(owner, 2026-12-24), as `just bench-android` measures it. A phone slows its cores down for a load
+this light, so what it reports is higher: the analysis thread takes 28 to 31 % of a core at mostly
+500 of its 2000 MHz while a note rings, which is about 11 % at full speed, and 9 % as reported in a
+quiet room (`T-029`, `just test-android-device --release`). `Front`, the tuner's share of the
 callback, is 0.13 %.
 
 **Latency ledger.** Plucked string to moving needle, worst case, stage by stage, in ms at 48 kHz
@@ -136,7 +141,8 @@ input ──▶ │ DC block ──▶ gate                              │ ─
 the last 2 s) decides when nothing is being played — a tuner that hunts in silence feels broken.
 Both run in the callback, as `dsp::chain::Front`. The gate's state crosses the ring buffer with
 each block, of at most 256 samples; a full ring drops the newest and counts it, and the chain starts
-again after the gap (`adr/0040`). The gate never mutes the audio the detector sees; it decides only whether an estimate
+again after the gap (`adr/0040`). A late microphone leaves no gap: the silence a short block is padded
+with is skipped, and the late samples join (`adr/0041`). The gate never mutes the audio the detector sees; it decides only whether an estimate
 is shown (`dsp::gate::NoiseGate`).
 
 Its floor learns while the gate is closed. It must not learn while a note is held, or the note
@@ -368,7 +374,8 @@ them is a design error:
 for ≥ 250 ms of consecutive frames with clarity > 0.8, timed by the frames' positions on the audio
 clock. Unlock has a wider band (tolerance + 1.5 cents) so the indicator does not chatter at the
 boundary; a frame without an estimate, or not clear, unlocks. It reads `frequency_raw` as cents
-from the target, which the caller computes from §4's settings. The needle can be up to 3 ¢ behind
+from the target. `engine::Analyzer` runs it on every frame, against the nearest note under the reference
+A4 (`adr/0041`). The needle can be up to 3 ¢ behind
 the estimate just after an onset, so at a 1 ¢ tolerance it may read outside it while the lock is
 on: M3 decides which value drives `in tune` (`adr/0032`).
 

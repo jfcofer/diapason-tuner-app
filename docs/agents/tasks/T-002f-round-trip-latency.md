@@ -33,6 +33,9 @@ Read: `docs/PLATFORM_AUDIO.md` (latency sections), `docs/AUDIO_ENGINE.md` §7 (a
 - An ADR is due if the estimation method closes off the alternatives (for example a loopback
   click measurement in-app).
 
+- **The ledger's 20 ms input line is short on the Redmi** (`T-029`, 2026-12-24): its mixer moves 1024 frames a cycle against a burst
+  of 960, so callbacks come up to 22 ms apart, half of them in pairs under 6 ms apart. Set the line from what this task measures.
+
 ## Acceptance criteria
 
 - [ ] The cause of the output's fast-path refusal is found and fixed, or recorded as the device's
