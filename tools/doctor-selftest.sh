@@ -29,25 +29,32 @@ else
 fi
 
 WORK="$(mktemp -d)"
-trap 'chmod -R u+w "$WORK" 2>/dev/null; rm -rf -- "$WORK"' EXIT
+trap 'chmod -R u+w "$WORK" 2>/dev/null; rm -r -- "$WORK"' EXIT
 
 FAILURES=0
 
-# Assert that `doctor <section>`, run in a scratch repo mutated by $3, exits non-zero and its
-# output matches $4.
-expect_failure() {
-    local section="$1" name="$2" mutate="$3" pattern="$4" env_prefix="${5:-}"
-    want "$section" || return 0
-    local sandbox="$WORK/$RANDOM$RANDOM"
+# Run `doctor $1` in a scratch repo mutated by $2, under the environment $3. Prints its output and
+# returns its exit code.
+sandboxed_doctor() {
+    local section="$1" mutate="$2" env_prefix="${3:-}"
+    local sandbox; sandbox="$(mktemp -d "$WORK/XXXXXX")"
 
     mkdir -p "$sandbox/tools"
     cp "$REPO/tools/doctor.sh" "$REPO/tools/jvm.sh" "$REPO/tools/versions.env" "$sandbox/tools/"
     cp "$REPO/.fvmrc" "$REPO/rust-toolchain.toml" "$REPO/pubspec.lock" "$sandbox/"
 
     ( cd "$sandbox" && eval "$mutate" )
+    ( cd "$sandbox" && eval "$env_prefix bash tools/doctor.sh $section" 2>&1 )
+}
+
+# Assert that `doctor <section>`, run in a scratch repo mutated by $3, exits non-zero and its
+# output matches $4.
+expect_failure() {
+    local section="$1" name="$2" mutate="$3" pattern="$4" env_prefix="${5:-}"
+    want "$section" || return 0
 
     local out rc
-    out="$( cd "$sandbox" && eval "$env_prefix bash tools/doctor.sh $section" 2>&1 )"
+    out="$(sandboxed_doctor "$section" "$mutate" "$env_prefix")"
     rc=$?
 
     if [[ $rc -eq 0 ]]; then
@@ -109,6 +116,24 @@ expect_failure flutter ".fvmrc diverged from versions.env" \
 expect_failure flutter "wrong Flutter version" \
     'sed -i "s/^FLUTTER_VERSION=.*/FLUTTER_VERSION=1.2.3/" tools/versions.env' \
     'flutter.*need 1\.2\.3'
+
+# 5b. The right version under a notice is still the right version: doctor once read a line above it
+#     and reported "have , need 3.47.1" (T-037).
+if want flutter; then
+    mkdir -p "$WORK/bin"
+    # shellcheck disable=SC2016  # expanded by the stub, not here
+    printf '#!/bin/sh\n%s\n' 'printf "┌─ A new version of Flutter is available! ─┐\n\nFlutter $STUB_VERSION • channel stable\n"' \
+        >"$WORK/bin/flutter"
+    chmod +x "$WORK/bin/flutter"
+    notice="$(sandboxed_doctor flutter 'true' \
+        "STUB_VERSION=$(sed -n 's/^FLUTTER_VERSION=//p' tools/versions.env) PATH=\"$WORK/bin:$PATH\"")"
+    if grep -qE '✓.* flutter ' <<<"$notice"; then
+        printf '  %s✓%s %-38s %sread%s\n' "$GREEN" "$OFF" "Flutter version under a notice" "$DIM" "$OFF"
+    else
+        printf '  %s✗%s %-38s %sdoctor misread it%s\n' "$RED" "$OFF" "Flutter version under a notice" "$BOLD" "$OFF"
+        FAILURES=$((FAILURES + 1))
+    fi
+fi
 
 # 6. A cross-compile target from rust-toolchain.toml missing.
 expect_failure rust "missing rustup target" \

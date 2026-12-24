@@ -265,6 +265,28 @@ done < <(
 )
 [[ $suppressed -eq 0 ]] && ok "no #[allow]/#[expect] or // ignore: outside the audited module"
 
+# ── Forced recursive deletes (AGENTS.md §8) ──────────────────────────────────
+# The agents' own rules deny the command by prefix, which says nothing about a script that runs it:
+# four did (T-037). Any order and any spelling of the two flags counts.
+printf '\n%sForced deletes%s\n' "$BOLD" "$OFF"
+forced_delete='\brm\s+(?=(?:-\S+\s+)*-(?:[a-zA-Z]*[rR]|-recursive))(?=(?:-\S+\s+)*-(?:[a-zA-Z]*f|-force))'
+# Spelled with ~ for rm, so that this file passes its own scan.
+planted="$(printf '%s\n' '~ -rf x' '~ -fr x' '~ -r -f x' '~ --force -R x' '~ -r -- x' '~ -f x' 'chmod -Rf x' | sed 's/~/rm/')"
+if [[ "$(grep -cP "$forced_delete" <<<"$planted")" -ne 4 ]]; then
+    fail "the forced-delete pattern no longer tells the forms apart" "Fix forced_delete in tools/docs-check.sh."
+fi
+forced="$(git grep --untracked -nP "$forced_delete" -- '*.sh' '*.yml' '*.rb' justfile ':!**/cargokit/**' 2>&1)"
+forced_rc=$?
+if [[ $forced_rc -eq 1 ]]; then
+    ok "no script, recipe or workflow forces a recursive delete"
+elif [[ $forced_rc -eq 0 ]]; then
+    while IFS= read -r hit; do
+        fail "forced recursive delete" "$hit"
+    done <<<"$forced"
+else
+    fail "the forced-delete scan could not run" "$forced"
+fi
+
 # ── Task IDs referenced in code must exist ───────────────────────────────────
 printf '\n%sTask references%s\n' "$BOLD" "$OFF"
 # A broken pattern matches nothing and passes silently, which is how this check was dead until

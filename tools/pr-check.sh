@@ -40,7 +40,8 @@ note() { printf '  %s%s%s\n' "$DIM" "$1" "$OFF"; }
 # stops failing when it should is caught here, inside `just verify`.
 self_test() {
     local tmp; tmp="$(mktemp -d)"
-    trap 'rm -rf "$tmp"' RETURN
+    # Git writes its objects read-only, and an unforced rm would stop to ask about each.
+    trap 'chmod -R u+w "$tmp"; rm -r -- "$tmp"' RETURN
     local -a g=(git -C "$tmp" -c user.name=pr-check -c user.email=pr-check@localhost -c commit.gpgsign=false)
     "${g[@]}" init -q -b main
     mkdir -p "$tmp/docs/agents/journal" "$tmp/docs/agents/tasks" "$tmp/src"
