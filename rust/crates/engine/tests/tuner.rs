@@ -4,7 +4,10 @@
 use std::f64::consts::TAU;
 use std::path::Path;
 
-use diapason_audio_io::{AudioBackend, BlockPattern, OfflineBackend, StreamConfig};
+use diapason_audio_io::{
+    AudioBackend, AudioCallback, BlockPattern, CallbackInfo, OfflineBackend, StreamConfig,
+    StreamTimestamp,
+};
 use diapason_dsp::chain::{Analysis, Front};
 use diapason_dsp::convert::{index_to_f64, to_f32};
 use diapason_dsp::gate::{GateConfig, GateState};
@@ -164,7 +167,7 @@ fn a_loud_room_raises_the_gate_through_the_flag_that_goes_back() {
 #[test]
 fn an_overflow_keeps_the_stream_clock_and_shows_no_wrong_note() {
     let rate = 48_000;
-    for hz in [82.41, 110.0, 196.0, 329.63] {
+    for hz in [82.41, 110.0, 196.0, 329.63, 1_318.51] {
         let tone = sine(hz, 4.0, rate);
         let (before, rest) = tone.split_at(48_000);
         // Longer than the ring holds, at 960 frames a callback.
@@ -180,6 +183,13 @@ fn an_overflow_keeps_the_stream_clock_and_shows_no_wrong_note() {
             "{hz} Hz: the clock ran backwards"
         );
         let last = readings.last().expect("readings");
+        // One frame never turns the phase by more than a hop, though the clock jumps over the gap.
+        assert!(
+            readings
+                .windows(2)
+                .all(|w| w[1].raw_phase.samples - w[0].raw_phase.samples <= 240),
+            "{hz} Hz: the gap was integrated"
+        );
         // The last frame ends within a Low hop of the last sample played.
         assert!(
             (4 * 48_000 - 240..=4 * 48_000).contains(&last.end),
@@ -239,6 +249,75 @@ fn a_reading_ends_with_its_note() {
     assert_eq!(silence.end, 96_000);
     // A strobe stops where the note left it, and goes on from there.
     assert!(silence.raw_phase.cycles >= note.raw_phase.cycles);
+}
+
+#[test]
+fn a_note_that_fades_out_leaves_no_reading_behind_when_the_gate_closes() {
+    // Clear to the last frame before the gate closes, unlike a note cut short, whose needle the hold
+    // has already blanked.
+    let mut note = sine(110.0, 2.5, 48_000);
+    for (n, sample) in note.iter_mut().enumerate() {
+        *sample *= to_f32((-index_to_f64(n) / 48_000.0 / 0.25).exp());
+    }
+    let mut rig = Rig::new(48_000, BlockPattern::Fixed(960));
+    let readings = rig.hear(&note, 960);
+    let closed = readings
+        .iter()
+        .rposition(|r| r.gate != GateState::Closed)
+        .expect("it rang")
+        + 1;
+    assert!(
+        readings[closed - 1].display.is_some(),
+        "blank before it closed"
+    );
+    assert!(closed < readings.len(), "the gate never closed");
+    for reading in &readings[closed..] {
+        assert_eq!((reading.estimate, reading.display), (None, None));
+    }
+}
+
+#[test]
+fn a_gap_ends_the_reading_before_the_next_frame_does() {
+    let mut rig = Rig::new(48_000, BlockPattern::Fixed(960));
+    let tone = sine(110.0, 1.0, 48_000);
+    rig.play(&tone);
+    rig.analyzer.pump();
+    let before_gap = rig.engine.reading().expect("a reading");
+    assert!(before_gap.display.is_some());
+    assert!(rig.engine.snapshot().blocks_dropped > 0);
+
+    // Too short to complete a frame in any range.
+    rig.play(&tone[..17]);
+    rig.analyzer.pump();
+    let after_gap = rig.engine.reading().expect("a reading");
+    assert_eq!((after_gap.end, after_gap.display), (48_000, None));
+}
+
+#[test]
+fn a_stream_that_changes_rate_is_read_at_the_new_one() {
+    let (mut engine, mut processor, mut analyzer) =
+        Engine::prepare_tuner(MAX_BLOCK, 48_000, HOME).expect("prepare");
+    let mut frame = 0;
+    for rate in [48_000, 44_100] {
+        for input in sine(110.0, 1.0, rate).chunks(480) {
+            let info = CallbackInfo {
+                frames: input.len(),
+                sample_rate: rate,
+                input_channels: 1,
+                output_channels: 1,
+                timestamp: StreamTimestamp {
+                    frame,
+                    host_time_ns: 0,
+                },
+            };
+            processor.process(input, &mut vec![0.0; input.len()], &info);
+            analyzer.pump();
+            frame += input.len() as u64;
+        }
+        let reading = engine.reading().expect("a reading");
+        assert_eq!(reading.rate, rate);
+        assert!(cents(reading.display.expect("a needle"), 110.0).abs() < 0.5);
+    }
 }
 
 #[test]

@@ -39,7 +39,11 @@ the chain. `T-027` and `T-028` build the path up to a reading. What had to be se
 ## Consequences
 
 - The whole path runs offline in tests: a recording reads exactly as `Analysis` alone reads it.
-- After an overflow a held note is blank until the chain has settled, as after any onset.
+- After an overflow a held note comes back as any onset does: the right letter first, and within 5 ¢ once §1's ledger has
+  passed. Measured, a 110 Hz tone resuming mid-wave starts 42 ¢ sharp.
+- **An input underrun is not seen as a gap.** `audio_io` pads a short read with zeros and the frames go on, so the chain reads
+  across it: 2 ms of zeros in a held note bends the needle by up to 130 ¢ for 15 to 30 ms. `T-029` has to close this before
+  anything on screen depends on a reading.
 - `T-029` must give the thread a bound on how late it may be: 128 ms if a device ever moves 48 frames at a time.
 - The phase integrals only mean something as differences within one stream. `T-029`'s `epoch` marks where that ends.
 

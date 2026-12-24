@@ -5,7 +5,6 @@ use diapason_dsp::convert::{index_from_f64, index_to_f64};
 use diapason_dsp::gate::GateState;
 use diapason_dsp::octave::Octave;
 use diapason_dsp::pitch::PitchEstimate;
-use diapason_dsp::range::{DECIMATION, Path, Range, RangeTable};
 
 use crate::tap::{BLOCK_SAMPLES, Block, RING_BLOCKS};
 
@@ -78,10 +77,10 @@ impl Reading {
         },
     };
 
-    /// Take the frame that ended at stream frame `end`, a hop of `hop` samples after the last one.
-    fn follow(&mut self, frame: &Frame, end: u64, hop: u64) {
-        // A frame after a silence, or of a range just switched to, is not one hop after the last.
-        let new = hop.min(end.saturating_sub(self.end));
+    /// Take the frame that ended at stream frame `end`: its frequency is that of the samples since the
+    /// last one, or since a silence or a gap ([`Self::silence`]).
+    fn follow(&mut self, frame: &Frame, end: u64) {
+        let new = end.saturating_sub(self.end);
         let raw = frame.estimate.map(|e| e.frequency_hz);
         self.raw_phase.advance(raw, new, self.rate);
         self.display_phase.advance(frame.display, new, self.rate);
@@ -92,7 +91,7 @@ impl Reading {
         self.held = frame.held;
     }
 
-    /// Nothing is played as of `end`.
+    /// Nothing is played as of `end`, or nothing is known of what was.
     fn silence(&mut self, end: u64) {
         *self = Self {
             end,
@@ -102,16 +101,6 @@ impl Reading {
             ..Self::NONE
         };
     }
-}
-
-/// Input samples between frames of `range`.
-fn input_hop(table: &RangeTable, range: Range) -> u64 {
-    let spec = table.spec(range);
-    let factor = match spec.path {
-        Path::Decimated => DECIMATION,
-        Path::Full => 1,
-    };
-    u64::try_from(spec.hop * factor).unwrap_or(u64::MAX)
 }
 
 /// The consumer of the callback's blocks: [`Analysis`] over them, and a [`Reading`] out.
@@ -188,20 +177,21 @@ impl Analyzer {
             // The callback pushes only supported rates, so this fails for none it can send.
             self.analysis = Analysis::new(block.rate, self.selection).ok();
             self.reading.rate = block.rate;
+            self.reading.silence(block.frame);
         } else if !contiguous && let Some(analysis) = &mut self.analysis {
             forget(analysis);
+            self.reading.silence(block.frame);
         }
         let Some(analysis) = &mut self.analysis else {
             return;
         };
-        let table = *analysis.table();
         // `Analysis` counts the samples it was given; the stream counts the ones that were played.
         let before = analysis.position();
         let reading = &mut self.reading;
         analysis.push(samples, block.gate, |frame| {
             let end = block.frame + (frame.end - before);
             reading.gate = block.gate;
-            reading.follow(frame, end, input_hop(&table, frame.range));
+            reading.follow(frame, end);
             each(reading);
         });
         if block.gate == GateState::Closed {
@@ -225,5 +215,41 @@ fn forget(analysis: &mut Analysis) {
     let samples = FORGET_SECONDS * f64::from(analysis.table().sample_rate());
     for _ in 0..index_from_f64(samples).div_ceil(BLOCK_SAMPLES) {
         analysis.push(&silence, GateState::Closed, |_| {});
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use diapason_dsp::range::Range;
+    use diapason_dsp::synth::{Pluck, pluck};
+
+    use super::*;
+
+    #[test]
+    fn a_chain_told_to_forget_reads_as_one_that_never_heard_the_note_before() {
+        for rate in [44_100, 48_000] {
+            for home in Range::ALL {
+                for (before, after) in [(41.2, 110.0), (110.0, 82.41), (329.63, 41.2)] {
+                    let mut note = vec![0.0_f32; 24_000];
+                    let mut used = Analysis::new(rate, Selection::Auto(home)).expect("a chain");
+                    pluck(&mut note, before, rate, 0.5, &Pluck::default());
+                    used.push(&note, GateState::Open, |_| {});
+                    let mut fresh = Analysis::new(rate, Selection::Auto(home)).expect("a chain");
+                    // The same number of samples, so that both have their frames on the same grid.
+                    fresh.push(&vec![0.0; 24_000], GateState::Closed, |_| {});
+
+                    let heard = |analysis: &mut Analysis, note: &[f32]| {
+                        forget(analysis);
+                        let mut frames: Vec<Frame> = Vec::new();
+                        analysis.push(note, GateState::Open, |frame| frames.extend([*frame]));
+                        frames
+                    };
+                    pluck(&mut note, after, rate, 0.5, &Pluck::default());
+                    let (used, fresh) = (heard(&mut used, &note), heard(&mut fresh, &note));
+                    assert!(fresh.iter().any(|frame| frame.display.is_some()));
+                    assert_eq!(used, fresh, "{before} → {after} Hz, {home:?}, {rate} Hz");
+                }
+            }
+        }
     }
 }

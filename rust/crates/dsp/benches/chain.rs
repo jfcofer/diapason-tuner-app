@@ -3,7 +3,7 @@
 //!
 //! - `chain/front`: one 10 ms block through `chain::Front`, the DC block and the gate: what the
 //!   tuner adds to the audio callback, over 10 ms of its period, for §1's callback budget (`T-027`).
-//!   Its copy of the block is counted, as the callback makes one too. Reported, not gated.
+//!   Its copy of the block is counted, as the callback makes one too. `just bench-android` judges it; `just bench` only reports it.
 //! - `chain/decimate` and `chain/band_limit`: one 10 ms block (480 samples at 48 kHz) through
 //!   the ×4 decimator and through the full-rate band-limit. Both run on every block.
 //! - `chain/frame/low`, `chain/frame/mid`, `chain/frame/high`: one hop of the range at 48 kHz,
