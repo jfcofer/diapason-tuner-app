@@ -78,7 +78,11 @@ fn check_source(root: &Path, id: &str, source: &Source, used: bool, errors: &mut
     if source.licence == "CC-BY-4.0" && source.credit.is_none() {
         errors.push(format!("source {id}: CC-BY-4.0 needs a credit line"));
     }
-    if !source.url.starts_with("https://") {
+    if source
+        .url
+        .as_ref()
+        .is_some_and(|url| !url.starts_with("https://"))
+    {
         errors.push(format!("source {id}: url must be https"));
     }
     // Evidence is a file directly under LICENSES/, stored byte for byte (`.gitattributes`: -text).
@@ -132,6 +136,17 @@ fn check_fixture(root: &Path, manifest: &Manifest, f: &Fixture, errors: &mut Vec
     if (f.instrument == "acoustic-guitar") != (f.set == Set::Gold) {
         errors.push(format!(
             "{label}: acoustic guitar is gold, and gold is acoustic guitar"
+        ));
+    }
+    // adr/0037: a phone take is the owner's, and the owner's takes are phone takes. A library without
+    // its URL would otherwise pass for one.
+    let own = manifest
+        .sources
+        .get(&f.source)
+        .is_some_and(|source| source.url.is_none());
+    if own != (f.set == Set::Phone) {
+        errors.push(format!(
+            "{label}: the phone set is for the owner's recordings (a source with no url), and only them"
         ));
     }
     let Ok(bytes) = fs::read(root.join(&f.file)) else {
@@ -220,14 +235,16 @@ fn is_sha256(text: &str) -> bool {
             .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
 
-/// The instruments T-003e must cover, as `(instrument, set, note)`; `None` matches any note.
-const COVERAGE: [(&str, Set, Option<&str>); 6] = [
+/// The instruments `T-003e` and `T-035` must cover, as `(instrument, set, note)`; `None` matches any note.
+const COVERAGE: [(&str, Set, Option<&str>); 7] = [
     ("acoustic-guitar", Set::Gold, None),
     ("electric-guitar", Set::Ceiling, None),
     ("electric-bass", Set::Ceiling, Some("B0")),
     ("electric-bass", Set::Ceiling, Some("E1")),
     ("ukulele", Set::Ceiling, None),
     ("violin", Set::Ceiling, None),
+    // A real low E through the phone, which no library shows (`T-035`).
+    ("guitar", Set::Phone, Some("E2")),
 ];
 
 /// Each required instrument, set and note has at least one fixture.
@@ -281,7 +298,7 @@ mod tests {
             Source {
                 library: "Lib".into(),
                 version: "1".into(),
-                url: "https://example.org/lib".into(),
+                url: Some("https://example.org/lib".into()),
                 archive: "lib.zip".into(),
                 archive_sha256: "a".repeat(64),
                 licence: "CC0-1.0".into(),
@@ -448,6 +465,25 @@ mod tests {
                 .iter()
                 .any(|e| e.contains("gold is acoustic guitar"))
         );
+    }
+
+    /// A library cannot pass for the owner's recordings by losing its URL, nor join their set, which
+    /// is held to no budget.
+    #[test]
+    fn the_phone_set_is_exactly_the_owners_recordings() {
+        let (root, mut manifest) = scratch("phone");
+        let refused = |manifest: &Manifest| {
+            integrity(&root, manifest)
+                .iter()
+                .any(|e| e.contains("the phone set is for the owner's recordings"))
+        };
+        manifest.fixtures[0].instrument = "guitar".into();
+        manifest.fixtures[0].set = Set::Phone;
+        assert!(refused(&manifest), "a library's note in the phone set");
+        manifest.sources.get_mut("lib").unwrap().url = None;
+        assert_eq!(integrity(&root, &manifest), Vec::<String>::new());
+        manifest.fixtures[0].set = Set::Stress;
+        assert!(refused(&manifest), "a source without a URL in another set");
     }
 
     /// A hand-edited pitch does not survive re-derivation.

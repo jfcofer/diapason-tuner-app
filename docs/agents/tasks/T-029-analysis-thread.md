@@ -35,7 +35,7 @@ Read: `docs/adr/0022`, `rust/crates/session/src/{driver,supervisor}.rs`, `docs/A
 - [ ] The cold snapshot's 33 ms cadence is unchanged. Readings publish every 16.7 ms while the input
       is live, and skip when `end` has not moved.
 - [ ] `adr/0022`'s replay test covers the analyzer's settings.
-- [ ] `adr/0037` is complete. `ARCHITECTURE.md` §4 says who owns the analysis thread.
+- [ ] `T-027`'s ADR is complete. `ARCHITECTURE.md` §4 says who owns the analysis thread.
 
 ## Out of scope
 

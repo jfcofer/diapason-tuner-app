@@ -17,14 +17,16 @@ pub struct Manifest {
     pub fixtures: Vec<Fixture>,
 }
 
-/// A published sample library, pinned to the archive a fixture was cut from.
+/// Where fixtures come from, pinned to the archive they were cut from: a published sample library, or
+/// the owner's own recordings, which are published nowhere else (`docs/adr/0037`).
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Source {
     pub library: String,
     pub version: String,
-    /// Where the archive is downloaded from, by HTTPS.
-    pub url: String,
+    /// Where the archive is downloaded from, by HTTPS. None for the owner's own recordings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
     /// The archive's file name, as downloaded.
     pub archive: String,
     /// Filled by the first `import` from the archive, and checked by every later one.
@@ -52,6 +54,9 @@ pub enum Set {
     Ceiling,
     /// Measured and reported, never gated: vibrato, noise, a pitch that will not hold still.
     Stress,
+    /// The owner's instrument through the reference phone (`docs/adr/0037`). Gated on the octave;
+    /// its cents are reported until a budget exists (`T-003g`).
+    Phone,
 }
 
 /// Which channel of the source became the fixture. Never a mix: summing two microphones or

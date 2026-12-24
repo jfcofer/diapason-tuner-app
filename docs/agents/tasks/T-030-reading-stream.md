@@ -33,7 +33,7 @@ Read: `docs/adr/0003`, `docs/adr/0021`, `docs/adr/0028`, `docs/ARCHITECTURE.md` 
 - [ ] `just test-integration-android` runs the contract on the Redmi, with a device-only `hearsTone`
       (speaker to microphone) if it proves stable, and a recorded reason if it does not.
 - [ ] Profile-build cost of the stream on the Redmi, recorded: what one reading costs Dart per second.
-- [ ] A new ADR, `adr/0038`, records the hot stream and adds the ledger's missing rows (ring wait,
+- [ ] A new ADR records the hot stream and adds the ledger's missing rows (ring wait,
       thread wake, frb, Flutter). It refines `adr/0028` by superseding the part it changes.
 
 ## Out of scope

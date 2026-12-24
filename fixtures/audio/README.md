@@ -1,8 +1,8 @@
 # Recorded fixtures
 
-Real instrument notes, cut from CC0 sample libraries and each held to an independently measured
-pitch. The rules (licences, format, size caps, what counts as truth) are `docs/adr/0030`. This file
-is how to work with them. Synthetic fixtures are generated in code and never live here
+Real instrument notes, cut from CC0 sample libraries and from the owner's own phone recordings, each
+with an independently measured pitch. The rules (licences, format, size caps, what counts as truth)
+are `docs/adr/0030`, and `docs/adr/0037` for the owner's. This file is how to work with them. Synthetic fixtures are generated in code and never live here
 (`docs/adr/0027`).
 
 ## What is here
@@ -16,7 +16,8 @@ is how to work with them. Synthetic fixtures are generated in code and never liv
   `.gitattributes` keeps the bytes, and the manifest pins their SHA-256).
 
 Sets: **gold** is held to `AUDIO_ENGINE.md` §1 (acoustic guitar, ±2 cents). **ceiling** is held
-under a regression ceiling until `T-003g` sets a budget. **stress** is reported only.
+under a regression ceiling until `T-003g` sets a budget. **stress** is reported only. **phone**, the
+owner's guitar through the reference phone, must never show another octave as known.
 
 ## Commands
 
@@ -43,7 +44,12 @@ bytes are the same.
 4. `import`, then `reference`. If `reference` refuses because the label is an octave or a
    semitone off, fix `--note`. If a gold note's uncertainty exceeds 0.5 cents, move the window
    later, where the string has settled, or make it a ceiling note.
+   A take with several plucks needs its window inside one.
 5. `check`, then `cargo nextest run -p diapason_dsp --test recorded`.
+
+**The owner's takes** come from `owner-redmi-2026-11-02.zip`, beside `just capture`'s output in
+`~/.local/share/diapason/captures/` on the owner's machine. Its source has no `url`. The owner listens
+to a cut before it is pushed: the repository is public, and a phone hears the room.
 
 ## Traps
 

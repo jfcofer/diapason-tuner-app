@@ -6,7 +6,7 @@ of code that exists.
 
 **Owner's direction, 2026-11-01:** an asymmetric two-band strobe sweep, guided by Peterson's hardware
 displays. It changes the single ring and "no glow" below; `T-033` holds the brief, and `T-032` and
-`T-033` rewrite this document with `adr/0039` once a stall has been seen on a real phone.
+`T-033` rewrite this document with `T-032`'s ADR once a stall has been seen on a real phone.
 
 ## 1. Direction
 

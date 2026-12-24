@@ -41,7 +41,11 @@
 //!   blank frame, on the estimate or the needle: a wrong note is no instrument's regression to
 //!   allow, nor a needle that flickers on a held one. `bass_b0` is the octave guard on a
 //!   real low B, M2's exit criterion; `ukulele_g4` a G4 over a tone at a third of it (`T-020`);
-//! - `stress`: reported only.
+//! - `stress`: reported only;
+//! - `phone`, the owner's guitar through the reference phone (`docs/adr/0037`): over the whole
+//!   recording, no frame shows the note in another octave with that octave known, on the estimate
+//!   or the needle (`T-035`). Its cents, and the other notes its attacks and tails show, are
+//!   reported: no budget covers them yet (`T-003g`).
 //!
 //! `cargo test -p diapason_dsp --test recorded -- --nocapture` prints the table.
 
@@ -95,6 +99,7 @@ enum Set {
     Gold,
     Ceiling,
     Stress,
+    Phone,
 }
 
 impl Set {
@@ -103,6 +108,7 @@ impl Set {
             Self::Gold => "gold",
             Self::Ceiling => "ceiling",
             Self::Stress => "stress",
+            Self::Phone => "phone",
         }
     }
 }
@@ -152,6 +158,9 @@ struct Row {
     held: usize,
     /// Needle frames more than [`GROSS_CENTS`] from the reference, by frequency.
     needle_gross: usize,
+    /// Over the whole recording: frames that show the note in another octave, with that octave known,
+    /// on the estimate or the needle.
+    wrong_octave: usize,
 }
 
 fn fixtures_dir() -> PathBuf {
@@ -192,6 +201,7 @@ fn manifest() -> Vec<Fixture> {
                     "gold" => Set::Gold,
                     "ceiling" => Set::Ceiling,
                     "stress" => Set::Stress,
+                    "phone" => Set::Phone,
                     other => panic!("manifest: unknown set `{other}`"),
                 },
                 sample_rate: u32::try_from(number(entry, "sample_rate")).unwrap(),
@@ -238,7 +248,7 @@ fn samples(fixture: &Fixture) -> Vec<f32> {
 /// a new instrument in the manifest must be given one here.
 fn home(instrument: &str) -> Range {
     match instrument {
-        "acoustic-guitar" | "electric-guitar" => Range::Mid,
+        "acoustic-guitar" | "electric-guitar" | "guitar" => Range::Mid,
         "electric-bass" => Range::Low,
         "ukulele" | "violin" => Range::High,
         other => panic!("no home range for instrument `{other}`"),
@@ -260,11 +270,19 @@ fn measure(fixture: &Fixture) -> Row {
     // Frames after the window are judged for flicker only.
     let mut errors = Vec::new();
     let (mut frames, mut unvoiced, mut ambiguous, mut blank, mut needle_gross) = (0, 0, 0, 0, 0);
-    let mut held = 0;
+    let (mut held, mut wrong_octave) = (0, 0);
+    let another_octave = |hz: f64| {
+        cents(hz, fixture.reference_hz).abs() > GROSS_CENTS
+            && pitch_class_cents(hz, fixture.reference_hz).abs() <= GROSS_CENTS
+    };
     // The needle's last value, and the frames since it without an estimate.
     let mut last: Option<(f64, usize)> = None;
     tuner.push(&audio, |frame: &Frame| {
         held += usize::from(frame.held);
+        let shown = [frame.estimate.map(|e| e.frequency_hz), frame.display];
+        wrong_octave += usize::from(
+            frame.octave == Octave::Known && shown.into_iter().flatten().any(another_octave),
+        );
         // Flicker, over the whole recording (`T-003f`'s review found 29 frames in a decay): the
         // needle blank while the estimate shows the note it showed last, in any octave, after no
         // longer a gap than the needle outlives.
@@ -323,6 +341,7 @@ fn measure(fixture: &Fixture) -> Row {
         blank,
         held,
         needle_gross,
+        wrong_octave,
     }
 }
 
@@ -341,7 +360,7 @@ fn measure_set(set: Set) -> Vec<Row> {
             .collect()
     });
     report(format_args!(
-        "{:<20} {:<8} {:<5} {:>10} {:>7} {:>10} {:>10} {:>6} {:>9} {:>10} {:>6} {:>12}",
+        "{:<20} {:<8} {:<5} {:>10} {:>7} {:>10} {:>10} {:>6} {:>9} {:>10} {:>6} {:>12} {:>12}",
         "fixture",
         "set",
         "home",
@@ -353,11 +372,12 @@ fn measure_set(set: Set) -> Vec<Row> {
         "unvoiced",
         "ambiguous",
         "flicker",
-        "needle gross"
+        "needle gross",
+        "wrong octave"
     ));
     for row in &rows {
         report(format_args!(
-            "{:<20} {:<8} {:<5} {:>10.4} {:>7} {:>+10.3} {:>+10.1} {:>6} {:>9} {:>10} {:>6} {:>12}",
+            "{:<20} {:<8} {:<5} {:>10.4} {:>7} {:>+10.3} {:>+10.1} {:>6} {:>9} {:>10} {:>6} {:>12} {:>12}",
             row.id,
             row.set.name(),
             range_name(row.home),
@@ -369,7 +389,8 @@ fn measure_set(set: Set) -> Vec<Row> {
             row.unvoiced,
             row.ambiguous,
             row.blank,
-            row.needle_gross
+            row.needle_gross,
+            row.wrong_octave
         ));
     }
     rows
@@ -468,4 +489,19 @@ fn other_instruments_stay_under_their_ceilings_and_never_show_another_note() {
 fn stress_fixtures_are_recorded() {
     let rows = measure_set(Set::Stress);
     assert!(rows.iter().all(|row| row.frames > 0));
+}
+
+/// A real string through a phone never shows another octave as its own (`T-035`): the low E whose
+/// weak odd partials read as an E3, octave known, on one frame in ten, and an A2 that never did.
+#[test]
+fn a_string_through_the_phone_never_shows_another_octave_as_known() {
+    let rows = measure_set(Set::Phone);
+    let failing: Vec<&Row> = rows
+        .iter()
+        .filter(|row| row.wrong_octave > 0 || row.frames == 0)
+        .collect();
+    assert!(
+        failing.is_empty(),
+        "another octave shown as known: {failing:#?}"
+    );
 }

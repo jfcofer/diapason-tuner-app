@@ -39,7 +39,7 @@ Read: `docs/AUDIO_ENGINE.md` §2–§3, `docs/adr/0022`, `docs/adr/0028`, `docs/
 - [ ] An overflow keeps `Frame.end` on the stream clock and does not show a wrong note.
 - [ ] Sampled at 60 Hz, a reading shows no flicker that the 400 Hz frames did not have.
 - [ ] Phase integrals advance by `f · t` within a stated tolerance on a steady tone.
-- [ ] `adr/0037` covers the analyzer and who owns what.
+- [ ] `T-027`'s ADR covers the analyzer and who owns what.
 
 ## Out of scope
 

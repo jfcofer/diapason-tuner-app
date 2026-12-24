@@ -1,7 +1,8 @@
 # 0030 — Recorded fixtures: CC0 libraries, cut exactly, held to an independent harmonic consensus
 
 **Status:** Accepted · 2026-10-30 (sources chosen by the owner over recording them, and the
-harmonic consensus chosen as the truth, both 2026-10-30)
+harmonic consensus chosen as the truth, both 2026-10-30) · in part superseded by
+[0037](0037-owner-phone-recordings.md)
 
 ## Context
 
