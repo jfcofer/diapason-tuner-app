@@ -41,6 +41,7 @@ pub fn run_all<H: Harness>(mut make: impl FnMut() -> H) {
     a_closed_backend_reports_nothing(&mut make());
     invalid_configs_are_rejected_and_leave_it_closed(&mut make());
     open_grants_a_valid_config_with_the_requested_channels(&mut make());
+    an_exact_rate_is_honoured_or_the_open_fails(&mut make());
     a_second_open_is_rejected_and_the_first_stream_survives(&mut make());
     blocks_honour_the_granted_config(&mut make());
     the_stream_clock_is_contiguous_and_paired_with_a_rising_host_clock(&mut make());
@@ -249,6 +250,34 @@ fn open_grants_a_valid_config_with_the_requested_channels<H: Harness>(harness: &
             None,
             "{name}: timestamp before the first block"
         );
+    }
+}
+
+fn an_exact_rate_is_honoured_or_the_open_fails<H: Harness>(harness: &mut H) {
+    let requested = harness.config();
+    // Whichever of the two the device runs at, the other has to be resampled.
+    for sample_rate in [44_100, 48_000] {
+        let config = StreamConfig {
+            sample_rate,
+            exact_rate: true,
+            ..requested
+        };
+        let (_, probe) = probe_for(config);
+        let name = harness.backend().name();
+        if harness.backend().open(config, probe).is_err() {
+            assert_eq!(
+                harness.backend().actual_config(),
+                None,
+                "{name}: a refused rate left a stream behind"
+            );
+            continue;
+        }
+        assert_eq!(
+            granted(harness).sample_rate,
+            sample_rate,
+            "{name}: an exact rate was traded for another"
+        );
+        assert_eq!(harness.backend().close(), Ok(()), "{name}: close failed");
     }
 }
 

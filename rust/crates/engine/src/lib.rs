@@ -56,7 +56,7 @@ pub use diapason_dsp::chain::Selection;
 pub use diapason_dsp::gate::GateState;
 pub use diapason_dsp::octave::Octave;
 pub use diapason_dsp::pitch::PitchEstimate;
-pub use diapason_dsp::range::{Range, SNAPSHOT_SECONDS, WAKE_SECONDS};
+pub use diapason_dsp::range::{Range, SNAPSHOT_SECONDS, SUPPORTED_RATES, WAKE_SECONDS};
 pub use processor::Processor;
 pub use settings::TunerSettings;
 pub use snapshot::EngineSnapshot;

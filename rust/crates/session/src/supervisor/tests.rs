@@ -24,8 +24,10 @@ struct Flaky {
     opens: u32,
     /// Open attempts that asked for the microphone.
     input_opens: u32,
-    /// The rate the device runs at, whatever it is asked for, as `AAudioBackend`'s does.
+    /// The rate the device runs at unless it is asked for an exact one, as `AAudioBackend`'s does.
     native_rate: u32,
+    /// Opens that insist on a rate fail.
+    fail_exact: bool,
     /// What `report` says while a stream is open, for the buffer policy.
     report: BackendReport,
     /// Every buffer size the supervisor asked for.
@@ -41,6 +43,7 @@ impl Flaky {
             opens: 0,
             input_opens: 0,
             native_rate: 48_000,
+            fail_exact: false,
             report: BackendReport::default(),
             buffer_requests: Vec::new(),
         }
@@ -69,10 +72,13 @@ impl AudioBackend for Flaky {
         {
             return Err(error.clone());
         }
-        let granted = StreamConfig {
-            sample_rate: self.native_rate,
-            ..config
-        };
+        if config.exact_rate && self.fail_exact {
+            return Err(platform_error());
+        }
+        let mut granted = config;
+        if !config.exact_rate {
+            granted.sample_rate = self.native_rate;
+        }
         self.inner.open(granted, callback)
     }
 
@@ -832,4 +838,62 @@ fn the_thread_is_told_how_often_the_device_moves_audio() {
     supervisor.start(true, 0);
     let feed = supervisor.take_feed().expect("an analyzer");
     assert_eq!(feed.burst, Duration::ZERO, "unknown");
+}
+
+#[test]
+fn a_rate_the_tuner_cannot_analyse_is_traded_for_one_it_can() {
+    let mut supervisor = Supervisor::new(Flaky::new());
+    supervisor.backend_mut().native_rate = 96_000;
+    supervisor.start(true, 0);
+    let config = supervisor.snapshot().config.expect("a stream");
+    assert_eq!((config.sample_rate, config.exact_rate), (48_000, true));
+    assert_eq!(supervisor.backend_mut().opens, 2);
+    let mut feed = supervisor.take_feed().expect("an analyzer");
+    let readings = listen(&mut supervisor, &mut feed, 110.0, 500);
+    let shown = readings.last().expect("readings").reading.display;
+    assert!((shown.expect("a needle") / 110.0 - 1.0).abs() < 1e-3);
+
+    // Without the microphone there is nothing to analyse, so nothing to pay for.
+    supervisor.start(false, 0);
+    supervisor.tick(MS);
+    let config = supervisor.snapshot().config.expect("a stream");
+    assert_eq!((config.sample_rate, config.exact_rate), (96_000, false));
+}
+
+#[test]
+fn a_rate_the_tuner_can_analyse_is_never_traded() {
+    for native_rate in [44_100, 48_000] {
+        let mut supervisor = Supervisor::new(Flaky::new());
+        supervisor.backend_mut().native_rate = native_rate;
+        supervisor.start(true, 0);
+        assert_eq!(supervisor.backend_mut().opens, 1);
+        let config = supervisor.snapshot().config.expect("a stream");
+        assert_eq!(
+            (config.sample_rate, config.exact_rate),
+            (native_rate, false)
+        );
+    }
+}
+
+#[test]
+fn a_device_that_refuses_another_rate_still_runs_at_its_own() {
+    let mut supervisor = Supervisor::new(Flaky::new());
+    supervisor.backend_mut().native_rate = 96_000;
+    supervisor.backend_mut().fail_exact = true;
+    supervisor.start(true, 0);
+    render(&mut supervisor, 960);
+
+    let snapshot = supervisor.snapshot();
+    assert_eq!(snapshot.state, SessionState::Running);
+    assert_eq!(snapshot.config.map(|c| c.sample_rate), Some(96_000));
+    assert!(snapshot.input_active, "the level still shows");
+    assert!(!snapshot.engine.analysing);
+    assert_eq!(snapshot.last_error, Some(platform_error()));
+    let opens = supervisor.backend_mut().opens;
+    supervisor.tick(33 * MS);
+    assert_eq!(
+        supervisor.backend_mut().opens,
+        opens,
+        "and it is left alone"
+    );
 }

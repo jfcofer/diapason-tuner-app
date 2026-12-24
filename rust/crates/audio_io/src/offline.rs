@@ -45,7 +45,7 @@ impl BlockPattern {
 ///     }
 /// }
 ///
-/// let config = StreamConfig { sample_rate: 48_000, max_block_frames: 64, input_channels: 1, output_channels: 1 };
+/// let config = StreamConfig { sample_rate: 48_000, exact_rate: false, max_block_frames: 64, input_channels: 1, output_channels: 1 };
 /// let mut backend = OfflineBackend::new(BlockPattern::Fixed(64));
 /// let handle = backend.open(config, Box::new(Passthrough))?;
 ///
@@ -206,6 +206,7 @@ mod tests {
 
     const CONFIG: StreamConfig = StreamConfig {
         sample_rate: 48_000,
+        exact_rate: false,
         max_block_frames: 512,
         input_channels: 1,
         output_channels: 2,
@@ -303,6 +304,8 @@ mod tests {
         MisreportedRate,
         /// Every block claims a microphone frame more than it holds.
         OverstatedInput,
+        /// Every stream is granted 32 kHz, even one that insists on another rate.
+        TradedRate,
         /// Half of every block is said to be padding, and is not silent.
         LoudPadding,
     }
@@ -331,7 +334,7 @@ mod tests {
                     let loud = [0.5; CONFIG.max_block_frames];
                     return self.inner.process(&loud[..input.len()], output, &info);
                 }
-                Fault::StuckTimestamp => {}
+                Fault::StuckTimestamp | Fault::TradedRate => {}
             }
             self.inner.process(input, output, &info);
         }
@@ -348,8 +351,12 @@ mod tests {
             callback: Box<dyn AudioCallback>,
         ) -> Result<crate::StreamHandle> {
             let fault = self.fault;
+            let mut granted = config;
+            if matches!(fault, Fault::TradedRate) && config.validate().is_ok() {
+                granted.sample_rate = 32_000;
+            }
             self.inner.open(
-                config,
+                granted,
                 Box::new(FaultyCallback {
                     inner: callback,
                     fault,
@@ -435,6 +442,12 @@ mod tests {
     #[should_panic(expected = "claims more microphone frames than it holds")]
     fn the_suite_rejects_overstated_input() {
         run_faulty(Fault::OverstatedInput);
+    }
+
+    #[test]
+    #[should_panic(expected = "an exact rate was traded for another")]
+    fn the_suite_rejects_an_exact_rate_that_was_not_honoured() {
+        run_faulty(Fault::TradedRate);
     }
 
     #[test]

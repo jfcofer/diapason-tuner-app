@@ -62,8 +62,8 @@ impl GrantedPath {
 
 /// The production Android backend: one duplex stream over AAudio (`docs/adr/0020`).
 ///
-/// Every stream runs at the device's native sample rate. The rate in the requested
-/// [`StreamConfig`] is ignored, because asking for any other rate is the most common way to lose
+/// A stream runs at the device's native sample rate unless the request insists on another
+/// ([`StreamConfig::exact_rate`]), because asking for any other rate is the most common way to lose
 /// the low-latency path (`docs/PLATFORM_AUDIO.md` §2). [`actual_config`](AudioBackend::actual_config)
 /// reports the rate granted, and the callback is told it on every block.
 pub struct AAudioBackend {
@@ -279,9 +279,13 @@ impl Running {
         };
 
         // Output first: its granted rate is the rate the input has to match.
-        let output = Builder::new()?
+        let mut builder = Builder::new()?
             .direction(aaudio::AAUDIO_DIRECTION_OUTPUT)
-            .common(requested.output_channels)?
+            .common(requested.output_channels)?;
+        if requested.exact_rate {
+            builder = builder.sample_rate(requested.sample_rate)?;
+        }
+        let output = builder
             .usage()
             .data_callback(state)
             .error_callback(&running.shared)
@@ -289,6 +293,11 @@ impl Running {
         running.output = output;
         running.closed = false;
         let rate = granted_rate(&running.output)?;
+        if requested.exact_rate && rate != requested.sample_rate {
+            return Err(AudioError::UnsupportedConfiguration(
+                "the speaker cannot run at the exact rate asked for".to_owned(),
+            ));
+        }
         expect_channels(
             &running.output,
             requested.output_channels,
@@ -434,6 +443,7 @@ impl CallbackState {
         let started_ns = now_ns();
         let StreamConfig {
             sample_rate,
+            exact_rate: _,
             max_block_frames,
             input_channels,
             output_channels,

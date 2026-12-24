@@ -25,7 +25,7 @@ pub const MAX_CHANNELS: usize = 8;
 /// ```
 /// use diapason_audio_io::StreamConfig;
 ///
-/// let config = StreamConfig { sample_rate: 48_000, max_block_frames: 256, input_channels: 1, output_channels: 2 };
+/// let config = StreamConfig { sample_rate: 48_000, exact_rate: false, max_block_frames: 256, input_channels: 1, output_channels: 2 };
 /// assert!(config.validate().is_ok());
 /// assert!(StreamConfig { output_channels: 0, ..config }.validate().is_err());
 /// ```
@@ -34,6 +34,10 @@ pub struct StreamConfig {
     /// Frames per second. A device may grant a different rate from the one requested; the callback
     /// learns the rate it is actually running at from [`crate::CallbackInfo::sample_rate`].
     pub sample_rate: u32,
+    /// Run at exactly `sample_rate`, resampled if the device runs at another. That probably costs the
+    /// low-latency path (`docs/PLATFORM_AUDIO.md` §2), so it is for when the device's own rate is no
+    /// use. Otherwise `sample_rate` is a preference.
+    pub exact_rate: bool,
     /// The most frames a single callback will be given. Blocks may be smaller, and vary.
     pub max_block_frames: usize,
     /// Interleaved input channels; zero when the microphone is not in use.

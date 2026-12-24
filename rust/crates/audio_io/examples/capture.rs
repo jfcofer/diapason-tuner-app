@@ -143,6 +143,7 @@ mod device {
     pub fn run(path: &str, seconds: u32) -> Result<(), String> {
         let config = StreamConfig {
             sample_rate: RATE,
+            exact_rate: false,
             max_block_frames: 1024,
             input_channels: 1,
             output_channels: 2,

@@ -114,6 +114,7 @@ mod tests {
         let mut backend = OfflineBackend::new(BlockPattern::Fixed(BURST));
         let config = StreamConfig {
             sample_rate: 48_000,
+            exact_rate: false,
             max_block_frames: BURST,
             input_channels: 1,
             output_channels: 1,

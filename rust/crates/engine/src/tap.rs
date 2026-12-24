@@ -165,6 +165,7 @@ mod tests {
     fn mono(sample_rate: u32) -> StreamConfig {
         StreamConfig {
             sample_rate,
+            exact_rate: false,
             max_block_frames: 2_000,
             input_channels: 1,
             output_channels: 1,
