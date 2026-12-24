@@ -23,9 +23,10 @@ ones are measured on the reference devices in `TESTING.md` §7.
 | Audio callback worst case | ≤ 15 % of one burst's period (`adr/0025`) | > 40 % |
 | Added binary size per ABI | ≤ 2.5 MB | > 4 MB |
 
-**Measured on the Redmi** (`T-026`, `just bench-android`, `dsp/benches/baseline-redmi.json`): frame cost is
-within budget on its slowest core, and **CPU is not**: 13.4 % of an A55 on a single note, 15.9 % with two
-strings ringing (about 10 % lower on one cooler pass), before `Front` and everything above `dsp`. `T-036` owes a decision.
+**Measured on the Redmi** (`T-036`, `just bench-android`, `dsp/benches/baseline-redmi.json`): on its slowest core, frame cost
+is within its target. **CPU is over its target and under its fail line:** 9.6 % on a single note, 9.1 % with two strings ringing
+and 12.2 % on a weak low E, before everything above `dsp`. The owner accepted that miss (`adr/0039`). `Front`, the tuner's share of the
+callback, is 0.13 %.
 
 **Latency ledger.** Plucked string to moving needle, worst case, stage by stage, in ms at 48 kHz
 (44.1 kHz is within 0.4 ms). The constants live in `diapason_dsp::range` (`adr/0028`). Two tests

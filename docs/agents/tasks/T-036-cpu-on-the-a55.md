@@ -1,14 +1,11 @@
 ---
 id: T-036
 title: Bring the tuner's CPU on an A55 within budget, or change the budget by ADR
-status: blocked
+status: done
 milestone: M2
-owner: unassigned
+owner: claude
 created: 2026-11-02
 ---
-
-**Blocked on the Redmi** (2026-12-24): the first step is a phone bench, and no phone was attached. `T-035` is done, and
-cost nothing measurable on the host. `T-027` waits on this task's decision.
 
 ## Goal
 
@@ -35,11 +32,11 @@ Read: `T-026`, `docs/adr/0028`, `docs/AUDIO_ENGINE.md` §1, `rust/crates/dsp/ben
 
 ## Acceptance criteria
 
-- [ ] `just verify` passes; all six CI jobs green.
-- [ ] `just bench-android --save` after `T-035`, recorded here, with temperature and screen state controlled
+- [x] `just verify` passes; all six CI jobs green.
+- [x] `just bench-android --save` after `T-035`, recorded here, with temperature and screen state controlled
       and stated, and enough repeats to show the spread at those conditions.
-- [ ] Each option's saving is measured, not estimated, and what it costs in latency or accuracy is recorded.
-- [ ] The owner's decision is an ADR, and `AUDIO_ENGINE.md` §1 agrees with it and with the code.
+- [x] Each option's saving is measured, not estimated, and what it costs in latency or accuracy is recorded.
+- [x] The owner's decision is an ADR, and `AUDIO_ENGINE.md` §1 agrees with it and with the code.
 
 ## Out of scope
 
@@ -47,4 +44,19 @@ The analysis thread itself (`T-029`). Pinning a thread to a core, unless an ADR 
 
 ## Implementation notes
 
+The decision and the figures are `adr/0039`. Three changes, a commit each: a shorter FFT, FIR sums in lanes, and one pass for
+`partial_near`'s nine frequencies. The owner decided on 2026-12-24, before the measurement, to accept anything between the
+target and the fail line, and to stop over it.
+
+- **The context above missed the cheapest lever.** It listed what costs time, not what the time buys: over half of Low's
+  transform was padding.
+- **"Each option's saving is measured":** the filters were. The Low verifier's is its frame cost, read off the same bench. `f32`
+  was not measured on the phone.
+
 ## Verification performed
+
+- **Readings:** `just replay`'s output for the owner's 17 takes from three home ranges, 51 files, is byte-identical before and
+  after. `dsp`'s 162 tests pass with no threshold touched. A test holds the shared pass to each frequency alone, bit for bit.
+- **Phone:** Redmi 23117RA68G, Android 16, 2026-12-24. Old and new binaries alternated on the A55 cluster (`adr/0039`'s table), then
+  the full `just bench-android --save`: three runs a set, 37 to 41 °C skin, screen on after the first run began, on USB power.
+- **The phone said thermal status 3 throughout.** `T-026`'s run said 0 at 41 °C. The A55s reached 1.8 of their 2.0 GHz when read.
