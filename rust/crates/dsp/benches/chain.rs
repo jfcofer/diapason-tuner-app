@@ -1,6 +1,9 @@
 //! Per-call cost of the pre-processing chain (`docs/AUDIO_ENGINE.md` §1–§2): what the CPU budget
 //! (≤ 8 % of one core while tuning) pays for besides the NSDF.
 //!
+//! - `chain/front`: one 10 ms block through `chain::Front`, the DC block and the gate: what the
+//!   tuner adds to the audio callback, over 10 ms of its period, for §1's callback budget (`T-027`).
+//!   Its copy of the block is counted, as the callback makes one too. Reported, not gated.
 //! - `chain/decimate` and `chain/band_limit`: one 10 ms block (480 samples at 48 kHz) through
 //!   the ×4 decimator and through the full-rate band-limit. Both run on every block.
 //! - `chain/frame/low`, `chain/frame/mid`, `chain/frame/high`: one hop of the range at 48 kHz,
@@ -38,9 +41,9 @@
 //! ids are the baseline's keys, so renaming one orphans its baseline.
 
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
-use diapason_dsp::chain::{Analysis, Selection};
+use diapason_dsp::chain::{Analysis, Front, Selection};
 use diapason_dsp::frame::FrameAssembler;
-use diapason_dsp::gate::GateState;
+use diapason_dsp::gate::{GateConfig, GateState};
 use diapason_dsp::lock::{DEFAULT_TOLERANCE_CENTS, Lock};
 use diapason_dsp::octave::OctaveGuard;
 use diapason_dsp::pitch::{Mpm, MpmConfig};
@@ -59,6 +62,14 @@ fn chain(c: &mut Criterion) {
 
     let mut input = vec![0.0_f32; BLOCK];
     pluck(&mut input, 110.0, RATE, 0.8, &Pluck::default());
+    let mut front = Front::new(RATE, GateConfig::default()).expect("a supported rate");
+    let mut block = vec![0.0_f32; BLOCK];
+    group.bench_function("front", |b| {
+        b.iter(|| {
+            block.copy_from_slice(std::hint::black_box(&input));
+            front.process(&mut block)
+        });
+    });
     let mut decimator = table.decimator().expect("designed");
     group.bench_function("decimate", |b| {
         b.iter(|| {
