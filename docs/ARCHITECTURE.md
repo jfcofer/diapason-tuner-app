@@ -110,9 +110,8 @@ mic ──▶ [RT callback] ──▶ ring buffer ──▶ [analysis thread] �
 
 **Snapshot, not events.** Each side publishes one immutable value: the callback an `EngineSnapshot`
 (stream clock, input level, and with M4 beat index, beat phase and transport state), and the analyzer
-a `Reading` (raw and displayed frequency, clarity, octave, gate, strobe phase). The note and its cents
-are Dart's to work out (`adr/0007`). The UI
-reads the latest and never queues up. A dropped snapshot is invisible; a queued one is jank. Beat
+a `Reading` (raw and displayed frequency, clarity, octave, gate, strobe phase). Dart works out the note
+and its cents (`T-031`). The UI reads the latest and never queues up. A dropped snapshot is invisible; a queued one is jank. Beat
 *onsets* additionally carry the sample index and a converted host timestamp so the UI can animate
 ahead of the click rather than reacting to it (`AUDIO_ENGINE.md` §6).
 

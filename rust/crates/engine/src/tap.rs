@@ -17,7 +17,8 @@ pub(crate) const RING_BLOCKS: usize = 128;
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Block {
     /// The stream frame of the first sample. A block that does not start where the last one ended
-    /// follows a gap: the ring was full, or the platform skipped.
+    /// follows a gap, because the ring was full. Input the microphone failed to deliver is no gap here:
+    /// the backend pads it with silence and the frames go on (`T-029`).
     pub(crate) frame: u64,
     /// The rate the stream ran at, one of [`SUPPORTED_RATES`].
     pub(crate) rate: u32,
