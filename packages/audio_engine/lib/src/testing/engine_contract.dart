@@ -22,12 +22,14 @@ class EngineContractViolation implements Exception {
 /// two cannot drift apart. [microphoneGranted] is the real permission, which the engine is told:
 /// refused, asking for the microphone must keep the stream running without it and report
 /// [AudioFault.permissionDenied]. With [reportsInputPreset], an open microphone must report the
-/// input preset requested and obtained: true on Android, where presets exist. [deadline] bounds
-/// each wait: it is a timeout, never a measurement.
+/// input preset requested and obtained: true on Android, where presets exist. [play] is called
+/// whenever readings may or must not follow, for an engine that hears nothing by itself: the fake.
+/// [deadline] bounds each wait: it is a timeout, never a measurement.
 Future<void> verifyEngineContract(
   EngineHandle engine, {
   bool microphoneGranted = true,
   bool reportsInputPreset = false,
+  void Function()? play,
   Duration deadline = const Duration(seconds: 10),
 }) async {
   await engine.initialize();
@@ -41,11 +43,31 @@ Future<void> verifyEngineContract(
       .firstWhere(holds)
       .timeout(deadline, onTimeout: () => throw EngineContractViolation('never saw: $what'));
 
+  final heard = <TunerReading>[];
+  final listening = engine.readings.listen(heard.add);
+
+  // Snapshots and readings come through separate streams, so one already on its way may still arrive:
+  // let those in, then nothing more may come.
+  Future<void> expectNoReadings(String when) async {
+    Future<void> settle() async {
+      for (var i = 0; i < 5; i++) {
+        await until('a snapshot $when', (_) => true);
+      }
+    }
+
+    await settle();
+    final before = heard.length;
+    play?.call();
+    await settle();
+    if (heard.length > before) throw EngineContractViolation('a reading $when: ${heard.last}');
+  }
+
   engine.start(input: false);
   await until(
     'an output-only stream running',
     (s) => s.state == SessionState.running && !s.inputActive,
   );
+  await expectNoReadings('without the microphone');
 
   engine.startTone(frequencyHz: 440, amplitude: 0.1);
   await until('the tone playing at 440 Hz', (s) => s.toneHz == 440);
@@ -66,6 +88,13 @@ Future<void> verifyEngineContract(
           (!reportsInputPreset ||
               s.diagnostics.requestedInputPreset != null && s.diagnostics.inputPreset != null),
     );
+    // Silence is heard too, so these come whatever the room sounds like.
+    final three = engine.readings.take(3).toList();
+    play?.call();
+    await three.timeout(
+      deadline,
+      onTimeout: () => throw const EngineContractViolation('never saw: three readings'),
+    );
   } else {
     await until(
       'output running without the microphone, the fault saying the permission is missing',
@@ -74,6 +103,7 @@ Future<void> verifyEngineContract(
           !s.inputActive &&
           s.inputFault == AudioFault.permissionDenied,
     );
+    await expectNoReadings('with the microphone refused');
   }
 
   engine
@@ -87,6 +117,7 @@ Future<void> verifyEngineContract(
         s.sampleRate == 0 &&
         s.inputFault == null,
   );
+  await expectNoReadings('after a stop');
   engine.start(input: false);
   await until(
     'the tone replayed into the new stream',
@@ -96,4 +127,11 @@ Future<void> verifyEngineContract(
     ..stopTone()
     ..stop();
   await until('the stream stopped', (s) => s.state == SessionState.stopped);
+
+  await listening.cancel();
+  for (var i = 1; i < heard.length; i++) {
+    final (last, next) = (heard[i - 1], heard[i]);
+    final rises = next.epoch == last.epoch ? next.end > last.end : next.epoch > last.epoch;
+    if (!rises) throw EngineContractViolation('the clock did not rise: $last, then $next');
+  }
 }

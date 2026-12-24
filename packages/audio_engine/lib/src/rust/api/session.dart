@@ -6,10 +6,18 @@
 import 'package:audio_engine/src/rust/frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioSession>>
 abstract class AudioSession implements RustOpaqueInterface {
+  /// Deliver the tuner's readings to `sink`, up to 60 a second while the microphone is open,
+  /// replacing any earlier subscriber. A stream of its own, so that the snapshot stays at its rate
+  /// (`docs/adr/0042`). Delivery stops when Dart cancels the stream.
+  ///
+  /// # Errors
+  /// [`AudioSessionError::Gone`] if the session has shut down.
+  Stream<TunerReadingDto> readings();
+
   /// Tell the session whether the microphone permission is granted. Returns at once; a running
   /// stream follows it on the next tick.
   ///
@@ -134,6 +142,8 @@ class SessionSnapshotDto {
     required this.inputFramesShed,
     required this.rebuilds,
     required this.commandsDropped,
+    required this.analysing,
+    required this.blocksDropped,
     this.maxBlockFrames,
     this.toneHz,
     this.xruns,
@@ -236,6 +246,12 @@ class SessionSnapshotDto {
   /// Commands the audio thread's queue could not take.
   final int commandsDropped;
 
+  /// The microphone reaches the tuner's analysis.
+  final bool analysing;
+
+  /// Blocks of input the analysis was too far behind to take.
+  final int blocksDropped;
+
   @override
   int get hashCode =>
       state.hashCode ^
@@ -265,7 +281,9 @@ class SessionSnapshotDto {
       fault.hashCode ^
       inputFault.hashCode ^
       lastError.hashCode ^
-      commandsDropped.hashCode;
+      commandsDropped.hashCode ^
+      analysing.hashCode ^
+      blocksDropped.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -299,7 +317,9 @@ class SessionSnapshotDto {
           fault == other.fault &&
           inputFault == other.inputFault &&
           lastError == other.lastError &&
-          commandsDropped == other.commandsDropped;
+          commandsDropped == other.commandsDropped &&
+          analysing == other.analysing &&
+          blocksDropped == other.blocksDropped;
 }
 
 /// Where the session is in its lifecycle. Mirrors `diapason_session::SessionState`.
@@ -315,4 +335,116 @@ enum SessionStateDto {
 
   /// Gave up; see the fault.
   failed,
+}
+
+/// One reading of the tuner's, flattened for Dart: scalars only, because it crosses 60 times a second.
+/// Field meanings are documented on `diapason_session::TunerReading`, which this mirrors.
+class TunerReadingDto {
+  const new({
+    required this.epoch,
+    required this.end,
+    required this.sampleRate,
+    required this.playing,
+    required this.clarity,
+    required this.octaveKnown,
+    required this.held,
+    required this.locked,
+    required this.phaseCycles,
+    required this.phaseSamples,
+    required this.needlePhaseCycles,
+    required this.needlePhaseSamples,
+    required this.clockFrame,
+    required this.clockHostTimeNs,
+    this.frequencyHz,
+    this.needleHz,
+  });
+
+  /// Rises with every stream opened.
+  final int epoch;
+
+  /// The stream frame just after the newest sample it depends on.
+  final int end;
+
+  /// The rate the stream runs at.
+  final int sampleRate;
+
+  /// Something is being played.
+  final bool playing;
+
+  /// The latest frame's pitch, unsmoothed, in hertz.
+  final double? frequencyHz;
+
+  /// How sure that is. Zero without one.
+  final double clarity;
+
+  /// What the needle shows, in hertz.
+  final double? needleHz;
+
+  /// The octave is known, not only the letter.
+  final bool octaveKnown;
+
+  /// The needle holds the note before two strings rang at once.
+  final bool held;
+
+  /// The note has stayed in tune long enough.
+  final bool locked;
+
+  /// The unsmoothed pitch, integrated: cycles.
+  final double phaseCycles;
+
+  /// The samples those cycles were turned over.
+  final int phaseSamples;
+
+  /// The needle's pitch, integrated: cycles.
+  final double needlePhaseCycles;
+
+  /// The samples those cycles were turned over.
+  final int needlePhaseSamples;
+
+  /// The newest block's first frame.
+  final int clockFrame;
+
+  /// When that frame is heard, on the host clock.
+  final int clockHostTimeNs;
+
+  @override
+  int get hashCode =>
+      epoch.hashCode ^
+      end.hashCode ^
+      sampleRate.hashCode ^
+      playing.hashCode ^
+      frequencyHz.hashCode ^
+      clarity.hashCode ^
+      needleHz.hashCode ^
+      octaveKnown.hashCode ^
+      held.hashCode ^
+      locked.hashCode ^
+      phaseCycles.hashCode ^
+      phaseSamples.hashCode ^
+      needlePhaseCycles.hashCode ^
+      needlePhaseSamples.hashCode ^
+      clockFrame.hashCode ^
+      clockHostTimeNs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TunerReadingDto &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          end == other.end &&
+          sampleRate == other.sampleRate &&
+          playing == other.playing &&
+          frequencyHz == other.frequencyHz &&
+          clarity == other.clarity &&
+          needleHz == other.needleHz &&
+          octaveKnown == other.octaveKnown &&
+          held == other.held &&
+          locked == other.locked &&
+          phaseCycles == other.phaseCycles &&
+          phaseSamples == other.phaseSamples &&
+          needlePhaseCycles == other.needlePhaseCycles &&
+          needlePhaseSamples == other.needlePhaseSamples &&
+          clockFrame == other.clockFrame &&
+          clockHostTimeNs == other.clockHostTimeNs;
 }
