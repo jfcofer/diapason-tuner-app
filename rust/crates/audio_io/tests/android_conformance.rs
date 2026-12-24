@@ -75,6 +75,7 @@ impl Harness for Device {
 /// The tuner's stream: microphone in, stereo out.
 const DUPLEX: StreamConfig = StreamConfig {
     sample_rate: 48_000,
+    exact_rate: false,
     max_block_frames: 1024,
     input_channels: 1,
     output_channels: 2,
@@ -91,6 +92,19 @@ fn output_only_stream_passes_the_conformance_suite() {
     run_all(|| {
         Device::new(StreamConfig {
             input_channels: 0,
+            ..DUPLEX
+        })
+    });
+}
+
+#[test]
+fn a_resampled_stream_passes_the_conformance_suite() {
+    // What the tuner asks for where it cannot analyse the native rate (docs/adr/0041). The Redmi runs
+    // at 48 kHz, so 44.1 has to be resampled there.
+    run_all(|| {
+        Device::new(StreamConfig {
+            sample_rate: 44_100,
+            exact_rate: true,
             ..DUPLEX
         })
     });

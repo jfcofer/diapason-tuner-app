@@ -33,6 +33,7 @@ impl Rig {
         let mut backend = OfflineBackend::new(pattern);
         let config = StreamConfig {
             sample_rate,
+            exact_rate: false,
             max_block_frames: MAX_BLOCK,
             input_channels: 1,
             output_channels: 1,

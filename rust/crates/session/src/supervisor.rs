@@ -6,7 +6,8 @@ use diapason_audio_io::{
     AudioBackend, AudioError, BackendReport, StreamConfig, StreamHandle, StreamTimestamp,
 };
 use diapason_engine::{
-    Analyzer, Command, Engine, EngineError, EngineSnapshot, Processor, Reading, TunerSettings,
+    Analyzer, Command, Engine, EngineError, EngineSnapshot, Processor, Reading, SUPPORTED_RATES,
+    TunerSettings,
 };
 
 use crate::analysis::Feed;
@@ -16,7 +17,8 @@ use crate::analysis::Feed;
 pub const MAX_BLOCK_FRAMES: usize = 1024;
 
 /// The rate the engine is prepared for. Backends that pick the device's native rate (Android)
-/// ignore it, and the engine follows the rate granted (`docs/PLATFORM_AUDIO.md` §2).
+/// ignore it, and the engine follows the rate granted (`docs/PLATFORM_AUDIO.md` §2). Insisted on only
+/// where the tuner cannot analyse the native one ([`Supervisor::try_open`]).
 const PREFERRED_SAMPLE_RATE: u32 = 48_000;
 const OUTPUT_CHANNELS: usize = 2;
 const INPUT_CHANNELS: usize = 1;
@@ -474,8 +476,25 @@ impl<B: AudioBackend> Supervisor<B> {
         Ok(())
     }
 
-    /// Build a fresh engine, replay desired state into it, and hand its processor to the backend.
+    /// Open at the device's own rate. If that is one the tuner cannot analyse, which is rare, open again
+    /// at one it can, resampled: more latency is better than no tuner (`docs/adr/0041`). A device that
+    /// refuses that keeps its own rate, with [`EngineSnapshot::analysing`] false.
     fn try_open(&mut self, input: bool) -> Result<(), AudioError> {
+        self.open_at(false, input)?;
+        let rate = self.backend.actual_config().map(|c| c.sample_rate);
+        if !input || rate.is_none_or(|rate| SUPPORTED_RATES.contains(&rate)) {
+            return Ok(());
+        }
+        self.close_stream();
+        let Err(refused) = self.open_at(true, input) else {
+            return Ok(());
+        };
+        self.last_error = Some(refused);
+        self.open_at(false, input)
+    }
+
+    /// Build a fresh engine, replay desired state into it, and hand its processor to the backend.
+    fn open_at(&mut self, exact_rate: bool, input: bool) -> Result<(), AudioError> {
         let (mut engine, processor, analyzer) =
             prepare_engine(input.then_some(self.desired.tuner))?;
         for command in desired_commands(self.desired) {
@@ -483,6 +502,7 @@ impl<B: AudioBackend> Supervisor<B> {
         }
         let config = StreamConfig {
             sample_rate: PREFERRED_SAMPLE_RATE,
+            exact_rate,
             max_block_frames: MAX_BLOCK_FRAMES,
             input_channels: if input { INPUT_CHANNELS } else { 0 },
             output_channels: OUTPUT_CHANNELS,

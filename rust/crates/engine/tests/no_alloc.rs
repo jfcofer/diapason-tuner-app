@@ -24,6 +24,7 @@ const RATE: u32 = 48_000;
 const MAX_BLOCK: usize = 512;
 const CONFIG: StreamConfig = StreamConfig {
     sample_rate: RATE,
+    exact_rate: false,
     max_block_frames: MAX_BLOCK,
     input_channels: 1,
     output_channels: 2,

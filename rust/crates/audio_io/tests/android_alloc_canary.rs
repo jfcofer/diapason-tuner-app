@@ -32,6 +32,7 @@ fn an_allocating_callback_aborts() {
     let mut backend = AAudioBackend::new(InputPreset::VoiceRecognition);
     let config = StreamConfig {
         sample_rate: 48_000,
+        exact_rate: false,
         max_block_frames: 1024,
         input_channels: 0,
         output_channels: 2,
