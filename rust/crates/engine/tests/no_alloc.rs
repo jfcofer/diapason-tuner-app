@@ -15,7 +15,8 @@ use assert_no_alloc::{AllocDisabler, assert_no_alloc};
 use diapason_audio_io::{
     AudioBackend, AudioCallback, BlockPattern, CallbackInfo, OfflineBackend, StreamConfig,
 };
-use diapason_engine::{Command, Engine};
+use diapason_dsp::range::Range;
+use diapason_engine::{Command, Engine, Selection};
 
 #[global_allocator]
 static ALLOCATOR: AllocDisabler = AllocDisabler;
@@ -70,6 +71,24 @@ fn ten_seconds_of_audio_never_allocate() {
     assert_eq!(frames, 480_000);
     let snapshot = engine.snapshot();
     assert_eq!((snapshot.frames, snapshot.commands_applied), (480_000, 3));
+}
+
+#[test]
+fn the_tuners_front_end_never_allocates_even_when_the_ring_overflows() {
+    // Prepared for 44.1 kHz against a 48 kHz stream: the front follows the granted rate, armed.
+    let home = Selection::Auto(Range::Mid);
+    let (mut engine, processor, mut analyzer) =
+        Engine::prepare_tuner(MAX_BLOCK, 44_100, home).expect("prepare");
+    // Pumped for five seconds, then left alone until the ring has overflowed.
+    let frames = ten_seconds(Box::new(processor), |chunk| {
+        if chunk < 50 {
+            analyzer.pump();
+        }
+    });
+    assert_eq!(frames, 480_000);
+    let snapshot = engine.snapshot();
+    assert!(snapshot.analysing);
+    assert!(snapshot.blocks_dropped > 0, "the ring never filled");
 }
 
 /// Allocates on every callback: what the trap exists to catch.

@@ -406,6 +406,7 @@ dependencies = [
  "assert_no_alloc",
  "diapason_audio_io",
  "diapason_dsp",
+ "hound",
  "rtrb",
  "thiserror",
  "triple_buffer",

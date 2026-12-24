@@ -6,9 +6,11 @@
 //! - [`Processor`] runs on the audio thread, inside a backend's callback.
 //! - [`Engine`] stays on the control side and sends [`Command`]s and reads [`EngineSnapshot`]s.
 //!
-//! The halves share exactly two lock-free primitives: an `rtrb` SPSC queue for commands and a
-//! `triple_buffer` for snapshots. No other cross-thread primitive is permitted in this crate
-//! (`docs/AUDIO_ENGINE.md` §7).
+//! [`Engine::prepare_tuner`] adds a third, the [`Analyzer`], which turns what the callback hears into
+//! [`Reading`]s. It has no thread either: whoever owns one calls [`Analyzer::pump`].
+//!
+//! They share only `rtrb` SPSC queues and `triple_buffer`s. No other cross-thread primitive is
+//! permitted in this crate (`docs/AUDIO_ENGINE.md` §7).
 //!
 //! ```
 //! use diapason_engine::{Command, Engine};
@@ -24,18 +26,37 @@
 #![forbid(unsafe_code)]
 #![warn(clippy::pedantic)]
 #![warn(missing_docs)]
+// Release builds abort on a panic, and here one would abort inside the audio callback
+// (docs/adr/0021).
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::unreachable,
+        clippy::todo,
+        clippy::unimplemented
+    )
+)]
 
+mod analyzer;
 mod command;
 mod processor;
 mod snapshot;
+mod tap;
 
+pub use analyzer::{Analyzer, Phase, Reading};
 pub use command::Command;
+pub use diapason_dsp::chain::Selection;
 pub use processor::Processor;
 pub use snapshot::EngineSnapshot;
 
 use diapason_audio_io::{MAX_BLOCK_FRAMES, SAMPLE_RATES};
 use diapason_dsp::level::RmsMeter;
 use diapason_dsp::osc::SineOscillator;
+use tap::{RING_BLOCKS, Tap};
 use thiserror::Error;
 
 /// Commands that can wait for the audio thread at once. At one callback every few milliseconds the
@@ -66,6 +87,7 @@ pub enum EngineError {
 pub struct Engine {
     commands: rtrb::Producer<Command>,
     snapshots: triple_buffer::Output<EngineSnapshot>,
+    readings: Option<triple_buffer::Output<Reading>>,
 }
 
 impl Engine {
@@ -102,14 +124,43 @@ impl Engine {
             tone_request: None,
             meter: RmsMeter::new(meter_window(sample_rate)),
             mono: vec![0.0; max_block_size].into_boxed_slice(),
+            tap: None,
         };
         Ok((
             Self {
                 commands: producer,
                 snapshots: output,
+                readings: None,
             },
             processor,
         ))
+    }
+
+    /// [`Engine::prepare`], with the tuner: the [`Processor`] also passes its input through
+    /// `dsp`'s front end and across a ring to the [`Analyzer`], and [`Engine::reading`] has what it
+    /// heard. `selection` is the range it starts in.
+    ///
+    /// Something must call [`Analyzer::pump`] while the stream runs. Otherwise the ring fills, and
+    /// the callback drops and counts every block after that ([`EngineSnapshot::blocks_dropped`]).
+    ///
+    /// # Errors
+    /// As [`Engine::prepare`].
+    pub fn prepare_tuner(
+        max_block_size: usize,
+        sample_rate: u32,
+        selection: Selection,
+    ) -> Result<(Self, Processor, Analyzer), EngineError> {
+        let (mut engine, mut processor) = Self::prepare(max_block_size, sample_rate)?;
+        let (producer, consumer) = rtrb::RingBuffer::new(RING_BLOCKS);
+        let (reading_input, reading_output) = triple_buffer::triple_buffer(&Reading::NONE);
+        let (unpitched_input, unpitched_output) = triple_buffer::triple_buffer(&false);
+        processor.tap = Some(
+            Tap::new(producer, unpitched_output)
+                .map_err(|_| EngineError::InvalidConfig("the tuner's front end"))?,
+        );
+        engine.readings = Some(reading_output);
+        let analyzer = Analyzer::new(consumer, reading_input, unpitched_input, selection);
+        Ok((engine, processor, analyzer))
     }
 
     /// Queue a command for the audio thread. Returns at once, whether or not audio is running.
@@ -126,6 +177,14 @@ impl Engine {
     #[must_use]
     pub fn snapshot(&mut self) -> EngineSnapshot {
         *self.snapshots.read()
+    }
+
+    /// The most recent reading the [`Analyzer`] published, or `None` without one: an engine from
+    /// [`Engine::prepare`], or nothing analysed yet. Never blocks.
+    #[must_use]
+    pub fn reading(&mut self) -> Option<Reading> {
+        let reading = *self.readings.as_mut()?.read();
+        (reading != Reading::NONE).then_some(reading)
     }
 }
 

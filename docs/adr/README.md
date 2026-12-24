@@ -59,3 +59,4 @@ agent from "improving" a deliberate choice.
 | [0036](0036-listen-after-one-consent.md) | The tuner listens by itself after one consent, and only while visible | Accepted |
 | [0037](0037-owner-phone-recordings.md) | The owner's phone recordings are fixtures: CC0, their own set, held to the octave; supersedes part of 0030 | Accepted |
 | [0038](0038-half-a-period.md) | A reading less periodic than its double is half a period: the odd partials decide; supersedes part of 0029 | Accepted |
+| [0040](0040-ring-and-analyzer.md) | The callback's front end crosses a ring of small blocks to a thread-less analyzer | Accepted |

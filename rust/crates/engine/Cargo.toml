@@ -14,5 +14,8 @@ rtrb.workspace = true
 thiserror.workspace = true
 triple_buffer.workspace = true
 
+[dev-dependencies]
+hound.workspace = true
+
 [lints]
 workspace = true
