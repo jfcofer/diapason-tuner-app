@@ -296,6 +296,9 @@ fn sinc(x: f64) -> f64 {
     }
 }
 
+/// Running sums the convolution keeps side by side.
+const LANES: usize = 4;
+
 /// A linear-phase FIR low-pass that keeps one output in every `factor` inputs.
 ///
 /// Only the kept outputs are computed: output `k` is the filter's response at input `k·M + M − 1`
@@ -429,9 +432,22 @@ impl Decimator {
         let half = len / 2;
         let (oldest, rest) = window.split_at(half.min(window.len()));
         let (centre, newest) = rest.split_first().unwrap_or((&0.0, &[]));
+        let (taps, middle) = self.taps.split_at(half);
         // `window` is oldest first, so the newest sample meets h[0] and the oldest h[N−1] = h[0].
-        let mut sum = self.taps.get(half).copied().unwrap_or(0.0) * centre;
-        for ((tap, old), new) in self.taps.iter().zip(oldest).zip(newest.iter().rev()) {
+        // Independent lanes, because one running sum is a chain of additions no compiler may reorder,
+        // and so never vectorises.
+        let (taps, last_taps) = taps.as_chunks::<LANES>();
+        let (oldest, last_old) = oldest.as_chunks::<LANES>();
+        let (last_new, newest) = newest.as_rchunks::<LANES>();
+        let mut lanes = [0.0_f64; LANES];
+        for ((tap, old), new) in taps.iter().zip(oldest).zip(newest.iter().rev()) {
+            let new = new.iter().rev();
+            for (((lane, tap), old), new) in lanes.iter_mut().zip(tap).zip(old).zip(new) {
+                *lane += tap * (old + new);
+            }
+        }
+        let mut sum = middle.first().copied().unwrap_or(0.0) * centre + lanes.iter().sum::<f64>();
+        for ((tap, old), new) in last_taps.iter().zip(last_old).zip(last_new.iter().rev()) {
             sum += tap * (old + new);
         }
         to_f32(sum)
