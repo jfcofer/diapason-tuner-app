@@ -425,6 +425,7 @@ dependencies = [
 name = "diapason_session"
 version = "0.1.0"
 dependencies = [
+ "assert_no_alloc",
  "diapason_audio_io",
  "diapason_engine",
  "thiserror",

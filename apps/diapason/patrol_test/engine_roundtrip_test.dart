@@ -65,5 +65,20 @@ Future<void> _verifyRealEngine({required bool granted}) async {
     '(code ${diagnostics.inputPresetCode}), input path ${diagnostics.inputPath}, '
     '${settled.sampleRate} Hz, burst ${diagnostics.framesPerBurst}',
   );
+  if (granted) await _hearsItself(engine);
   engine.stop();
+}
+
+/// The phone's own A4, from its speaker through the air to its microphone and up to a reading: the
+/// whole path. It locks in half a second at half volume, and needs a room without a louder note.
+Future<void> _hearsItself(EngineHandle engine) async {
+  engine.startTone(frequencyHz: 440, amplitude: 0.5);
+  final heard = await engine.readings
+      .firstWhere((r) => r.locked && ((r.needleHz ?? 0) - 440).abs() < 1)
+      .timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => fail('the microphone never heard the A4: is the media volume up?'),
+      );
+  debugPrint('heard its own A4: $heard');
+  engine.stopTone();
 }
