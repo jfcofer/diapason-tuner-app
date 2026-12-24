@@ -21,13 +21,20 @@ Read: `docs/adr/0011`, `docs/adr/0035` (what happens if a Flutter bump forces Sw
 - Reported, and to be confirmed from those notes: Android release builds now ignore routes, entrypoints and engine flags
   passed by external Intents, and CocoaPods' registry stops taking updates in December 2026.
 - `versions.env`, `.fvmrc` and every `sdk:` constraint move together; `just doctor` enforces the first two.
-- Use the newest 3.50 patch on the day, not 3.50.0.
+- Use the newest 3.50 patch on the day, not 3.50.0. On 2026-12-24 that was 3.50.4, with Dart 3.14.4 (Flutter's `CHANGELOG.md`).
+- **Checked 2026-12-24 against the 3.50.0 release notes:** AGP must be at least 9.1.1, and `settings.gradle.kts` has 9.1.0.
+  Material and Cupertino move to the `material_ui` and `cupertino_ui` packages, with a `dart fix`
+  (`--code=migrate_design_widgets`). *Unverified:* whether the old imports now raise a diagnostic, which `lint-dart`'s
+  `--fatal-infos` would fail on, and the minimum Gradle, Kotlin and iOS versions.
+- **Two Dependabot ignores wait on this:** `very_good_analysis` from 11.1, and `build_runner` from 2.16.2, which needs
+  analyzer 14 while 3.47's `flutter_test` holds `test` to an older one. *Unverified:* that 3.50's `flutter_test` allows it.
 
 ## Acceptance criteria
 
 - [ ] `just verify` passes; all six CI jobs green, `build-ios` included or handled as `adr/0035` says.
 - [ ] An ADR records the new pins and what the bump forced.
-- [ ] The `very_good_analysis` ignore is gone from `.github/dependabot.yml`, and its new lints are met, not suppressed.
+- [ ] The `very_good_analysis` and `build_runner` ignores are gone from `.github/dependabot.yml`, and the new lints are met,
+      not suppressed.
 - [ ] `minSdk`, `targetSdk` and `compileSdk` are unchanged, or are their own task.
 - [ ] The app starts on the Redmi and `just test-integration-android` passes there.
 
