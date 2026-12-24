@@ -1,0 +1,8 @@
+Recordings made by the owner of this repository (jfcofer) of their own guitar, through the
+microphone of a Redmi 23117RA68G, on 2026-11-02.
+
+To the extent possible under law, the owner has waived all copyright and related or neighbouring
+rights to the excerpts of these recordings in fixtures/audio/, under the CC0 1.0 Universal Public
+Domain Dedication: https://creativecommons.org/publicdomain/zero/1.0/
+
+SPDX-License-Identifier: CC0-1.0

@@ -7,7 +7,7 @@ owner: unassigned
 created: 2026-11-01
 ---
 
-**Blocked on `T-035` and `T-036`** (since 2026-11-02): `T-026` found a real low E misread and CPU on the A55 over
+**Blocked on `T-036`** (since 2026-11-02; `T-035` is done): `T-026` found CPU on the A55 over
 budget. `T-036`'s decision can change what crosses this ring.
 
 ## Goal
@@ -40,7 +40,7 @@ Read: `AGENTS.md` §6, `docs/ARCHITECTURE.md` §4, `docs/AUDIO_ENGINE.md` §2 an
 - [ ] Tests over `OfflineBackend`: irregular block sizes reassemble to the same samples; `frame` is
       continuous; an overflow is counted and shows as a gap in `frame`.
 - [ ] A `Front` bench is added and reported against the callback budget in §1 (≤ 15 % of a buffer).
-- [ ] A new ADR, `adr/0037`, records the ring, its overflow policy and the prebuilt fronts. `T-028`
+- [ ] A new ADR records the ring, its overflow policy and the prebuilt fronts. `T-028`
       and `T-029` extend it before it merges, or supersede its open parts.
 - [ ] The output-only path pushes nothing: the tone and the metronome never pay for the tuner.
 

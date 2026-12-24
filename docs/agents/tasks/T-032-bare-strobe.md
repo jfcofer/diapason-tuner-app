@@ -41,7 +41,7 @@ Read: `T-033` (the brief), `docs/DESIGN_SYSTEM.md` §3, `docs/ARCHITECTURE.md` �
 - [ ] One golden, tagged, with its regeneration path decided by an ADR, as `T-002e` set out.
 - [ ] On the Redmi: on a real guitar a stall visibly stops, and ±1 ¢ visibly moves on low E and high E.
       Frame times recorded (60 fps). Tested with the two-band options in `T-033`, and the choice recorded.
-- [ ] A new ADR, `adr/0039`, records the law, the integrand and the display direction.
+- [ ] A new ADR records the law, the integrand and the display direction.
 
 ## Out of scope
 

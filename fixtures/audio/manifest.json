@@ -50,6 +50,15 @@
       "evidence": "LICENSES/meta-steel-guitar.txt",
       "evidence_sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
     },
+    "owner-redmi": {
+      "library": "The owner's guitar through a Redmi 23117RA68G",
+      "version": "2026-11-02",
+      "archive": "owner-redmi-2026-11-02.zip",
+      "archive_sha256": "9090144d3e31dc0a730ca86c7209e0af8eda3791992702dc141c09e72547b1bd",
+      "licence": "CC0-1.0",
+      "evidence": "LICENSES/owner-redmi.txt",
+      "evidence_sha256": "c4aac766b72e27c0df581373af47cc9cb14a33c6cf5ef9e412af485792007af9"
+    },
     "vsco-2-ce": {
       "library": "Versilian Studios VSCO 2 Community Edition",
       "version": "commit 440300901dfe9275fd84e0b7763af1f8443ae62e",
@@ -368,6 +377,62 @@
         "method": "harmonic consensus: amplitude-weighted f_k/k over partials 1,2,3, each by phase advance; Hann 1747 samples (12 periods), hop 218, median",
         "uncertainty_cents": 0.045,
         "glide_cents": -0.28
+      }
+    },
+    {
+      "id": "phone_a2",
+      "file": "phone_a2.wav",
+      "source": "owner-redmi",
+      "member": "a2.wav",
+      "member_sha256": "8d12e3db3ccbd1b7a16c7a8771a352a3dd09e60098740233c7b66090b69eeaac",
+      "channel": "mono",
+      "start_frame": 36000,
+      "frames": 168000,
+      "instrument": "guitar",
+      "variant": "redmi",
+      "set": "phone",
+      "note": "A2",
+      "sample_rate": 48000,
+      "bits": 24,
+      "sha256": "aaade712ad28d47bd7a07c1323e8dab5e6a0630a181a91a3df0dd52aa408ac12",
+      "reference": {
+        "hz": 109.817,
+        "first_partial_hz": 110.0361,
+        "window_ms": [
+          300,
+          1300
+        ],
+        "method": "harmonic consensus: amplitude-weighted f_k/k over partials 1,2,3,4,6, each by phase advance; Hann 5236 samples (12 periods), hop 654, median",
+        "uncertainty_cents": 0.825,
+        "glide_cents": -5.66
+      }
+    },
+    {
+      "id": "phone_e2",
+      "file": "phone_e2.wav",
+      "source": "owner-redmi",
+      "member": "e2_soft.wav",
+      "member_sha256": "d2b8111ef83afa9f6e376a812c900084dd7f1647e7d6fb3055b29cf81caac7d2",
+      "channel": "mono",
+      "start_frame": 36000,
+      "frames": 240000,
+      "instrument": "guitar",
+      "variant": "redmi",
+      "set": "phone",
+      "note": "E2",
+      "sample_rate": 48000,
+      "bits": 24,
+      "sha256": "ad8337c7fdb85b54aa2a50f20f7a4314b559f853fe9879dda4c906ab1b99082c",
+      "reference": {
+        "hz": 81.8574,
+        "first_partial_hz": 81.6478,
+        "window_ms": [
+          3150,
+          3600
+        ],
+        "method": "harmonic consensus: amplitude-weighted f_k/k over partials 1,2,3,4,5,6, each by phase advance; Hann 6989 samples (12 periods), hop 873, median",
+        "uncertainty_cents": 1.169,
+        "glide_cents": -8.6
       }
     },
     {

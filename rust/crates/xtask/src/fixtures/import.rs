@@ -167,7 +167,10 @@ fn parse_set(text: &str) -> Result<Set, String> {
         "gold" => Ok(Set::Gold),
         "ceiling" => Ok(Set::Ceiling),
         "stress" => Ok(Set::Stress),
-        other => Err(format!("--set {other}: expected gold, ceiling or stress")),
+        "phone" => Ok(Set::Phone),
+        other => Err(format!(
+            "--set {other}: expected gold, ceiling, stress or phone"
+        )),
     }
 }
 
