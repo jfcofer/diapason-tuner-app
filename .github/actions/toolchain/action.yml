@@ -26,6 +26,9 @@ inputs:
   actionlint:
     description: Install the pinned actionlint.
     default: "false"
+  shellcheck:
+    description: Install the pinned shellcheck.
+    default: "false"
   xcodeproj:
     description: Install the pinned xcodeproj gem (just ios-project). Needs the runner's Ruby.
     default: "false"
@@ -50,6 +53,7 @@ runs:
           echo "ndk=$ANDROID_NDK_VERSION"
           echo "frb=$FRB_VERSION"
           echo "actionlint=$ACTIONLINT_VERSION"
+          echo "shellcheck=$SHELLCHECK_VERSION"
           echo "xcodeproj=$XCODEPROJ_VERSION"
           echo "ktfmt-jar=$(ktfmt_jar)"
           echo "ktfmt-key=ktfmt-$KTFMT_VERSION-$KTFMT_SHA256"
@@ -92,6 +96,11 @@ runs:
     - uses: taiki-e/install-action@86f7a0ffb25f40114606501a311ebcfaf882ea32 # v2.88.0
       with:
         tool: ${{ inputs.tools != '' && format('just,{0}', inputs.tools) || 'just' }}
+
+    - if: inputs.shellcheck == 'true'
+      uses: taiki-e/install-action@86f7a0ffb25f40114606501a311ebcfaf882ea32 # v2.88.0
+      with:
+        tool: shellcheck@${{ steps.pins.outputs.shellcheck }}
 
     # Not packaged by install-action; actionlint's own script, at the release tag of the pin.
     - if: inputs.actionlint == 'true'

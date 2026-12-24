@@ -269,10 +269,13 @@ elif [[ "$(semver_of actionlint --version)" != "$ACTIONLINT_VERSION" ]]; then
 else
     pass "actionlint" "$ACTIONLINT_VERSION"
 fi
-if command -v shellcheck >/dev/null 2>&1; then
-    pass "shellcheck" "$(semver_of shellcheck --version)"
-else
+if ! command -v shellcheck >/dev/null 2>&1; then
     fail "shellcheck" "not on PATH" "see docs/DEVELOPMENT.md §2"
+elif [[ "$(semver_of shellcheck --version)" != "$SHELLCHECK_VERSION" ]]; then
+    fail "shellcheck" "have $(semver_of shellcheck --version), need $SHELLCHECK_VERSION" \
+         "https://github.com/koalaman/shellcheck/releases/tag/v$SHELLCHECK_VERSION"
+else
+    pass "shellcheck" "$SHELLCHECK_VERSION"
 fi
 # tools/bench-compare.sh reads Criterion's JSON estimates with it (T-003a).
 if command -v jq >/dev/null 2>&1; then
