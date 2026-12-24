@@ -1,0 +1,40 @@
+---
+id: T-038
+title: Move the toolchain to Flutter 3.50 and Dart 3.14
+status: todo
+milestone: M2
+owner: unassigned
+created: 2026-12-24
+---
+
+## Goal
+
+Flutter 3.50 with Dart 3.14 has been stable since 2026-11-11, and the pin is 3.47.1. The gap now costs something:
+`very_good_analysis` 11.1 needs Dart 3.14, so `.github/dependabot.yml` ignores it (`T-037`). A pin moves in its own
+task with its own ADR (`AGENTS.md` §8).
+
+## Context
+
+Read: `docs/adr/0011`, `docs/adr/0035` (what happens if a Flutter bump forces SwiftPM), `docs/adr/0016`,
+`docs/DEVELOPMENT.md` §1 and §6, `tools/versions.env`, `T-017`, and the official 3.50 release notes.
+
+- Reported, and to be confirmed from those notes: Android release builds now ignore routes, entrypoints and engine flags
+  passed by external Intents, and CocoaPods' registry stops taking updates in December 2026.
+- `versions.env`, `.fvmrc` and every `sdk:` constraint move together; `just doctor` enforces the first two.
+- Use the newest 3.50 patch on the day, not 3.50.0.
+
+## Acceptance criteria
+
+- [ ] `just verify` passes; all six CI jobs green, `build-ios` included or handled as `adr/0035` says.
+- [ ] An ADR records the new pins and what the bump forced.
+- [ ] The `very_good_analysis` ignore is gone from `.github/dependabot.yml`, and its new lints are met, not suppressed.
+- [ ] `minSdk`, `targetSdk` and `compileSdk` are unchanged, or are their own task.
+- [ ] The app starts on the Redmi and `just test-integration-android` passes there.
+
+## Out of scope
+
+Rust, NDK and Java pins. `permission_handler` 13 (`T-018`). SwiftPM (`T-017`).
+
+## Implementation notes
+
+## Verification performed
