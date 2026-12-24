@@ -29,12 +29,17 @@ Read: `docs/adr/0011`, `docs/adr/0035` (what happens if a Flutter bump forces Sw
 - **Two Dependabot ignores wait on this:** `very_good_analysis` from 11.1, and `build_runner` from 2.16.2, which needs
   analyzer 14 while 3.47's `flutter_test` holds `test` to an older one. *Unverified:* that 3.50's `flutter_test` allows it.
 
+- **Dependabot already resolves for a newer Flutter than the pin.** Its pigeon PR merged a `pubspec.lock` with `test_api` 0.7.14,
+  which 3.47's `flutter_test` cannot use. `flutter pub get` rewrote three packages in CI and the job stayed green. The lock was
+  corrected in `T-036`'s PR; nothing stops the next one until the pin catches up.
+
 ## Acceptance criteria
 
 - [ ] `just verify` passes; all six CI jobs green, `build-ios` included or handled as `adr/0035` says.
 - [ ] An ADR records the new pins and what the bump forced.
 - [ ] The `very_good_analysis` and `build_runner` ignores are gone from `.github/dependabot.yml`, and the new lints are met,
       not suppressed.
+- [ ] CI fails when `just deps` changes `pubspec.lock`. Not before: today it would turn every Dart Dependabot PR red.
 - [ ] `minSdk`, `targetSdk` and `compileSdk` are unchanged, or are their own task.
 - [ ] The app starts on the Redmi and `just test-integration-android` passes there.
 
