@@ -560,10 +560,10 @@ pub const REFERENCE_PATIENCE_SECONDS: f64 = 0.25;
 /// assert_eq!(selector.observe(Observation::Pitch(164.82), next()), Range::High); // octave up?
 /// assert_eq!(selector.octave(Range::High, 164.82), Octave::Ambiguous); // High cannot see 82.41
 /// // A Mid frame whose window still holds the E4 is stale; 50 ms later, two agree.
-/// assert_eq!(selector.observe_verifier(Range::Mid, Some(82.41), next()), Range::High);
+/// assert_eq!(selector.observe_verifier(Range::Mid, Some(82.41), true, next()), Range::High);
 /// let later = at + 2_400;
-/// assert_eq!(selector.observe_verifier(Range::Mid, Some(82.41), later), Range::High);
-/// assert_eq!(selector.observe_verifier(Range::Mid, Some(82.4), later + 120), Range::Mid);
+/// assert_eq!(selector.observe_verifier(Range::Mid, Some(82.41), true, later), Range::High);
+/// assert_eq!(selector.observe_verifier(Range::Mid, Some(82.4), true, later + 120), Range::Mid);
 /// assert_eq!(selector.observe(Observation::Silent, later + 240), Range::Low);
 /// # Ok::<(), diapason_dsp::filter::FilterError>(())
 /// ```
@@ -707,6 +707,13 @@ impl RangeSelector {
             && self
                 .pitch
                 .is_some_and(|pitch| cents(hz, pitch).abs() <= HARMONIC_TOLERANCE_CENTS)
+    }
+
+    /// Whether the current pitch has stood, unchanged, for [`REFERENCE_PATIENCE_SECONDS`] at stream
+    /// position `end`.
+    #[must_use]
+    pub fn stands(&self, end: u64) -> bool {
+        self.pitch.is_some() && end.saturating_sub(self.settled_at) >= self.patience
     }
 
     /// The current range's last clear pitch, while it stands: none after a switch or silence.
@@ -873,8 +880,16 @@ impl RangeSelector {
 
     /// Take a frame of `range`, below the current range, that ended at stream position `end`,
     /// analysed as a verifier; return the range for the next frame. A frame of any other range
-    /// changes nothing. See the type's notes for what it takes to act on it.
-    pub fn observe_verifier(&mut self, range: Range, reading: Option<f64>, end: u64) -> Range {
+    /// changes nothing. See the type's notes for what it takes to act on it. `vouches` is false for a
+    /// reading whose own octave is undecided (`docs/adr/0038`): it can move the chain, not make an
+    /// octave known.
+    pub fn observe_verifier(
+        &mut self,
+        range: Range,
+        reading: Option<f64>,
+        vouches: bool,
+        end: u64,
+    ) -> Range {
         self.rewind(end);
         let Some(index) = verifier(range).filter(|_| range < self.current) else {
             return self.current;
@@ -884,6 +899,7 @@ impl RangeSelector {
         // The current pitch itself, from a range that sees its octave below: the octave is known.
         if let (Some(hz), Some(pitch)) = (reading, self.pitch)
             && fresh
+            && vouches
             && cents(hz, pitch).abs() <= HARMONIC_TOLERANCE_CENTS
             && self.table.sees(range, pitch / 2.0)
         {
@@ -1185,31 +1201,31 @@ mod tests {
         // A Low window that started before the current pitch began is stale, however clear.
         for end in [changed + 120, changed + LOW_SPAN - 1] {
             assert_eq!(
-                selector.observe_verifier(Range::Low, Some(82.41), end),
+                selector.observe_verifier(Range::Low, Some(82.41), true, end),
                 Range::High
             );
         }
         // Fresh, but not a harmonic, or inside the band, or unclear: nothing to act on.
         let fresh = changed + LOW_SPAN;
         assert_eq!(
-            selector.observe_verifier(Range::Low, Some(61.0), fresh),
+            selector.observe_verifier(Range::Low, Some(61.0), true, fresh),
             Range::High
         );
         assert_eq!(
-            selector.observe_verifier(Range::Low, Some(160.0), fresh + 240),
+            selector.observe_verifier(Range::Low, Some(160.0), true, fresh + 240),
             Range::High
         );
         assert_eq!(
-            selector.observe_verifier(Range::Low, None, fresh + 480),
+            selector.observe_verifier(Range::Low, None, true, fresh + 480),
             Range::High
         );
         // Fresh and twice the reference: acted on once a second Low frame agrees.
         assert_eq!(
-            selector.observe_verifier(Range::Low, Some(82.41), fresh + 720),
+            selector.observe_verifier(Range::Low, Some(82.41), true, fresh + 720),
             Range::High
         );
         assert_eq!(
-            selector.observe_verifier(Range::Low, Some(82.45), fresh + 960),
+            selector.observe_verifier(Range::Low, Some(82.45), true, fresh + 960),
             Range::Mid
         );
     }
@@ -1227,17 +1243,17 @@ mod tests {
         let ended = clock.tick();
         selector.observe(Observation::Unclear, ended);
         assert_eq!(
-            selector.observe_verifier(Range::Low, Some(61.0), ended + 120),
+            selector.observe_verifier(Range::Low, Some(61.0), true, ended + 120),
             Range::Mid
         );
         // And 65.4 Hz, half of it, is now stale: the held reading ended at `ended`, so only Low
         // frames whose window started after it count (the C3 → G3 leap's common period).
         assert_eq!(
-            selector.observe_verifier(Range::Low, Some(65.4), ended + 120),
+            selector.observe_verifier(Range::Low, Some(65.4), true, ended + 120),
             Range::Mid
         );
         assert_eq!(
-            selector.observe_verifier(Range::Low, Some(65.4), ended + 240),
+            selector.observe_verifier(Range::Low, Some(65.4), true, ended + 240),
             Range::Mid
         );
         // A short clear run (a barely clear reading) ending is not a change.
@@ -1250,11 +1266,11 @@ mod tests {
         weak.observe(Observation::Unclear, clock.tick());
         let fresh = first + LOW_SPAN;
         assert_eq!(
-            weak.observe_verifier(Range::Low, Some(82.41), fresh),
+            weak.observe_verifier(Range::Low, Some(82.41), true, fresh),
             Range::High
         );
         assert_eq!(
-            weak.observe_verifier(Range::Low, Some(82.41), fresh + 240),
+            weak.observe_verifier(Range::Low, Some(82.41), true, fresh + 240),
             Range::Mid
         );
         assert_eq!(selector.held_frames(Range::High), 8);
@@ -1270,7 +1286,7 @@ mod tests {
             let end = clock.tick();
             selector.observe(current(frame), end);
             if frame % 2 == 1 {
-                selector.observe_verifier(Range::Low, Some(82.41), end);
+                selector.observe_verifier(Range::Low, Some(82.41), true, end);
             }
             selector.current() != Range::High
         })
@@ -1318,7 +1334,7 @@ mod tests {
             let end = clock.tick();
             selector.observe(Observation::Pitch(164.8), end);
             if frame % 2 == 1 {
-                selector.observe_verifier(Range::Low, Some(82.41), end);
+                selector.observe_verifier(Range::Low, Some(82.41), true, end);
             }
             selector.current() != Range::High
         });
@@ -1362,10 +1378,10 @@ mod tests {
         selector.observe(Observation::Pitch(196.0), start);
         assert_eq!(selector.octave(Range::High, 196.0), Octave::Ambiguous);
         // A stale Mid frame changes nothing, a fresh one of another pitch neither.
-        selector.observe_verifier(Range::Mid, Some(196.0), start + MID_SPAN - 1);
-        selector.observe_verifier(Range::Mid, Some(130.0), start + MID_SPAN);
+        selector.observe_verifier(Range::Mid, Some(196.0), true, start + MID_SPAN - 1);
+        selector.observe_verifier(Range::Mid, Some(130.0), true, start + MID_SPAN);
         assert_eq!(selector.octave(Range::High, 196.0), Octave::Ambiguous);
-        selector.observe_verifier(Range::Mid, Some(196.1), start + MID_SPAN + 120);
+        selector.observe_verifier(Range::Mid, Some(196.1), true, start + MID_SPAN + 120);
         assert_eq!(selector.octave(Range::High, 196.0), Octave::Known);
         // Known while the pitch holds; a change of note makes the next one ambiguous again.
         selector.observe(Observation::Pitch(196.2), start + MID_SPAN + 240);
@@ -1383,20 +1399,20 @@ mod tests {
         selector.observe(Observation::Pitch(164.8), 10_000);
         let fresh = 10_000 + MID_SPAN;
         assert_eq!(
-            selector.observe_verifier(Range::Mid, Some(82.41), fresh),
+            selector.observe_verifier(Range::Mid, Some(82.41), true, fresh),
             Range::High
         );
         assert_eq!(
-            selector.observe_verifier(Range::Mid, Some(82.4), fresh + 120),
+            selector.observe_verifier(Range::Mid, Some(82.4), true, fresh + 120),
             Range::Mid
         );
         // High is never a verifier, nor is a range at or above the current one.
         assert_eq!(
-            selector.observe_verifier(Range::High, Some(41.2), fresh + 240),
+            selector.observe_verifier(Range::High, Some(41.2), true, fresh + 240),
             Range::Mid
         );
         assert_eq!(
-            selector.observe_verifier(Range::Mid, Some(41.2), fresh + 360),
+            selector.observe_verifier(Range::Mid, Some(41.2), true, fresh + 360),
             Range::Mid
         );
     }
@@ -1411,7 +1427,8 @@ mod tests {
             let mut selector = RangeSelector::new(&table, home);
             (0..200).any(|k| {
                 selector.observe(Observation::Pitch(pitch), 10_000 + 120 * k);
-                selector.observe_verifier(verifier, Some(hz), 10_000 + 120 * k + 60) == verifier
+                selector.observe_verifier(verifier, Some(hz), true, 10_000 + 120 * k + 60)
+                    == verifier
             })
         };
         assert!(!moves(Range::High, 392.0, Range::Mid, 130.67));
@@ -1438,7 +1455,7 @@ mod tests {
         selector.observe(Observation::Pitch(110.0), 10_000);
         for k in 0..200 {
             selector.observe(Observation::Pitch(110.0), 10_000 + 120 * k);
-            selector.observe_verifier(Range::Low, Some(27.5), 10_000 + 120 * k + 60);
+            selector.observe_verifier(Range::Low, Some(27.5), true, 10_000 + 120 * k + 60);
         }
         assert_eq!(selector.current(), Range::Mid);
         const { assert!(LOWEST_FUNDAMENTAL_HZ > 28.3 && LOWEST_FUNDAMENTAL_HZ < 30.87) };
@@ -1462,7 +1479,7 @@ mod tests {
         for _ in 0..400 {
             let end = clock.tick();
             selector.observe(Observation::Pitch(164.82), end);
-            selector.observe_verifier(Range::Mid, Some(82.41), end);
+            selector.observe_verifier(Range::Mid, Some(82.41), true, end);
         }
         assert_eq!(selector.current(), Range::High);
         assert_eq!(selector.octave(Range::High, 164.82), Octave::Ambiguous);
@@ -1474,7 +1491,7 @@ mod tests {
             );
         }
         // Once the E2 has decayed, Mid reads the E3 itself: known.
-        selector.observe_verifier(Range::Mid, Some(164.8), clock.tick());
+        selector.observe_verifier(Range::Mid, Some(164.8), true, clock.tick());
         assert_eq!(selector.octave(Range::High, 164.82), Octave::Known);
         // Another move up, from a pitch that is not an octave below, sets nothing up.
         let mut other = RangeSelector::new(&table, Range::Mid);
@@ -1485,11 +1502,11 @@ mod tests {
         other.observe(Observation::Pitch(164.82), first);
         let fresh = first + MID_SPAN;
         assert_eq!(
-            other.observe_verifier(Range::Mid, Some(82.41), fresh),
+            other.observe_verifier(Range::Mid, Some(82.41), true, fresh),
             Range::High
         );
         assert_eq!(
-            other.observe_verifier(Range::Mid, Some(82.41), fresh + 120),
+            other.observe_verifier(Range::Mid, Some(82.41), true, fresh + 120),
             Range::Mid
         );
     }

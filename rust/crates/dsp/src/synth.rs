@@ -202,6 +202,11 @@ pub fn pluck(out: &mut [f32], f0_hz: f64, sample_rate: u32, amplitude: f64, para
 /// cannot see the fundamental reads the second partial, at clarity 0.6: `(E_even − E_odd) / E`.
 pub const WEAK_FUNDAMENTAL: [f64; 3] = [0.3, 1.0, 0.4];
 
+/// Partials 1–12 of a string whose odd partials are weak (4.7 % of the energy): its NSDF at half
+/// its period is 0.906, past `Mpm`'s 0.9, so `Mpm` reads 2f₀ in a range that sees f₀. A real low E
+/// through a phone does it (`docs/adr/0038`).
+pub const WEAK_ODD: [f64; 12] = [0.1, 1.0, 0.35, 0.8, 0.1, 0.8, 0.1, 0.7, 0.1, 0.6, 0.05, 0.5];
+
 /// Relative levels of partials 1–5 of a pinch harmonic: the fundamental weak, the second and third
 /// partials strong (`T-003c`). Its NSDF at half the period and at a third are both 0.12, so only a
 /// range that sees the fundamental reads it clearly, and as the fundamental.

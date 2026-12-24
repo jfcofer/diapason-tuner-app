@@ -30,6 +30,10 @@
 //!   each reading pays `pitch::partial_near` at f and 2f (`docs/adr/0034`), and the strum is
 //!   withheld. Reported, not gated, as `chain/chord`.
 //!
+//! - `chain/weak`: the same 10 ms block through `chain::Analysis` from home Mid on a held low E with
+//!   weak odd partials (`synth::WEAK_ODD`): Mid and Low both read an octave up, and each such frame
+//!   pays `pitch::partial_near` to find the string below (`docs/adr/0038`). Reported, not gated.
+//!
 //! `just bench` compares the medians with `benches/baseline.json` (`tools/bench-compare.sh`): the
 //! ids are the baseline's keys, so renaming one orphans its baseline.
 
@@ -42,7 +46,7 @@ use diapason_dsp::octave::OctaveGuard;
 use diapason_dsp::pitch::{Mpm, MpmConfig};
 use diapason_dsp::range::{Path, Range, RangeTable};
 use diapason_dsp::smooth::Needle;
-use diapason_dsp::synth::{Pluck, WEAK_FUNDAMENTAL, partials, pluck};
+use diapason_dsp::synth::{Pluck, WEAK_FUNDAMENTAL, WEAK_ODD, partials, pluck};
 
 const RATE: u32 = 48_000;
 const BLOCK: usize = 480;
@@ -211,6 +215,22 @@ fn chain(c: &mut Criterion) {
                 shown += usize::from(frame.display.is_some());
             });
             shown
+        });
+    });
+
+    // A whole number of periods in a second (82 Hz), so that the cycle has no seam.
+    let mut low_e = vec![0.0_f32; usize::try_from(RATE).expect("small")];
+    partials(&mut low_e, 82.0, RATE, 0.4, 0.0, &WEAK_ODD);
+    let mut weak = Analysis::new(RATE, Selection::Auto(Range::Mid)).expect("a supported rate");
+    let mut weak_blocks = low_e.chunks(BLOCK).cycle();
+    group.bench_function("weak", |b| {
+        b.iter(|| {
+            let block = weak_blocks.next().unwrap_or_default();
+            let mut estimates = 0_usize;
+            weak.push(std::hint::black_box(block), GateState::Open, |frame| {
+                estimates += usize::from(frame.estimate.is_some());
+            });
+            estimates
         });
     });
     group.finish();

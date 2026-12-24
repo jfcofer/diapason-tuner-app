@@ -187,6 +187,9 @@ pub struct OctaveGuard {
     /// The note the estimate left by moving up an octave, and for how many frames in a row it has
     /// been read with the octave above absent from the frame ([`OctaveGuard::is_ringing_below`]).
     below: Option<(f64, usize)>,
+    /// The octave above was heard entering ([`Self::above`]) before the estimate left
+    /// [`Self::below`] for it.
+    entered: bool,
 }
 
 impl OctaveGuard {
@@ -209,6 +212,7 @@ impl OctaveGuard {
             anchor: self.anchor,
             known_run: self.known_run,
             below: self.below,
+            entered: self.entered,
             ..Self::default()
         };
     }
@@ -228,6 +232,18 @@ impl OctaveGuard {
     pub fn is_ringing_below(&self, hz: f64) -> bool {
         self.below
             .is_some_and(|(low, _)| cents(hz, low).abs() <= SAME_NOTE_CENTS)
+    }
+
+    /// Whether a string an octave above `hz` was heard entering over it ([`RISE`]) and still sounds:
+    /// `hz` is held under it, or is the note the estimate left for it.
+    #[must_use]
+    pub fn octave_above_entered(&self, hz: f64) -> bool {
+        let note = if self.above.is_some() {
+            self.held
+        } else {
+            self.below.filter(|_| self.entered).map(|(low, _)| low)
+        };
+        note.is_some_and(|note| cents(hz, note).abs() <= SAME_NOTE_CENTS)
     }
 
     /// Whether `hz` is the locked note itself, within [`SAME_NOTE_CENTS`]: a held note, however
@@ -479,9 +495,12 @@ impl OctaveGuard {
                 (absent < lock_frames).then_some((low, absent))
             }
             Some((low, _)) if near(hz, 2.0 * low) => Some((low, 0)),
-            _ => previous
-                .filter(|&old| !same && near(hz, 2.0 * old))
-                .map(|old| (old, 0)),
+            _ => {
+                self.entered = self.above.is_some();
+                previous
+                    .filter(|&old| !same && near(hz, 2.0 * old))
+                    .map(|old| (old, 0))
+            }
         };
         self.run = if same { self.run.saturating_add(1) } else { 1 };
         if !same {
