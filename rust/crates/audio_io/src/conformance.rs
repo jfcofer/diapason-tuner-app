@@ -57,6 +57,8 @@ struct Observed {
     empty_blocks: AtomicU64,
     bad_lengths: AtomicU64,
     channel_mismatches: AtomicU64,
+    overstated_input: AtomicU64,
+    loud_padding: AtomicU64,
     sample_rate: AtomicU32,
     rate_changes: AtomicU64,
     clock_breaks: AtomicU64,
@@ -90,6 +92,18 @@ impl AudioCallback for Probe {
         }
         if (info.input_channels, info.output_channels) != self.channels {
             seen.channel_mismatches.fetch_add(1, relaxed);
+        }
+        // The microphone's frames come first, and whatever did not arrive is silence.
+        let delivered = info.input_frames * info.input_channels;
+        match input.get(delivered..) {
+            Some(padding) if info.input_channels > 0 || info.input_frames == 0 => {
+                if padding.iter().any(|&sample| sample != 0.0) {
+                    seen.loud_padding.fetch_add(1, relaxed);
+                }
+            }
+            _ => {
+                seen.overstated_input.fetch_add(1, relaxed);
+            }
         }
         if !first && info.sample_rate != seen.sample_rate.load(relaxed) {
             seen.rate_changes.fetch_add(1, relaxed);
@@ -281,6 +295,16 @@ fn blocks_honour_the_granted_config<H: Harness>(harness: &mut H) {
         get(&seen.channel_mismatches),
         0,
         "{name}: callback channel counts are wrong"
+    );
+    assert_eq!(
+        get(&seen.overstated_input),
+        0,
+        "{name}: a block claims more microphone frames than it holds"
+    );
+    assert_eq!(
+        get(&seen.loud_padding),
+        0,
+        "{name}: a short block carries padding that is not silence"
     );
     assert_eq!(
         seen.sample_rate.load(Ordering::Relaxed),

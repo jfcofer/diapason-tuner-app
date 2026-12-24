@@ -304,6 +304,7 @@ fn a_stream_that_changes_rate_is_read_at_the_new_one() {
                 frames: input.len(),
                 sample_rate: rate,
                 input_channels: 1,
+                input_frames: input.len(),
                 output_channels: 1,
                 timestamp: StreamTimestamp {
                     frame,
@@ -317,6 +318,116 @@ fn a_stream_that_changes_rate_is_read_at_the_new_one() {
         let reading = engine.reading().expect("a reading");
         assert_eq!(reading.rate, rate);
         assert!(cents(reading.display.expect("a needle"), 110.0).abs() < 0.5);
+    }
+}
+
+/// Plays `input` through a callback of 960 frames whose microphone runs late, as AAudio's does: in the
+/// callback numbers `late` the last `short` frames have not arrived, are padded with silence, and come
+/// first in the next one. Returns every reading, and the input RMS after each callback.
+fn play_late(input: &[f32], rate: u32, late: &[usize], short: usize) -> (Vec<Reading>, Vec<f32>) {
+    const BURST: usize = 960;
+    let (mut engine, mut processor, mut analyzer) =
+        Engine::prepare_tuner(MAX_BLOCK, rate, HOME).expect("prepare");
+    let (mut readings, mut levels) = (Vec::new(), Vec::new());
+    let (mut taken, mut frame) = (0, 0);
+    for callback in 0.. {
+        let wanted = if late.contains(&callback) {
+            BURST - short
+        } else {
+            BURST
+        };
+        let got = wanted.min(input.len() - taken);
+        if got == 0 && !late.contains(&callback) {
+            break;
+        }
+        let mut block = [0.0; BURST];
+        block[..got].copy_from_slice(&input[taken..taken + got]);
+        taken += got;
+        let info = CallbackInfo {
+            frames: BURST,
+            sample_rate: rate,
+            input_channels: 1,
+            input_frames: got,
+            output_channels: 1,
+            timestamp: StreamTimestamp {
+                frame,
+                host_time_ns: 0,
+            },
+        };
+        processor.process(&block, &mut [0.0; BURST], &info);
+        analyzer.pump_each(|reading| readings.extend([*reading]));
+        levels.extend([engine.snapshot().input_rms]);
+        frame += BURST as u64;
+    }
+    assert_eq!(engine.snapshot().blocks_dropped, 0);
+    (readings, levels)
+}
+
+#[test]
+fn a_late_microphone_never_moves_a_held_note() {
+    // All a reading says but its time: the stream clock counts the silence that was padded in.
+    let heard = |r: &Reading| Reading { end: 0, ..*r };
+    for rate in SUPPORTED_RATES {
+        for hz in [41.2, 110.0, 329.63] {
+            let note = sine(hz, 1.5, rate);
+            let (on_time, _) = play_late(&note, rate, &[], 0);
+            assert!(on_time.iter().any(|r| r.display.is_some()));
+            // 96 frames short, 500 short, and three callbacks in a row with nothing at all.
+            for (late, short) in [(&[20, 41][..], 96), (&[25], 500), (&[30, 31, 32], 960)] {
+                let (readings, _) = play_late(&note, rate, late, short);
+                assert!(
+                    readings.windows(2).all(|w| w[0].end <= w[1].end),
+                    "{hz} Hz at {rate}, {short} late"
+                );
+                let (got, expected): (Vec<_>, Vec<_>) = (
+                    readings.iter().map(heard).collect(),
+                    on_time.iter().map(heard).collect(),
+                );
+                assert_eq!(got, expected, "{hz} Hz at {rate}, {short} late");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_late_microphone_does_not_lower_the_level() {
+    let note = sine(440.0, 1.0, 48_000);
+    let (_, levels) = play_late(&note, 48_000, &[20, 25, 30], 800);
+    // A window of 50 ms is under three callbacks: full by the fourth.
+    for level in &levels[4..levels.len() - 1] {
+        assert!((level - 0.3 / 2.0_f32.sqrt()).abs() < 0.005, "{level}");
+    }
+}
+
+#[test]
+fn a_microphone_that_stops_delivering_ends_the_reading_and_comes_back() {
+    let note = sine(110.0, 2.0, 48_000);
+    // Callbacks 40 to 59 bring nothing: 400 ms.
+    let silent: Vec<usize> = (40..60).collect();
+    let (readings, _) = play_late(&note, 48_000, &silent, 960);
+    let stopped = 40 * 960;
+    let resumed = 60 * 960;
+    let shown = |r: &&Reading| r.display.is_some();
+    // Its 110 ms are up in the sixth callback, and from then on the reading says so every time.
+    let quiet: Vec<_> = readings
+        .iter()
+        .filter(|r| (stopped + 1..=resumed).contains(&r.end))
+        .collect();
+    assert_eq!(quiet.len(), 14, "{quiet:?}");
+    assert!(
+        quiet
+            .iter()
+            .all(|r| r.gate == GateState::Closed && r.display.is_none())
+    );
+    // Then an onset like any other.
+    let after = readings.iter().filter(|r| r.end > resumed);
+    assert!(after.clone().filter(shown).count() > 100);
+    for reading in after {
+        assert!(
+            reading
+                .display
+                .is_none_or(|hz| cents(hz, 110.0).abs() < 50.0)
+        );
     }
 }
 

@@ -73,14 +73,26 @@ fn ten_seconds_of_audio_never_allocate() {
     assert_eq!((snapshot.frames, snapshot.commands_applied), (480_000, 3));
 }
 
+/// Passes blocks on as a microphone running late would: half delivered, then not at all, then whole.
+struct Late(diapason_engine::Processor, usize);
+
+impl AudioCallback for Late {
+    fn process(&mut self, input: &[f32], output: &mut [f32], info: &CallbackInfo) {
+        let mut info = *info;
+        info.input_frames = [info.frames / 2, 0, info.frames][self.1 % 3];
+        self.1 += 1;
+        self.0.process(input, output, &info);
+    }
+}
+
 #[test]
-fn the_tuners_front_end_never_allocates_even_when_the_ring_overflows() {
+fn the_tuners_front_end_never_allocates_late_or_when_the_ring_overflows() {
     // Prepared for 44.1 kHz against a 48 kHz stream: the front follows the granted rate, armed.
     let home = Selection::Auto(Range::Mid);
     let (mut engine, processor, mut analyzer) =
         Engine::prepare_tuner(MAX_BLOCK, 44_100, home).expect("prepare");
     // Pumped for five seconds, then left alone until the ring has overflowed.
-    let frames = ten_seconds(Box::new(processor), |chunk| {
+    let frames = ten_seconds(Box::new(Late(processor, 0)), |chunk| {
         if chunk < 50 {
             analyzer.pump();
         }

@@ -52,7 +52,8 @@ impl Processor {
         }
 
         if info.input_channels > 0 {
-            for &sample in input.iter().step_by(info.input_channels) {
+            let first_channel = input.iter().step_by(info.input_channels);
+            for &sample in first_channel.take(info.input_frames) {
                 self.meter.process_sample(sample);
             }
         }

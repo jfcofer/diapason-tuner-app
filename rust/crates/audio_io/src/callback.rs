@@ -11,6 +11,11 @@ pub struct CallbackInfo {
     pub sample_rate: u32,
     /// Interleaved channels in `input`; zero when the microphone is not in use.
     pub input_channels: usize,
+    /// How many frames at the start of `input` the microphone delivered; the rest is silence the
+    /// backend padded it with. The missing frames are late, not lost: they come first in the next
+    /// block, so what is delivered is one unbroken signal once the padding is skipped
+    /// (`docs/adr/0041`).
+    pub input_frames: usize,
     /// Interleaved channels in `output`.
     pub output_channels: usize,
     /// Where this block sits on the stream clock.

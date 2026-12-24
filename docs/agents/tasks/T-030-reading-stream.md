@@ -1,9 +1,9 @@
 ---
 id: T-030
 title: Stream readings to Dart, and keep the fake engine honest
-status: todo
+status: in-progress
 milestone: M3
-owner: unassigned
+owner: claude
 created: 2026-11-01
 ---
 

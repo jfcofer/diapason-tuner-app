@@ -206,6 +206,7 @@ fn an_oversized_block_is_rendered_in_prepared_slices() {
             frames: 700,
             sample_rate: RATE,
             input_channels: 1,
+            input_frames: 700,
             output_channels: 2,
             timestamp: StreamTimestamp {
                 frame: 0,

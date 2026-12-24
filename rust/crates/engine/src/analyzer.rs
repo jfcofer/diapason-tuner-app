@@ -77,10 +77,9 @@ impl Reading {
         },
     };
 
-    /// Take the frame that ended at stream frame `end`: its frequency is that of the samples since the
-    /// last one, or since a silence or a gap ([`Self::silence`]).
-    fn follow(&mut self, frame: &Frame, end: u64) {
-        let new = end.saturating_sub(self.end);
+    /// Take the frame that ended at stream frame `end`: its frequency is that of the `new` samples heard
+    /// since the last one, or since a silence or a gap ([`Self::silence`]).
+    fn follow(&mut self, frame: &Frame, end: u64, new: u64) {
         let raw = frame.estimate.map(|e| e.frequency_hz);
         self.raw_phase.advance(raw, new, self.rate);
         self.display_phase.advance(frame.display, new, self.rate);
@@ -116,8 +115,15 @@ pub struct Analyzer {
     /// Built from the first block's rate, and again if the rate changes.
     analysis: Option<Analysis>,
     reading: Reading,
-    /// The stream frame the next block starts at if nothing was lost.
-    expected: u64,
+    /// How many samples the microphone had delivered by the end of the last block: where the next one
+    /// starts if nothing was lost.
+    position: u64,
+    /// The stream frame just after the newest sample.
+    heard_until: u64,
+    /// [`Analysis::position`] as of [`Self::reading`]: what the phase has been integrated over.
+    integrated: u64,
+    /// The microphone has delivered nothing for [`FORGET_SECONDS`], and the chain has forgotten.
+    starved: bool,
 }
 
 impl Analyzer {
@@ -134,7 +140,10 @@ impl Analyzer {
             selection,
             analysis: None,
             reading: Reading::NONE,
-            expected: 0,
+            position: 0,
+            heard_until: 0,
+            integrated: 0,
+            starved: false,
         }
     }
 
@@ -170,32 +179,52 @@ impl Analyzer {
     }
 
     fn analyse(&mut self, block: &Block, each: &mut impl FnMut(&Reading)) {
-        let contiguous = block.frame == self.expected;
         let samples = block.samples();
-        self.expected = block.frame + u64::try_from(samples.len()).unwrap_or(0);
+        let len = u64::try_from(samples.len()).unwrap_or(0);
+        let contiguous = block.position == self.position;
+        self.position = block.position + len;
         if self.analysis.is_none() || block.rate != self.reading.rate {
             // The callback pushes only supported rates, so this fails for none it can send.
             self.analysis = Analysis::new(block.rate, self.selection).ok();
+            self.integrated = 0;
             self.reading.rate = block.rate;
-            self.reading.silence(block.frame);
-        } else if !contiguous && let Some(analysis) = &mut self.analysis {
-            forget(analysis);
             self.reading.silence(block.frame);
         }
         let Some(analysis) = &mut self.analysis else {
             return;
         };
+        // A late microphone's samples still join, but one silent for longer than the chain remembers has
+        // stopped, and no note may outlive it.
+        let silent_for = block.frame.saturating_sub(self.heard_until);
+        let starved = silent_for >= u64::try_from(forget_samples(analysis)).unwrap_or(u64::MAX);
+        if !contiguous || (starved && !self.starved) {
+            forget(analysis);
+            self.integrated = analysis.position();
+            self.reading.silence(block.frame);
+        }
+        self.starved = starved && samples.is_empty();
+        if samples.is_empty() {
+            if starved {
+                self.reading.silence(block.frame);
+                each(&self.reading);
+            }
+            return;
+        }
+        self.heard_until = block.frame + len;
         // `Analysis` counts the samples it was given; the stream counts the ones that were played.
         let before = analysis.position();
         let reading = &mut self.reading;
+        let integrated = &mut self.integrated;
         analysis.push(samples, block.gate, |frame| {
             let end = block.frame + (frame.end - before);
             reading.gate = block.gate;
-            reading.follow(frame, end);
+            reading.follow(frame, end, frame.end.saturating_sub(*integrated));
+            *integrated = frame.end;
             each(reading);
         });
         if block.gate == GateState::Closed {
-            reading.silence(self.expected);
+            self.integrated = analysis.position();
+            reading.silence(self.heard_until);
             each(reading);
         } else {
             reading.gate = block.gate;
@@ -207,13 +236,17 @@ impl Analyzer {
 /// its filters' few milliseconds.
 const FORGET_SECONDS: f64 = 0.11;
 
+/// [`FORGET_SECONDS`] in input samples.
+fn forget_samples(analysis: &Analysis) -> usize {
+    index_from_f64(FORGET_SECONDS * f64::from(analysis.table().sample_rate()))
+}
+
 /// Samples were lost. The sound on either side of the gap does not join, and a window over both would
 /// read a period neither has, so the chain starts again as after a silence, without rebuilding its
 /// buffers. The silence is as long as that takes, whatever was lost: a longer one tells it no more.
 fn forget(analysis: &mut Analysis) {
     let silence = [0.0; BLOCK_SAMPLES];
-    let samples = FORGET_SECONDS * f64::from(analysis.table().sample_rate());
-    for _ in 0..index_from_f64(samples).div_ceil(BLOCK_SAMPLES) {
+    for _ in 0..forget_samples(analysis).div_ceil(BLOCK_SAMPLES) {
         analysis.push(&silence, GateState::Closed, |_| {});
     }
 }
