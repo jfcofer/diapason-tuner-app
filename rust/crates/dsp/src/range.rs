@@ -61,8 +61,7 @@ pub const BAND_LIMIT_PASSBAND_HZ: f64 = 1_500.0;
 pub const IO_SECONDS: f64 = 0.020;
 
 /// How long a block of input may wait in the ring for the analysis thread, in seconds: how often it
-/// looks once one is due. The callback may wake nothing (`AGENTS.md` §6), so it has to look
-/// (`docs/adr/0041`).
+/// looks, as the callback may wake nothing (`AGENTS.md` §6, `docs/adr/0041`).
 pub const WAKE_SECONDS: f64 = 0.001;
 
 /// The tuner's snapshot period, in seconds: published at the display rate, 60 Hz, so a new estimate

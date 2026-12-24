@@ -1,7 +1,5 @@
 //! The decisions: when to open, rebuild, give up, and what to replay.
 
-use std::time::Duration;
-
 use diapason_audio_io::{
     AudioBackend, AudioError, BackendReport, StreamConfig, StreamHandle, StreamTimestamp,
 };
@@ -9,8 +7,6 @@ use diapason_engine::{
     Analyzer, Command, Engine, EngineError, EngineSnapshot, Processor, Reading, SUPPORTED_RATES,
     TunerSettings,
 };
-
-use crate::analysis::Feed;
 
 /// The largest block the session asks a backend for. Larger platform callbacks are cut to it.
 /// 1024 frames is ~21 ms at 48 kHz, above any low-latency burst, and costs a few kilobytes.
@@ -183,7 +179,7 @@ pub struct Supervisor<B> {
     /// Streams opened so far.
     epoch: u32,
     /// The open stream's analyzer, until the driver takes it to its thread.
-    feed: Option<Feed>,
+    analyzer: Option<Analyzer>,
 }
 
 impl<B: AudioBackend> Supervisor<B> {
@@ -204,7 +200,7 @@ impl<B: AudioBackend> Supervisor<B> {
             resend: false,
             output_xruns_seen: 0,
             epoch: 0,
-            feed: None,
+            analyzer: None,
         }
     }
 
@@ -279,8 +275,8 @@ impl<B: AudioBackend> Supervisor<B> {
 
     /// The analyzer of a stream opened with the microphone since the last call, for whoever has a
     /// thread to run it on.
-    pub(crate) fn take_feed(&mut self) -> Option<Feed> {
-        self.feed.take()
+    pub(crate) fn take_analyzer(&mut self) -> Option<Analyzer> {
+        self.analyzer.take()
     }
 
     /// Whether the open stream has the microphone, so whether there may be readings.
@@ -515,10 +511,7 @@ impl<B: AudioBackend> Supervisor<B> {
             read_until: 0,
         });
         self.epoch = self.epoch.saturating_add(1);
-        self.feed = analyzer.map(|analyzer| Feed {
-            analyzer,
-            burst: self.burst(),
-        });
+        self.analyzer = analyzer;
         // The new engine was given the whole desired state, so nothing is owed to it. The new
         // stream counts underruns from zero.
         self.resend = false;
@@ -526,18 +519,9 @@ impl<B: AudioBackend> Supervisor<B> {
         Ok(())
     }
 
-    /// How long the open stream takes to play one burst; zero if the backend does not say.
-    fn burst(&self) -> Duration {
-        let rate = self.backend.actual_config().map(|c| c.sample_rate);
-        match (self.backend.report().frames_per_burst, rate) {
-            (Some(frames), Some(rate)) if rate > 0 => Duration::from_secs(u64::from(frames)) / rate,
-            _ => Duration::ZERO,
-        }
-    }
-
     fn close_stream(&mut self) {
         self.live = None;
-        self.feed = None;
+        self.analyzer = None;
         // Closing is idempotent, and the stream is closed whatever it returns.
         if let Err(error) = self.backend.close() {
             self.last_error = Some(error);
