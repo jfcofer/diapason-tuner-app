@@ -95,7 +95,7 @@ if [[ -n "$(impure_imports "$planted")" ]]; then
     violation "the core_domain purity check rejects dart:io in a test" \
         "Fix impure_imports in tools/check-deps.sh."
 fi
-rm -rf "$planted"
+rm -r -- "$planted"
 before=$VIOLATIONS
 while read -r import; do
     [[ -z "$import" ]] && continue

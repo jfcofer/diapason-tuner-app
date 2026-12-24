@@ -91,7 +91,7 @@ done
 [[ -z "$readelf" ]] && readelf="$(command -v llvm-readelf || command -v readelf)"
 
 work="$(mktemp -d)"
-trap 'rm -rf -- "$work"' EXIT
+trap 'rm -r -- "$work"' EXIT
 unzip -o -q "$artifact" -d "$work" 2>/dev/null
 
 mapfile -t sos < <(find "$work" -name '*.so' 2>/dev/null)

@@ -56,11 +56,12 @@ section "Flutter / Dart"
 if ! command -v flutter >/dev/null 2>&1; then
     fail "flutter" "not on PATH" "install Flutter $FLUTTER_VERSION, or: fvm install && fvm use"
 else
-    actual="$(flutter --version 2>/dev/null | head -1 | awk '{print $2}')"
+    # Not simply the first line: Flutter can print a notice above its version (T-037).
+    actual="$(flutter --version 2>/dev/null | sed -n 's/^Flutter \([0-9][^ ]*\).*/\1/p' | head -1)"
     if [[ "$actual" == "$FLUTTER_VERSION" ]]; then
         pass "flutter" "$actual"
     else
-        fail "flutter" "have $actual, need $FLUTTER_VERSION" \
+        fail "flutter" "have ${actual:-unknown}, need $FLUTTER_VERSION" \
              "fvm install $FLUTTER_VERSION && fvm use $FLUTTER_VERSION"
     fi
 fi
