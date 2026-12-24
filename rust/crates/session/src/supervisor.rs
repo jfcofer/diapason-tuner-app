@@ -1,7 +1,15 @@
 //! The decisions: when to open, rebuild, give up, and what to replay.
 
-use diapason_audio_io::{AudioBackend, AudioError, BackendReport, StreamConfig, StreamHandle};
-use diapason_engine::{Command, Engine, EngineError, EngineSnapshot};
+use std::time::Duration;
+
+use diapason_audio_io::{
+    AudioBackend, AudioError, BackendReport, StreamConfig, StreamHandle, StreamTimestamp,
+};
+use diapason_engine::{
+    Analyzer, Command, Engine, EngineError, EngineSnapshot, Processor, Reading, TunerSettings,
+};
+
+use crate::analysis::Feed;
 
 /// The largest block the session asks a backend for. Larger platform callbacks are cut to it.
 /// 1024 frames is ~21 ms at 48 kHz, above any low-latency burst, and costs a few kilobytes.
@@ -111,11 +119,26 @@ pub struct SessionSnapshot {
     pub commands_dropped: u32,
 }
 
+/// What the tuner heard, and which stream it heard it on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TunerReading {
+    /// Rises with every stream opened. The stream clock and the phase integrals start again with it, so
+    /// nothing in [`Self::reading`] compares with a reading of another epoch.
+    pub epoch: u32,
+    /// What it heard.
+    pub reading: Reading,
+    /// The newest block's place on the stream clock and the host clock, to turn
+    /// [`Reading::end`] into a moment. The host time is when the block is *heard*, not captured, so only
+    /// the rate between two of these means anything for the microphone.
+    pub clock: StreamTimestamp,
+}
+
 /// What has been asked for. Replayed into every new engine.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Desired {
     input: bool,
     tone: Option<(f32, f32)>,
+    tuner: TunerSettings,
 }
 
 /// The open stream's control side.
@@ -123,6 +146,8 @@ struct Live {
     engine: Engine,
     handle: StreamHandle,
     input: bool,
+    /// [`Reading::end`] of the last reading handed out.
+    read_until: u64,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -153,6 +178,10 @@ pub struct Supervisor<B> {
     resend: bool,
     /// Output underruns of the open stream already answered by growing its buffer.
     output_xruns_seen: u32,
+    /// Streams opened so far.
+    epoch: u32,
+    /// The open stream's analyzer, until the driver takes it to its thread.
+    feed: Option<Feed>,
 }
 
 impl<B: AudioBackend> Supervisor<B> {
@@ -172,6 +201,8 @@ impl<B: AudioBackend> Supervisor<B> {
             commands_dropped: 0,
             resend: false,
             output_xruns_seen: 0,
+            epoch: 0,
+            feed: None,
         }
     }
 
@@ -234,6 +265,41 @@ impl<B: AudioBackend> Supervisor<B> {
     pub fn stop_tone(&mut self) {
         self.desired.tone = None;
         self.send(Command::StopTone);
+    }
+
+    /// Change the tuner's settings, now and after every rebuild.
+    pub fn set_tuner(&mut self, settings: TunerSettings) {
+        self.desired.tuner = settings;
+        if let Some(live) = &mut self.live {
+            live.engine.set_tuner(settings);
+        }
+    }
+
+    /// The analyzer of a stream opened with the microphone since the last call, for whoever has a
+    /// thread to run it on.
+    pub(crate) fn take_feed(&mut self) -> Option<Feed> {
+        self.feed.take()
+    }
+
+    /// Whether the open stream has the microphone, so whether there may be readings.
+    pub(crate) fn listening(&self) -> bool {
+        self.live.as_ref().is_some_and(|live| live.input)
+    }
+
+    /// The tuner's newest reading, if it has moved on since the last one handed out. `None` without a
+    /// stream: readings are read through it, so none can follow a [`stop`](Self::stop).
+    pub fn new_reading(&mut self) -> Option<TunerReading> {
+        let live = self.live.as_mut()?;
+        let reading = live.engine.reading()?;
+        if reading.end == live.read_until {
+            return None;
+        }
+        live.read_until = reading.end;
+        Some(TunerReading {
+            epoch: self.epoch,
+            reading,
+            clock: live.engine.snapshot().clock,
+        })
     }
 
     /// Check the stream, and rebuild it if it broke, if a retry is due, or if it no longer
@@ -410,8 +476,8 @@ impl<B: AudioBackend> Supervisor<B> {
 
     /// Build a fresh engine, replay desired state into it, and hand its processor to the backend.
     fn try_open(&mut self, input: bool) -> Result<(), AudioError> {
-        let (mut engine, processor) =
-            Engine::prepare(MAX_BLOCK_FRAMES, PREFERRED_SAMPLE_RATE).map_err(engine_error)?;
+        let (mut engine, processor, analyzer) =
+            prepare_engine(input.then_some(self.desired.tuner))?;
         for command in desired_commands(self.desired) {
             engine.send(command).map_err(engine_error)?;
         }
@@ -426,6 +492,12 @@ impl<B: AudioBackend> Supervisor<B> {
             engine,
             handle,
             input,
+            read_until: 0,
+        });
+        self.epoch = self.epoch.saturating_add(1);
+        self.feed = analyzer.map(|analyzer| Feed {
+            analyzer,
+            burst: self.burst(),
         });
         // The new engine was given the whole desired state, so nothing is owed to it. The new
         // stream counts underruns from zero.
@@ -434,8 +506,18 @@ impl<B: AudioBackend> Supervisor<B> {
         Ok(())
     }
 
+    /// How long the open stream takes to play one burst; zero if the backend does not say.
+    fn burst(&self) -> Duration {
+        let rate = self.backend.actual_config().map(|c| c.sample_rate);
+        match (self.backend.report().frames_per_burst, rate) {
+            (Some(frames), Some(rate)) if rate > 0 => Duration::from_secs(u64::from(frames)) / rate,
+            _ => Duration::ZERO,
+        }
+    }
+
     fn close_stream(&mut self) {
         self.live = None;
+        self.feed = None;
         // Closing is idempotent, and the stream is closed whatever it returns.
         if let Err(error) = self.backend.close() {
             self.last_error = Some(error);
@@ -464,8 +546,22 @@ impl<B: AudioBackend> Supervisor<B> {
     }
 }
 
+/// An engine for one stream: with `tuner`, one that listens, and the analyzer that goes with it.
+fn prepare_engine(
+    tuner: Option<TunerSettings>,
+) -> Result<(Engine, Processor, Option<Analyzer>), AudioError> {
+    match tuner {
+        Some(settings) => Engine::prepare_tuner(MAX_BLOCK_FRAMES, PREFERRED_SAMPLE_RATE, settings)
+            .map(|(engine, processor, analyzer)| (engine, processor, Some(analyzer))),
+        None => Engine::prepare(MAX_BLOCK_FRAMES, PREFERRED_SAMPLE_RATE)
+            .map(|(engine, processor)| (engine, processor, None)),
+    }
+    .map_err(engine_error)
+}
+
 /// The commands that put a fresh engine into the desired state. Every new kind of desired state
-/// adds its command here, and a replay test (`docs/adr/0022`).
+/// adds its command here, or reaches [`prepare_engine`] as the tuner's settings do, and a replay
+/// test (`docs/adr/0022`).
 fn desired_commands(desired: Desired) -> [Command; 1] {
     [match desired.tone {
         Some((frequency_hz, amplitude)) => Command::StartTone {

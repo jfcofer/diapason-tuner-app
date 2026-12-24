@@ -5,6 +5,10 @@ use diapason_audio_io::{
     StreamHandle, StreamTimestamp,
 };
 
+use std::f32::consts::TAU;
+
+use diapason_engine::{GateState, Range, Selection};
+
 use super::*;
 
 const MS: u64 = 1_000_000;
@@ -20,6 +24,8 @@ struct Flaky {
     opens: u32,
     /// Open attempts that asked for the microphone.
     input_opens: u32,
+    /// The rate the device runs at, whatever it is asked for, as `AAudioBackend`'s does.
+    native_rate: u32,
     /// What `report` says while a stream is open, for the buffer policy.
     report: BackendReport,
     /// Every buffer size the supervisor asked for.
@@ -34,6 +40,7 @@ impl Flaky {
             fail_input: None,
             opens: 0,
             input_opens: 0,
+            native_rate: 48_000,
             report: BackendReport::default(),
             buffer_requests: Vec::new(),
         }
@@ -62,7 +69,11 @@ impl AudioBackend for Flaky {
         {
             return Err(error.clone());
         }
-        self.inner.open(config, callback)
+        let granted = StreamConfig {
+            sample_rate: self.native_rate,
+            ..config
+        };
+        self.inner.open(granted, callback)
     }
 
     fn actual_config(&self) -> Option<StreamConfig> {
@@ -117,6 +128,35 @@ fn render(supervisor: &mut Supervisor<Flaky>, frames: usize) {
         .inner
         .render(&input, &mut output)
         .expect("render");
+}
+
+/// Play `hz` for `ms` milliseconds into the open stream, with `feed` analysing as it comes, and
+/// collect what the supervisor hands out.
+fn listen(
+    supervisor: &mut Supervisor<Flaky>,
+    feed: &mut Feed,
+    hz: f32,
+    ms: u32,
+) -> Vec<TunerReading> {
+    let config = supervisor.backend_mut().inner.actual_config();
+    let config = config.expect("a stream is open");
+    let rate = f32::from(u16::try_from(config.sample_rate).expect("44.1 or 48 kHz"));
+    let mut turn = 0.0_f32;
+    let samples: Vec<f32> = (0..config.sample_rate / 1000 * ms)
+        .map(|_| {
+            turn = (turn + hz / rate).fract();
+            0.3 * (TAU * turn).sin()
+        })
+        .collect();
+    let mut readings = Vec::new();
+    for input in samples.chunks(960) {
+        let mut output = vec![0.0; input.len() * config.output_channels];
+        let backend = &mut supervisor.backend_mut().inner;
+        backend.render(input, &mut output).expect("render");
+        feed.analyzer.pump();
+        readings.extend(supervisor.new_reading());
+    }
+    readings
 }
 
 fn platform_error() -> AudioError {
@@ -648,4 +688,148 @@ fn an_underrun_count_reset_by_the_platform_does_not_switch_growth_off() {
         2,
         "the underrun after the reset grew the buffer"
     );
+}
+
+#[test]
+fn a_stream_reopened_at_another_rate_is_analysed_at_it_in_a_new_epoch() {
+    let mut supervisor = Supervisor::new(Flaky::new());
+    supervisor.start(true, 0);
+    let mut feed = supervisor.take_feed().expect("the microphone is open");
+    assert!(supervisor.take_feed().is_none(), "handed over once");
+    let before = listen(&mut supervisor, &mut feed, 110.0, 500);
+    let before = before.last().expect("readings");
+    assert_eq!((before.epoch, before.reading.rate), (1, 48_000));
+
+    // The headphones go, and what is left runs at 44.1 kHz.
+    supervisor.backend_mut().native_rate = 44_100;
+    supervisor.backend_mut().inner.simulate_disconnect();
+    supervisor.tick(0);
+    assert!(feed.analyzer.is_abandoned(), "its thread can let it go");
+    assert!(!supervisor.listening());
+    assert_eq!(supervisor.new_reading(), None);
+
+    supervisor.tick(FIRST_RETRY_NS);
+    let mut feed = supervisor.take_feed().expect("a new analyzer");
+    let after = listen(&mut supervisor, &mut feed, 110.0, 500);
+    let first = after.first().expect("readings").reading.end;
+    assert!(first < before.reading.end, "the stream clock starts again");
+    let after = after.last().expect("readings");
+    assert_eq!((after.epoch, after.reading.rate), (2, 44_100));
+    let shown = after.reading.display.expect("a needle");
+    assert!((shown / 110.0 - 1.0).abs() < 1e-3, "{shown} Hz");
+}
+
+#[test]
+fn an_output_only_stream_has_nothing_to_analyse() {
+    let mut supervisor = Supervisor::new(Flaky::new());
+    supervisor.start(false, 0);
+    assert!(supervisor.take_feed().is_none());
+    assert!(!supervisor.listening());
+    render(&mut supervisor, 4_800);
+    assert_eq!(supervisor.new_reading(), None);
+    assert!(!supervisor.snapshot().engine.analysing);
+
+    // Nor one whose microphone failed to open.
+    supervisor.stop();
+    supervisor.backend_mut().fail_input = Some(refused_input());
+    supervisor.start(true, 0);
+    assert_eq!(supervisor.snapshot().state, SessionState::Running);
+    assert!(supervisor.take_feed().is_none() && !supervisor.listening());
+}
+
+#[test]
+fn no_reading_follows_a_stop_and_a_new_start_is_a_new_epoch() {
+    let mut supervisor = Supervisor::new(Flaky::new());
+    supervisor.start(true, 0);
+    let mut feed = supervisor.take_feed().expect("an analyzer");
+    listen(&mut supervisor, &mut feed, 110.0, 200);
+    // One more is waiting to be read when the stop comes.
+    render(&mut supervisor, 960);
+    feed.analyzer.pump();
+    supervisor.stop();
+    feed.analyzer.pump();
+    assert_eq!(supervisor.new_reading(), None);
+
+    supervisor.start(true, MS);
+    assert_eq!(supervisor.new_reading(), None, "not the last stream's");
+    let mut feed = supervisor.take_feed().expect("an analyzer");
+    let readings = listen(&mut supervisor, &mut feed, 110.0, 200);
+    assert!(readings.iter().all(|r| r.epoch == 2));
+
+    // Stopped before anyone took it: there is no stream for it to follow.
+    supervisor.stop();
+    supervisor.start(true, 2 * MS);
+    supervisor.stop();
+    assert!(supervisor.take_feed().is_none());
+}
+
+#[test]
+fn a_reading_is_handed_out_once() {
+    let mut supervisor = Supervisor::new(Flaky::new());
+    supervisor.start(true, 0);
+    let mut feed = supervisor.take_feed().expect("an analyzer");
+    assert_eq!(supervisor.new_reading(), None, "nothing was heard yet");
+    render(&mut supervisor, 960);
+    feed.analyzer.pump();
+    let silence = supervisor.new_reading().expect("silence is a reading");
+    assert_eq!(silence.reading.gate, GateState::Closed);
+    // The last of its four blocks started at 768.
+    assert_eq!((silence.reading.end, silence.clock.frame), (960, 768));
+    assert_eq!(supervisor.new_reading(), None, "the clock has not moved");
+}
+
+#[test]
+fn the_tuners_settings_are_replayed_into_every_stream() {
+    // In tune at A4 = 442 Hz, and 8 cents sharp at 440.
+    let hz = 110.5;
+    let at_442 = TunerSettings {
+        a4_hz: 442.0,
+        ..TunerSettings::default()
+    };
+    let locks = |supervisor: &mut Supervisor<Flaky>, feed: &mut Feed| {
+        let readings = listen(supervisor, feed, hz, 1_000);
+        readings.iter().any(|r| r.reading.locked)
+    };
+    let mut supervisor = Supervisor::new(Flaky::new());
+    supervisor.set_tuner(at_442); // before there is any stream
+    supervisor.start(true, 0);
+    let mut feed = supervisor.take_feed().expect("an analyzer");
+    assert!(locks(&mut supervisor, &mut feed));
+
+    supervisor.set_tuner(TunerSettings::default()); // while one runs
+    assert!(!locks(&mut supervisor, &mut feed));
+    supervisor.set_tuner(at_442);
+    supervisor.backend_mut().inner.simulate_disconnect();
+    supervisor.tick(0);
+    supervisor.tick(FIRST_RETRY_NS); // and after a rebuild
+    let mut feed = supervisor.take_feed().expect("an analyzer");
+    assert!(locks(&mut supervisor, &mut feed));
+
+    // The selection too, set while only the output runs.
+    supervisor.start(false, 0);
+    supervisor.tick(FIRST_RETRY_NS);
+    supervisor.set_tuner(TunerSettings {
+        selection: Selection::Fixed(Range::High),
+        ..at_442
+    });
+    supervisor.start(true, FIRST_RETRY_NS);
+    supervisor.tick(2 * FIRST_RETRY_NS);
+    let mut feed = supervisor.take_feed().expect("an analyzer");
+    let deaf = listen(&mut supervisor, &mut feed, 41.2, 500);
+    assert!(deaf.iter().all(|r| r.reading.display.is_none()));
+}
+
+#[test]
+fn the_thread_is_told_how_often_the_device_moves_audio() {
+    let mut supervisor = Supervisor::new(Flaky::new());
+    supervisor.backend_mut().report = tunable(); // 192 frames a burst
+    supervisor.start(true, 0);
+    let feed = supervisor.take_feed().expect("an analyzer");
+    assert_eq!(feed.burst, Duration::from_millis(4));
+
+    supervisor.stop();
+    supervisor.backend_mut().report = BackendReport::default();
+    supervisor.start(true, 0);
+    let feed = supervisor.take_feed().expect("an analyzer");
+    assert_eq!(feed.burst, Duration::ZERO, "unknown");
 }

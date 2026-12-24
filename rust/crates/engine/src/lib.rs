@@ -50,7 +50,13 @@ mod tap;
 
 pub use analyzer::{Analyzer, Phase, Reading};
 pub use command::Command;
+// What a reading and the tuner's settings are made of, and the two ledger lines its thread and its
+// publisher answer for: `session` reaches `dsp` only through here (`docs/adr/0022`).
 pub use diapason_dsp::chain::Selection;
+pub use diapason_dsp::gate::GateState;
+pub use diapason_dsp::octave::Octave;
+pub use diapason_dsp::pitch::PitchEstimate;
+pub use diapason_dsp::range::{Range, SNAPSHOT_SECONDS, WAKE_SECONDS};
 pub use processor::Processor;
 pub use settings::TunerSettings;
 pub use snapshot::EngineSnapshot;
