@@ -19,7 +19,7 @@ Read: `T-033` (the brief), `docs/DESIGN_SYSTEM.md` §3, `docs/ARCHITECTURE.md` �
 
 - **The law.** `DESIGN_SYSTEM.md` contradicts itself: §1 says rate in Hz, §3 says ∝ cents. Use cents. 1 ¢
   is about 0.018 Hz on low B and 0.76 Hz on E6, so a Hz law leaves bass nearly static. Dart applies
-  `Δφ = K(Δcycles − f_t · Δframes / rate)` over `T-028`'s integrals, with K ∝ 1/f_t for the cents law.
+  `Δφ = K(Δcycles − f_t · Δsamples / rate)` over `T-028`'s integrals, with K ∝ 1/f_t for the cents law.
 - **`StrobeClock`, pure Dart in `core_domain`,** advances an estimated frame position, slews ≤ 1 % toward
   the newest `end`, interpolates between readings and never extrapolates. It freezes with no reading,
   and re-anchors on epoch, note change or gap. A Ticker gives vsync differences only.
