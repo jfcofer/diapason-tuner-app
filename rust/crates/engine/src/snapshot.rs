@@ -22,4 +22,9 @@ pub struct EngineSnapshot {
     pub tone_hz: Option<f32>,
     /// Commands applied so far, so a sender can see that one has landed.
     pub commands_applied: u64,
+    /// The input is reaching the tuner's analysis. False without a tuner
+    /// ([`crate::Engine::prepare_tuner`]), without an input, and at a rate its chain does not support.
+    pub analysing: bool,
+    /// Blocks of input the analysis never saw, because it was too far behind to have room for them.
+    pub blocks_dropped: u64,
 }

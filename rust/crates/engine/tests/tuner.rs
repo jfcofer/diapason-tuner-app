@@ -1,0 +1,249 @@
+//! The tuner's path offline: callback, ring, [`Analyzer::pump`] and the reading that comes out
+//! (`docs/adr/0040`), on the audio clock alone.
+
+use std::f64::consts::TAU;
+use std::path::Path;
+
+use diapason_audio_io::{AudioBackend, BlockPattern, OfflineBackend, StreamConfig};
+use diapason_dsp::chain::{Analysis, Front};
+use diapason_dsp::convert::{index_to_f64, to_f32};
+use diapason_dsp::gate::{GateConfig, GateState};
+use diapason_dsp::octave::Octave;
+use diapason_dsp::range::{Range, SUPPORTED_RATES};
+use diapason_dsp::synth::Noise;
+use diapason_engine::{Analyzer, Engine, Phase, Reading, Selection};
+
+const MAX_BLOCK: usize = 2_048;
+const HOME: Selection = Selection::Auto(Range::Mid);
+
+struct Rig {
+    engine: Engine,
+    analyzer: Analyzer,
+    backend: OfflineBackend,
+}
+
+impl Rig {
+    fn new(sample_rate: u32, pattern: BlockPattern) -> Self {
+        // Always prepared for 48 kHz: at 44.1 the callback follows the rate the stream was granted.
+        let (engine, processor, analyzer) =
+            Engine::prepare_tuner(MAX_BLOCK, 48_000, HOME).expect("prepare");
+        let mut backend = OfflineBackend::new(pattern);
+        let config = StreamConfig {
+            sample_rate,
+            max_block_frames: MAX_BLOCK,
+            input_channels: 1,
+            output_channels: 1,
+        };
+        backend.open(config, Box::new(processor)).expect("open");
+        Self {
+            engine,
+            analyzer,
+            backend,
+        }
+    }
+
+    /// Play `input` into the callback, with nobody analysing.
+    fn play(&mut self, input: &[f32]) {
+        let mut output = vec![0.0; input.len()];
+        self.backend.render(input, &mut output).expect("render");
+    }
+
+    /// Play `input`, pumping after every `chunk` frames, and return every reading.
+    fn hear(&mut self, input: &[f32], chunk: usize) -> Vec<Reading> {
+        let mut readings = Vec::new();
+        for input in input.chunks(chunk) {
+            self.play(input);
+            self.analyzer
+                .pump_each(|reading| readings.extend([*reading]));
+        }
+        readings
+    }
+}
+
+fn sine(hz: f64, seconds: f64, rate: u32) -> Vec<f32> {
+    let frames = diapason_dsp::convert::index_from_f64(seconds * f64::from(rate));
+    (0..frames)
+        .map(|n| to_f32(0.3 * (TAU * hz * index_to_f64(n) / f64::from(rate)).sin()))
+        .collect()
+}
+
+fn cents(hz: f64, target: f64) -> f64 {
+    1_200.0 * (hz / target).log2()
+}
+
+fn irregular() -> BlockPattern {
+    BlockPattern::Cycle(vec![1, 17, 96, 960, 256, 511, 3])
+}
+
+#[test]
+fn a_sine_reads_within_half_a_cent_and_its_phase_turns_at_its_frequency() {
+    for rate in SUPPORTED_RATES {
+        for hz in [41.2, 82.41, 110.0, 329.63, 1_318.51] {
+            let mut rig = Rig::new(rate, irregular());
+            let readings = rig.hear(&sine(hz, 1.5, rate), 800);
+            let last = *readings.last().expect("readings");
+            assert_eq!(rig.engine.reading(), Some(last), "the newest is published");
+            assert_eq!((last.rate, last.octave), (rate, Octave::Known));
+
+            let raw = last.estimate.expect("a clear sine").frequency_hz;
+            let shown = last.display.expect("a needle");
+            assert!(cents(raw, hz).abs() < 0.5, "{hz} Hz at {rate}: raw {raw}");
+            assert!(cents(shown, hz).abs() < 0.5, "{hz} Hz at {rate}: {shown}");
+
+            // Half a second apart, both integrals have turned f · t: within half a cent of it.
+            let from = readings[readings.len() - 90];
+            let turned = |to: Phase, from: Phase| {
+                (to.cycles - from.cycles) * f64::from(rate)
+                    / index_to_f64(usize::try_from(to.samples - from.samples).expect("small"))
+            };
+            assert!(cents(turned(last.raw_phase, from.raw_phase), hz).abs() < 0.5);
+            assert!(cents(turned(last.display_phase, from.display_phase), hz).abs() < 0.5);
+            // No frame went without a pitch, so the integrals cover every sample between the two.
+            assert_eq!(
+                last.raw_phase.samples - from.raw_phase.samples,
+                last.end - from.end,
+                "{hz} Hz at {rate}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_recording_reads_as_the_chain_reads_it() {
+    let audio = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/audio");
+    for name in ["phone_e2.wav", "steel_a2.wav", "ukulele_g4.wav"] {
+        let mut wav = hound::WavReader::open(audio.join(name)).expect("a fixture");
+        let spec = wav.spec();
+        assert_eq!((spec.channels, spec.bits_per_sample), (1, 24), "{name}");
+        let input: Vec<f32> = wav
+            .samples::<i32>()
+            .map(|sample| to_f32(f64::from(sample.expect("pcm")) / f64::from(1 << 23)))
+            .collect();
+        let rate = spec.sample_rate;
+
+        let mut front = Front::new(rate, GateConfig::default()).expect("a supported rate");
+        let mut analysis = Analysis::new(rate, HOME).expect("a supported rate");
+        let mut expected = Vec::new();
+        for chunk in input.chunks(256) {
+            let mut block = chunk.to_vec();
+            let gate = front.process(&mut block);
+            analysis.push(&block, gate, |f| {
+                expected.extend([(f.end, f.estimate, f.display, f.octave, f.held)]);
+            });
+            front.set_unpitched(analysis.unpitched());
+        }
+
+        let mut rig = Rig::new(rate, BlockPattern::Fixed(256));
+        let got: Vec<_> = rig
+            .hear(&input, 256)
+            .into_iter()
+            .filter(|r| r.gate != GateState::Closed)
+            .map(|r| (r.end, r.estimate, r.display, r.octave, r.held))
+            .collect();
+        assert!(expected.iter().any(|(_, e, ..)| e.is_some()), "{name}");
+        assert_eq!(got, expected, "{name}");
+    }
+}
+
+#[test]
+fn a_loud_room_raises_the_gate_through_the_flag_that_goes_back() {
+    let rate = 48_000;
+    let mut room = vec![0.0_f32; 6 * 48_000];
+    Noise::new(11).fill(&mut room, 0.02); // over −50 dBFS: it opens the gate at first
+    let mut rig = Rig::new(rate, BlockPattern::Fixed(960));
+    let readings = rig.hear(&room, 960);
+    let open = |r: &Reading| r.gate != GateState::Closed;
+    assert!(
+        readings.iter().take(200).any(open),
+        "the room never opened it"
+    );
+    let last = readings.last().expect("readings");
+    assert_eq!((last.gate, last.estimate), (GateState::Closed, None));
+}
+
+#[test]
+fn an_overflow_keeps_the_stream_clock_and_shows_no_wrong_note() {
+    let rate = 48_000;
+    for hz in [82.41, 110.0, 196.0, 329.63] {
+        let tone = sine(hz, 4.0, rate);
+        let (before, rest) = tone.split_at(48_000);
+        // Longer than the ring holds, at 960 frames a callback.
+        let (stalled, after) = rest.split_at(48_000);
+        let mut rig = Rig::new(rate, BlockPattern::Fixed(960));
+        let mut readings = rig.hear(before, 960);
+        rig.play(stalled);
+        readings.extend(rig.hear(after, 960));
+        assert!(rig.engine.snapshot().blocks_dropped > 0);
+
+        assert!(
+            readings.windows(2).all(|w| w[0].end <= w[1].end),
+            "{hz} Hz: the clock ran backwards"
+        );
+        let last = readings.last().expect("readings");
+        // The last frame ends within a Low hop of the last sample played.
+        assert!(
+            (4 * 48_000 - 240..=4 * 48_000).contains(&last.end),
+            "{last:?}"
+        );
+        // The first reading past the longest jump: where the sound the ring lost ends.
+        let resumed = readings
+            .windows(2)
+            .max_by_key(|w| w[1].end - w[0].end)
+            .map_or(0, |w| w[1].end);
+        for shown in &readings {
+            let Some(display) = shown.display else {
+                continue;
+            };
+            // An octave not yet known shows only its letter and cents.
+            let off = cents(display, hz);
+            let off = match shown.octave {
+                Octave::Known => off,
+                Octave::Ambiguous => off - 1_200.0 * (off / 1_200.0).round(),
+            };
+            // It is an onset like any other: the letter is right from the first, and the cents once the
+            // ledger's slowest chain and smoothing lines have passed (`docs/AUDIO_ENGINE.md` §1).
+            let settled = (6_400..48_000).contains(&shown.end) || shown.end > resumed + 6_400;
+            let limit = if settled { 5.0 } else { 50.0 };
+            assert!(off.abs() < limit, "{hz} Hz: {shown:?}");
+        }
+        assert!(cents(last.display.expect("a needle"), hz).abs() < 0.5);
+    }
+}
+
+#[test]
+fn sampled_at_sixty_hertz_a_held_note_does_not_flicker() {
+    let mut rig = Rig::new(48_000, BlockPattern::Fixed(960));
+    let mut shown = Vec::new();
+    // 60 Hz is every 800 samples, while the bursts come every 960.
+    for input in sine(110.0, 2.0, 48_000).chunks(800) {
+        rig.play(input);
+        rig.analyzer.pump();
+        shown.extend([rig.engine.reading().and_then(|r| r.display)]);
+    }
+    let first = shown.iter().position(Option::is_some).expect("a note");
+    assert!(first < 10, "nothing for {first} snapshots");
+    assert!(shown[first..].iter().all(Option::is_some));
+}
+
+#[test]
+fn a_reading_ends_with_its_note() {
+    let mut rig = Rig::new(48_000, BlockPattern::Fixed(960));
+    assert_eq!(rig.engine.reading(), None, "nothing has been analysed");
+    rig.hear(&sine(110.0, 1.0, 48_000), 960);
+    let note = rig.engine.reading().expect("a reading");
+    assert!(note.display.is_some());
+
+    rig.hear(&vec![0.0; 48_000], 960);
+    let silence = rig.engine.reading().expect("a reading");
+    assert_eq!((silence.gate, silence.display), (GateState::Closed, None));
+    assert_eq!(silence.end, 96_000);
+    // A strobe stops where the note left it, and goes on from there.
+    assert!(silence.raw_phase.cycles >= note.raw_phase.cycles);
+}
+
+#[test]
+fn an_engine_without_a_tuner_reads_nothing() {
+    let (mut engine, _processor) = Engine::prepare(MAX_BLOCK, 48_000).expect("prepare");
+    assert_eq!(engine.reading(), None);
+    assert!(!engine.snapshot().analysing);
+}

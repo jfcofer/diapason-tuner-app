@@ -13,7 +13,8 @@
 //! - [`lock`]: the "held in tune" indicator, from the estimate's cents on the audio clock.
 //! - [`note`]: the note a frequency is nearest, and its cents (`docs/AUDIO_ENGINE.md` §4).
 //! - [`chain`]: all of it composed, split at the ring buffer into the callback's [`chain::Front`]
-//!   and the analysis thread's [`chain::Analysis`], so the engine only owns the threads.
+//!   and the analysis thread's [`chain::Analysis`], so no crate above does
+//!   signal processing.
 //! - [`synth`]: deterministic, seeded fixture signals that test and bench it.
 //! - [`osc`] and [`level`]: what the audio spine needed first (`T-002a`), a phase-continuous test
 //!   tone and an input level meter.

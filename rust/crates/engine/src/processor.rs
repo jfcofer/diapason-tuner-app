@@ -4,6 +4,7 @@ use diapason_audio_io::{AudioCallback, CallbackInfo};
 use diapason_dsp::level::RmsMeter;
 use diapason_dsp::osc::SineOscillator;
 
+use crate::tap::Tap;
 use crate::{COMMAND_CAPACITY, Command, EngineSnapshot, meter_window};
 
 /// The real-time half of the engine, created by [`crate::Engine::prepare`] and handed to a backend.
@@ -14,8 +15,8 @@ use crate::{COMMAND_CAPACITY, Command, EngineSnapshot, meter_window};
 /// (`AGENTS.md` §6).
 ///
 /// In debug builds the body runs inside `assert_no_alloc`, which traps an allocation wherever its
-/// allocator is installed as the global one: today the zero-allocation test, from `T-002b` the
-/// debug app. Release builds compile the check out.
+/// allocator is installed as the global one: the zero-allocation test, and the debug
+/// app. Release builds compile the check out.
 pub struct Processor {
     pub(crate) commands: rtrb::Consumer<Command>,
     pub(crate) snapshots: triple_buffer::Input<EngineSnapshot>,
@@ -26,6 +27,8 @@ pub struct Processor {
     pub(crate) meter: RmsMeter,
     /// One channel of output, `max_block_size` long, rendered once and copied to every channel.
     pub(crate) mono: Box<[f32]>,
+    /// The tuner's tap on the input; `None` for an engine that does not listen.
+    pub(crate) tap: Option<Tap>,
 }
 
 impl AudioCallback for Processor {
@@ -52,6 +55,11 @@ impl Processor {
             for &sample in input.iter().step_by(info.input_channels) {
                 self.meter.process_sample(sample);
             }
+        }
+
+        if let Some(tap) = &mut self.tap {
+            self.snapshot.analysing = tap.push(input, info);
+            self.snapshot.blocks_dropped = tap.dropped();
         }
 
         // A backend may hand over more than it promised; render in slices of what was prepared

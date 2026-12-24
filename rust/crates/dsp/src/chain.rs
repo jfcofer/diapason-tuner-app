@@ -12,7 +12,8 @@
 //!   - the report, back to the gate, that the open gate has heard no pitch for a while
 //!     ([`Analysis::unpitched`], [`Front::set_unpitched`]).
 //!
-//! So the engine (M3) owns only threads, the ring, and one flag going back (`AGENTS.md` §5).
+//! So `engine` owns only the ring and one flag going back, and `session` the thread
+//! (`docs/adr/0040`).
 //! Both types allocate only in their constructors; processing is allocation-free and panic-free
 //! (`tests/no_alloc.rs`).
 

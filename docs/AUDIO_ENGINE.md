@@ -133,14 +133,15 @@ input ──▶ │ DC block ──▶ gate                              │ ─
 (`dsp::filter::DcBlock`). An RMS gate (default −50 dBFS, adaptive to the noise floor measured over
 the last 2 s) decides when nothing is being played — a tuner that hunts in silence feels broken.
 Both run in the callback, as `dsp::chain::Front`. The gate's state crosses the ring buffer with
-each block. The gate never mutes the audio the detector sees; it decides only whether an estimate
+each block, of at most 256 samples; a full ring drops the newest and counts it, and the chain starts
+again after the gap (`adr/0040`). The gate never mutes the audio the detector sees; it decides only whether an estimate
 is shown (`dsp::gate::NoiseGate`).
 
 Its floor learns while the gate is closed. It must not learn while a note is held, or the note
 would become the floor and close the gate. So it learns while open only when the analysis side
 reports the open gate *unpitched*: no clear estimate for 2 s (`dsp::chain::UNPITCHED_SECONDS`).
-That is how a room louder than −50 dBFS raises the gate (`PRODUCT_SPEC.md` §2). The engine
-carries that one flag back from the analysis thread.
+That is how a room louder than −50 dBFS raises the gate (`PRODUCT_SPEC.md` §2). `engine::Analyzer`
+sends that one flag back to the callback.
 
 **Band-limiting and decimation.** Parabolic interpolation is biased by harmonics near the
 *analysis* Nyquist (`T-003a`), so both paths keep their content below an eighth of their analysis
@@ -452,10 +453,10 @@ The rules are in `AGENTS.md` §6; this is how they are enforced rather than mere
   - AAudio's non-blocking `AAudioStream_read` and its `getTimestamp`. On the legacy (non-MMAP)
     path each takes a short platform mutex, the cost Oboe's `FullDuplexStream` also accepts;
   - `clock_gettime(CLOCK_MONOTONIC)` (`adr/0020`).
-- Command queue: `rtrb` SPSC. Snapshot publishing: `triple_buffer`. No other cross-thread primitive
-  is permitted in `engine`.
-- All buffers are allocated in `Engine::prepare(max_block_size, sample_rate)` — the same lifecycle
-  hook every audio plugin API has, and for the same reason.
+- Commands and the tuner's input blocks: `rtrb` SPSC. Snapshots, readings and the gate's flag:
+  `triple_buffer`. No other cross-thread primitive is permitted in `engine`.
+- All buffers the callback touches are allocated in `Engine::prepare` or `Engine::prepare_tuner` —
+  the same lifecycle hook every audio plugin API has, and for the same reason.
 - Logging from the RT thread goes into a preallocated lock-free ring of fixed-size records that a
   normal-priority thread drains. In release builds it is compiled out.
 
