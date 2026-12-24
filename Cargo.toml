@@ -56,10 +56,15 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
-# `cargo xtask fixtures check` re-derives every recorded reference in `just verify`: about ten times
-# faster optimised. The xtask crate only, so the inner loop of every other crate is unchanged.
-[profile.dev.package.xtask]
-opt-level = 3
+
+# The DSP and what runs it over whole recordings are optimised in dev and test builds: at least ten
+# times faster to test (T-037). `opt-level` alone, so debug assertions, overflow checks and the
+# no-allocation trap stay on. Every other crate builds as before.
+[profile.dev.package]
+diapason_dsp = { opt-level = 3 }
+realfft = { opt-level = 3 }
+rustfft = { opt-level = 3 }
+xtask = { opt-level = 3 }
 
 # Release builds only: keeps `just verify` honest without slowing the inner loop.
 [profile.release]
