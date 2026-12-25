@@ -49,27 +49,48 @@ void main() {
   );
 
   patrolTest(
-    'L11: leaving the tuner releases the microphone, and returning does not reopen it',
+    'L11: leaving the tuner releases the microphone, and returning listens again unless paused',
     config: _config,
     ($) async {
       final engine = await _listening($);
 
-      appRouter.go(MetronomeRoute.path);
-      await $.pump();
-      await _until(
-        engine,
-        'the stream stops off the tuner',
-        (s) => s.state == SessionState.stopped,
-      );
-
+      await _leave($, engine);
       appRouter.go(TunerRoute.path);
       await $.pump();
-      // About half a second of snapshots, counted rather than timed: none may open the microphone.
-      final next = await engine.snapshots.take(15).toList().timeout(_deadline);
-      expect(next.where((s) => s.inputActive), isEmpty, reason: 'the tuner listened unasked');
-      expect($(const Key('tuner.listenToggle')), findsOneWidget);
+      await _until(engine, 'the tuner listens again', (s) => s.inputActive);
+
+      await $(const Key('tuner.listenToggle')).tap();
+      await _until(engine, 'the pause stops the stream', (s) => s.state == SessionState.stopped);
+      appRouter.go(MetronomeRoute.path);
+      await $.pump();
+      appRouter.go(TunerRoute.path);
+      await $.pump();
+      await _staysSilent(engine);
+      await $.platform.mobile.pressHome();
+      await $.platform.mobile.openApp();
+      await _staysSilent(engine);
+
+      // A new launch: the same phone, and what the app stored on it. The engine is the first one's, as
+      // a process has only one.
+      await $.pumpWidget(const SizedBox());
+      await $.pumpWidget(await diapasonRoot(engine: engine));
+      await _until(engine, 'a new launch listens with no tap', (s) => s.inputActive);
+      expect($(const Key('tuner.micAction')), findsNothing);
     },
   );
+}
+
+/// Go to another screen, and see the microphone released.
+Future<void> _leave(PatrolIntegrationTester $, AudioEngine engine) async {
+  appRouter.go(MetronomeRoute.path);
+  await $.pump();
+  await _until(engine, 'the stream stops off the tuner', (s) => s.state == SessionState.stopped);
+}
+
+/// About half a second of snapshots, counted rather than timed: none may open the microphone.
+Future<void> _staysSilent(AudioEngine engine) async {
+  final next = await engine.snapshots.take(15).toList().timeout(_deadline);
+  expect(next.where((s) => s.inputActive), isEmpty, reason: 'a paused tuner listened');
 }
 
 /// The app as it ships, listening, with the microphone allowed through the real dialog.

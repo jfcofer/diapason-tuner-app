@@ -15,7 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// one place. The engine is initialised *before* `runApp` because `engineStatusProvider` reads it
 /// synchronously during the first build. It needs the device's audio capabilities first, from
 /// which it chooses the microphone's input preset (`docs/adr/0024`). Initialising it starts the
-/// session thread; no stream opens, and no permission is asked for, until the user chooses to.
+/// session thread; opening a stream and asking for the permission are the tuner's (`docs/adr/0036`).
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -32,16 +32,23 @@ Future<void> bootstrap() async {
 
 /// The app with every platform provider overridden: what [bootstrap] runs, and what the device
 /// tests pump, so the two cannot drift apart. They pass their own [engine] to watch its sessions;
-/// otherwise one is made for this device's audio capabilities.
+/// otherwise one is made for this device's audio capabilities. The settings are read here, once,
+/// before the first frame.
 Future<Widget> diapasonRoot({EngineHandle? engine}) async {
   final handle = engine ?? AudioEngine(capabilities: await PlatformAudioCapabilities().read());
   await handle.initialize();
+  final settings = PlatformSettingsStore();
+  final consented = await settings.listeningConsent();
   return ProviderScope(
     overrides: [
       engineHandleProvider.overrideWithValue(handle),
       microphonePermissionProvider.overrideWithValue(const PlatformMicrophonePermission()),
       appLifecycleProvider.overrideWithValue(FlutterAppLifecycle()),
+      settingsStoreProvider.overrideWithValue(settings),
+      listeningConsentAtLaunchProvider.overrideWithValue(consented),
+      keepAwakeProvider.overrideWithValue(PlatformKeepAwake()),
       showEngineDiagnosticsProvider.overrideWithValue(Flavor.showEngineDiagnostics),
+      if (Flavor.current == Flavor.dev) readingProbeProvider.overrideWithValue(StageLog().hear),
     ],
     child: const DiapasonApp(),
   );

@@ -2,71 +2,53 @@ import 'dart:async';
 
 import 'package:audio_engine/audio_engine.dart';
 import 'package:core_platform/core_platform.dart';
+import 'package:feature_tuner/src/listening_choice.dart';
 import 'package:feature_tuner/src/listening_policy.dart';
+import 'package:feature_tuner/src/platform_providers.dart';
 import 'package:flutter/widgets.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'tuner_controller.g.dart';
-
-/// The microphone permission. Only the tuner needs it, so it is provided here; `bootstrap.dart`
-/// overrides it with `PlatformMicrophonePermission`, tests with a fake. Throws if not overridden,
-/// for the same reason `engineHandleProvider` does.
-@Riverpod(keepAlive: true)
-MicrophonePermission microphonePermission(Ref ref) => throw UnimplementedError(
-  'override microphonePermissionProvider in bootstrap.dart or your test',
-);
-
-/// The app's lifecycle. `bootstrap.dart` overrides it with `FlutterAppLifecycle`, tests with
-/// `FakeAppLifecycle`. Throws if not overridden, for the same reason `engineHandleProvider` does.
-@Riverpod(keepAlive: true)
-AppLifecycle appLifecycle(Ref ref) =>
-    throw UnimplementedError('override appLifecycleProvider in bootstrap.dart or your test');
-
-/// Whether development diagnostics show: the A4 test tone and the stream's preset readout. Off
-/// unless overridden, so a build that forgets the override ships without them; `bootstrap.dart`
-/// overrides it from the flavour (`docs/CI_RELEASE.md` §6).
-@Riverpod(keepAlive: true)
-bool showEngineDiagnostics(Ref ref) => false;
 
 /// What the tuner knows and what the user asked of it.
 ///
 /// Whether the microphone is actually open is the engine's to say, in the session snapshot.
 @immutable
 final class TunerState {
-  /// Creates a state; the default is the tuner before the user has asked for anything.
-  const new({this.permission, this.listenWanted = false, this.toneWanted = false});
+  /// Creates a state.
+  const new({required this.listening, this.permission, this.toneWanted = false});
 
-  /// The microphone permission as last read, or `null` while the screen should still explain why
-  /// it wants the microphone: Android cannot tell "never asked" from "refused once" without asking.
+  /// Whether the user wants the tuner to listen. A refusal does not change it, so a grant made in
+  /// Settings starts listening on the way back.
+  final ListeningChoice listening;
+
+  /// The microphone permission as last read. `null` until it has been, and while it is refused but the
+  /// user has never asked to listen: Android says "refused" of a permission nobody has asked for yet.
   final MicrophonePermissionStatus? permission;
-
-  /// The user asked to listen, and has neither stopped nor left the tuner since. It survives a
-  /// refusal, so a grant made in Settings starts listening on the way back.
-  final bool listenWanted;
 
   /// The user started the development A4 tone.
   final bool toneWanted;
 
   /// A copy with the given fields replaced.
   TunerState copyWith({
+    ListeningChoice? listening,
     MicrophonePermissionStatus? permission,
-    bool? listenWanted,
     bool? toneWanted,
   }) => TunerState(
+    listening: listening ?? this.listening,
     permission: permission ?? this.permission,
-    listenWanted: listenWanted ?? this.listenWanted,
     toneWanted: toneWanted ?? this.toneWanted,
   );
 
   @override
   bool operator ==(Object other) =>
       other is TunerState &&
+      other.listening == listening &&
       other.permission == permission &&
-      other.listenWanted == listenWanted &&
       other.toneWanted == toneWanted;
 
   @override
-  int get hashCode => Object.hash(permission, listenWanted, toneWanted);
+  int get hashCode => Object.hash(listening, permission, toneWanted);
 }
 
 /// The tuner's control flow: permission first, then the stream (`docs/PLATFORM_AUDIO.md` §2), and
@@ -83,6 +65,9 @@ class TunerController extends _$TunerController {
   EngineTarget _applied = EngineTarget.stopped;
   var _toneSent = false;
 
+  /// The user has answered for the permission, or is being asked: fresher news than any read.
+  var _asked = false;
+
   @override
   TunerState build() {
     // Captured now: `ref` cannot be used once disposal has begun, which is when it is needed most.
@@ -93,18 +78,23 @@ class TunerController extends _$TunerController {
     _visible = true;
     _applied = EngineTarget.stopped;
     _toneSent = false;
+    _asked = false;
     final subscription = lifecycle.changes.listen(_onLifecycle);
     ref.onDispose(() {
       unawaited(subscription.cancel());
       _release();
     });
     unawaited(_readPermission());
-    return const TunerState();
+    return TunerState(listening: ref.read(listeningProvider));
   }
 
-  /// Ask for the microphone if needed, tell the engine the answer, then listen if granted. Without
-  /// it, no stream is opened for the tuner's sake: the screen shows how to recover instead.
+  /// The user asked to listen. Ask for the microphone if needed, tell the engine the answer, then
+  /// listen if granted. Without it, no stream is opened for the tuner's sake: the screen shows how to
+  /// recover instead.
   Future<void> listen() async {
+    _asked = true;
+    ref.read(listeningProvider.notifier).ask();
+    state = state.copyWith(listening: ref.read(listeningProvider));
     final permission = ref.read(microphonePermissionProvider);
     var status = await permission.status();
     if (status != MicrophonePermissionStatus.granted &&
@@ -112,16 +102,13 @@ class TunerController extends _$TunerController {
       status = await permission.request();
     }
     if (!ref.mounted) return;
-    // The engine cannot tell a refused microphone from a broken one by itself (docs/adr/0024).
-    _engine.setMicrophoneAccess(granted: status == MicrophonePermissionStatus.granted);
-    // Leaving the tuner while the dialog was up ended the wish; the answer must not revive it.
-    state = state.copyWith(permission: status, listenWanted: _visible);
-    _apply();
+    _follow(status);
   }
 
-  /// Stop listening and release the microphone.
-  void stopListening() {
-    state = state.copyWith(listenWanted: false);
+  /// Stop listening and release the microphone, until the user asks again or the app starts anew.
+  void pause() {
+    ref.read(listeningProvider.notifier).pause();
+    state = state.copyWith(listening: ref.read(listeningProvider));
     _apply();
   }
 
@@ -141,23 +128,33 @@ class TunerController extends _$TunerController {
     _apply();
   }
 
-  /// Whether the tuner is on screen, as `TunerVisibility` sees it. Leaving it ends what the user
-  /// asked for, so coming back never starts the microphone unasked (`PLATFORM_AUDIO.md` §5, L11).
+  /// Whether the tuner is on screen, as `TunerVisibility` sees it. Off it nothing listens; back on it,
+  /// it listens again unless the user paused it (`docs/PLATFORM_AUDIO.md` §5, L11).
   void setVisible({required bool visible}) {
     if (visible == _visible) return;
     _visible = visible;
-    if (!visible) state = state.copyWith(listenWanted: false, toneWanted: false);
+    if (!visible) state = state.copyWith(toneWanted: false);
     _apply();
   }
 
-  /// The permission when the tuner opens, read without prompting. Only a settled answer is kept:
-  /// "denied" may mean "never asked", which must still be explained first.
+  /// The permission when the tuner opens, read without prompting: a tuner the user has agreed to
+  /// starts listening here.
   Future<void> _readPermission() async {
     final status = await ref.read(microphonePermissionProvider).status();
-    // A tap on the screen may have answered first, with fresher news.
-    if (!ref.mounted || state.listenWanted) return;
+    if (!ref.mounted || _asked) return;
+    _follow(status);
+  }
+
+  /// Tell the engine what the permission is, which it cannot find out by itself (`docs/adr/0024`), and
+  /// act on it.
+  void _follow(MicrophonePermissionStatus status) {
     _engine.setMicrophoneAccess(granted: status == MicrophonePermissionStatus.granted);
-    state = state.copyWith(permission: _settled(status, state.permission));
+    final settled =
+        status == MicrophonePermissionStatus.granted ||
+        status == MicrophonePermissionStatus.permanentlyDenied;
+    // Refused, with nobody ever asked, only means that it still has to be explained.
+    if (settled || state.listening.consented) state = state.copyWith(permission: status);
+    _apply();
   }
 
   void _onLifecycle(AppLifecycleState lifecycle) {
@@ -177,9 +174,7 @@ class TunerController extends _$TunerController {
   Future<void> _returnToForeground() async {
     final status = await ref.read(microphonePermissionProvider).status();
     if (!ref.mounted || !_foreground) return;
-    _engine.setMicrophoneAccess(granted: status == MicrophonePermissionStatus.granted);
-    state = state.copyWith(permission: _settled(status, state.permission));
-    _apply();
+    _follow(status);
   }
 
   /// Move the engine to the policy's target, sending only what changed.
@@ -193,7 +188,7 @@ class TunerController extends _$TunerController {
       }
     }
     final target = engineTarget(
-      listenWanted: state.listenWanted,
+      listenWanted: state.listening.wanted,
       toneWanted: state.toneWanted,
       granted: state.permission == MicrophonePermissionStatus.granted,
       foreground: _foreground,
@@ -222,14 +217,4 @@ class TunerController extends _$TunerController {
 bool _isForeground(AppLifecycleState state) => switch (state) {
   AppLifecycleState.resumed || AppLifecycleState.inactive => true,
   AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached => false,
-};
-
-/// The status worth showing: a settled answer, or a refusal once the user has been asked.
-MicrophonePermissionStatus? _settled(
-  MicrophonePermissionStatus status,
-  MicrophonePermissionStatus? previous,
-) => switch (status) {
-  MicrophonePermissionStatus.granted || MicrophonePermissionStatus.permanentlyDenied => status,
-  _ when previous == null => null,
-  _ => status,
 };

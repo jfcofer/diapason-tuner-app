@@ -4,33 +4,41 @@ import 'package:audio_engine/audio_engine.dart';
 import 'package:core_domain/core_domain.dart';
 import 'package:core_platform/core_platform.dart';
 import 'package:feature_tuner/feature_tuner.dart';
+import 'package:feature_tuner/src/note_readout.dart';
+import 'package:feature_tuner/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The screen over fakes: no native library, no platform channel. Diagnostics are on, as in the
-/// dev flavour, unless [diagnostics] says otherwise.
+/// The screen over [fakes]: no native library, no platform channel.
+Future<void> pumpScreen(WidgetTester tester, TunerFakes fakes) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: fakes.overrides,
+      child: const MaterialApp(home: TunerScreen()),
+    ),
+  );
+  await tester.pump();
+}
+
+/// [pumpScreen] with diagnostics on, as in the dev flavour, unless [diagnostics] says otherwise.
 Future<FakeAudioEngine> pumpTuner(
   WidgetTester tester, {
   required FakeMicrophonePermission permission,
   FakeAudioEngine? engine,
   FakeAppLifecycle? lifecycle,
+  FakeSettingsStore? settings,
   bool diagnostics = true,
 }) async {
-  final fake = engine ?? FakeAudioEngine();
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        engineHandleProvider.overrideWithValue(fake),
-        microphonePermissionProvider.overrideWithValue(permission),
-        appLifecycleProvider.overrideWithValue(lifecycle ?? FakeAppLifecycle()),
-        showEngineDiagnosticsProvider.overrideWithValue(diagnostics),
-      ],
-      child: const MaterialApp(home: TunerScreen()),
-    ),
+  final fakes = TunerFakes(
+    engine: engine,
+    permission: permission,
+    lifecycle: lifecycle,
+    settings: settings,
+    diagnostics: diagnostics,
   );
-  await tester.pump();
-  return fake;
+  await pumpScreen(tester, fakes);
+  return fakes.engine;
 }
 
 Future<void> tapAndSettle(WidgetTester tester, Key key) async {
@@ -38,6 +46,20 @@ Future<void> tapAndSettle(WidgetTester tester, Key key) async {
   await tester.pump();
   await tester.pump();
 }
+
+String textOf(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(Key(key))).data!;
+
+/// A reading of [hz], or of silence.
+TunerReading reading(int end, {double? hz, bool octaveKnown = true, bool locked = false}) =>
+    TunerReading(
+      epoch: 1,
+      end: end,
+      sampleRate: 48000,
+      playing: hz != null,
+      needleHz: hz,
+      octaveKnown: octaveKnown,
+      locked: locked,
+    );
 
 String micMessage(WidgetTester tester) =>
     tester.widget<Text>(find.byKey(const Key('tuner.micMessage'))).data!;
@@ -77,6 +99,37 @@ void main() {
     expect(engine.current.inputActive, isTrue);
     expect(find.byKey(const Key('tuner.micMessage')), findsNothing);
     expect(find.textContaining('Microphone: silence'), findsOneWidget);
+  });
+
+  testWidgets('a note shows with its cents and what they mean', (tester) async {
+    final engine = await pumpTuner(tester, permission: FakeMicrophonePermission());
+    expect(textOf(tester, 'tuner.status'), 'Not listening');
+    await tapAndSettle(tester, const Key('tuner.micAction'));
+
+    Future<void> hear(TunerReading reading) async {
+      engine.emitReading(reading);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await hear(reading(960));
+    expect(textOf(tester, 'tuner.status'), 'Listening. Play a string.');
+    expect(textOf(tester, 'tuner.cents'), '');
+
+    await hear(reading(1920, hz: 82, octaveKnown: false));
+    expect(textOf(tester, 'tuner.note'), 'E', reason: 'the octave is not known yet');
+    expect(textOf(tester, 'tuner.cents'), '−8.6 cents');
+    expect(textOf(tester, 'tuner.status'), 'Flat');
+
+    await hear(reading(2880, hz: 82.4));
+    expect(textOf(tester, 'tuner.note'), 'E2');
+    expect(textOf(tester, 'tuner.status'), 'In tune');
+
+    await hear(reading(3840, hz: 82.4, locked: true));
+    expect(textOf(tester, 'tuner.status'), 'In tune, steady');
+
+    await tapAndSettle(tester, const Key('tuner.listenToggle'));
+    expect(textOf(tester, 'tuner.note'), '–', reason: 'no note outlives the microphone');
   });
 
   testWidgets('a refusal opens no stream and offers to ask again', (tester) async {
@@ -142,11 +195,11 @@ void main() {
     expect(find.text('Analysis: not at this sample rate'), findsOneWidget);
   });
 
-  testWidgets('without diagnostics, no test tone and no preset readout', (tester) async {
+  testWidgets('without diagnostics, nothing of the engine shows but the note', (tester) async {
     await pumpTuner(tester, permission: FakeMicrophonePermission(), diagnostics: false);
     await tapAndSettle(tester, const Key('tuner.micAction'));
-    expect(find.byKey(const Key('tuner.testTone')), findsNothing);
-    expect(find.textContaining('Preset:'), findsNothing);
+    final shown = tester.widgetList<Text>(find.byType(Text)).map((t) => t.data);
+    expect(shown, unorderedEquals(['Diapason', '–', '', 'Not listening', 'Pause listening']));
   });
 
   testWidgets('a permanent refusal sends the user to Settings at once, without prompting', (
@@ -165,48 +218,70 @@ void main() {
     expect(permission.requestCount, 0, reason: 'the OS would not show the prompt anyway');
   });
 
-  testWidgets('a relaunch with a refusal that may be "never asked" still explains first', (
-    tester,
-  ) async {
+  testWidgets('a refusal nobody was asked for still explains first', (tester) async {
     final permission = FakeMicrophonePermission(initial: MicrophonePermissionStatus.denied);
     await pumpTuner(tester, permission: permission);
     expect(micMessage(tester), contains('nothing is recorded or sent'));
   });
 
-  testWidgets('with the permission already granted, listening waits for the user', (tester) async {
-    final permission = FakeMicrophonePermission(initial: MicrophonePermissionStatus.granted);
-    final engine = await pumpTuner(tester, permission: permission);
-    expect(engine.current.state, SessionState.stopped);
-    expect(find.text('Start listening'), findsOneWidget);
-
-    await tapAndSettle(tester, const Key('tuner.listenToggle'));
-    expect(engine.current.inputActive, isTrue);
-    expect(find.text('Stop listening'), findsOneWidget);
+  testWidgets('a relaunch after a refusal says so, and prompts only when asked', (tester) async {
+    final permission = FakeMicrophonePermission(initial: MicrophonePermissionStatus.denied);
+    final engine = await pumpTuner(
+      tester,
+      permission: permission,
+      settings: FakeSettingsStore(consent: true),
+    );
+    expect(micMessage(tester), contains('needs the microphone'));
     expect(permission.requestCount, 0);
 
-    await tapAndSettle(tester, const Key('tuner.listenToggle'));
-    expect(engine.current.state, SessionState.stopped);
-    expect(find.text('Start listening'), findsOneWidget);
+    await tapAndSettle(tester, const Key('tuner.micAction'));
+    expect(permission.requestCount, 1);
+    expect(engine.current.inputActive, isTrue);
   });
 
-  testWidgets(
-    'a screen pushed over the tuner releases the microphone; popping does not reopen it',
-    (tester) async {
-      final engine = await pumpTuner(tester, permission: FakeMicrophonePermission());
-      await tapAndSettle(tester, const Key('tuner.micAction'));
-      expect(engine.current.inputActive, isTrue);
+  testWidgets('a relaunch listens by itself, explains nothing, and can be paused', (tester) async {
+    final permission = FakeMicrophonePermission(initial: MicrophonePermissionStatus.granted);
+    final fakes = TunerFakes(permission: permission, settings: FakeSettingsStore(consent: true));
+    // The very first frame, before the permission has been read.
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: fakes.overrides,
+        child: const MaterialApp(home: TunerScreen()),
+      ),
+    );
+    expect(find.byKey(const Key('tuner.micMessage')), findsNothing);
+    await tester.pump();
+    expect(fakes.engine.current.inputActive, isTrue);
 
-      final navigator = tester.state<NavigatorState>(find.byType(Navigator))
-        ..push(MaterialPageRoute<void>(builder: (_) => const Text('elsewhere')));
-      await tester.pumpAndSettle();
-      expect(engine.current.state, SessionState.stopped);
+    await tapAndSettle(tester, const Key('tuner.listenToggle'));
+    expect(fakes.engine.current.state, SessionState.stopped);
+    expect(find.text('Listen'), findsOneWidget);
 
-      navigator.pop();
-      await tester.pumpAndSettle();
-      expect(engine.current.state, SessionState.stopped);
-      expect(find.text('Start listening'), findsOneWidget);
-    },
-  );
+    await tapAndSettle(tester, const Key('tuner.listenToggle'));
+    expect(fakes.engine.current.inputActive, isTrue);
+    expect(permission.requestCount, 0);
+  });
+
+  testWidgets('a screen pushed over the tuner silences it, and popping it brings it back (L11)', (
+    tester,
+  ) async {
+    final fakes = TunerFakes();
+    await pumpScreen(tester, fakes);
+    await tapAndSettle(tester, const Key('tuner.micAction'));
+    fakes.engine.emitReading(reading(960, hz: 110));
+    await tester.pump();
+    expect(fakes.keepAwake.on, isTrue);
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator))
+      ..push(MaterialPageRoute<void>(builder: (_) => const Text('elsewhere')));
+    await tester.pumpAndSettle();
+    expect(fakes.engine.current.state, SessionState.stopped);
+    expect(fakes.keepAwake.on, isFalse, reason: 'the screen may sleep under another one');
+
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(fakes.engine.current.inputActive, isTrue);
+  });
 
   testWidgets('a bottom sheet over the tuner keeps it listening', (tester) async {
     final engine = await pumpTuner(tester, permission: FakeMicrophonePermission());
@@ -229,16 +304,13 @@ void main() {
   testWidgets('an offstage tuner, as in a hidden shell branch, releases the microphone', (
     tester,
   ) async {
-    final engine = FakeAudioEngine();
+    final fakes = TunerFakes();
+    final engine = fakes.engine;
     final ticking = ValueNotifier(true);
     addTearDown(ticking.dispose);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          engineHandleProvider.overrideWithValue(engine),
-          microphonePermissionProvider.overrideWithValue(FakeMicrophonePermission()),
-          appLifecycleProvider.overrideWithValue(FakeAppLifecycle()),
-        ],
+        overrides: fakes.overrides,
         child: MaterialApp(
           home: ValueListenableBuilder<bool>(
             valueListenable: ticking,
@@ -260,7 +332,7 @@ void main() {
     ticking.value = true;
     await tester.pump();
     await tester.pump();
-    expect(engine.current.state, SessionState.stopped, reason: 'never reopened unasked');
+    expect(engine.current.inputActive, isTrue, reason: 'back in front');
   });
 
   testWidgets('leaving the tuner stops the stream and the tone', (tester) async {
@@ -346,5 +418,13 @@ void main() {
     await tapAndSettle(tester, const Key('tuner.retryMic'));
     expect(engine.current.inputActive, isTrue);
     expect(find.byKey(const Key('tuner.retryMic')), findsNothing);
+  });
+
+  test('cents carry their sign, and zero has none', () {
+    expect(centsText(null), '');
+    expect(centsText(4.25), '+4.3 cents');
+    expect(centsText(-4.25), '−4.3 cents');
+    expect(centsText(-0.04), '0.0 cents');
+    expect(centsText(49.96), '+50.0 cents');
   });
 }

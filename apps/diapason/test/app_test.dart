@@ -1,9 +1,9 @@
 import 'package:audio_engine/audio_engine.dart';
 import 'package:core_domain/core_domain.dart';
-import 'package:core_platform/core_platform.dart';
 import 'package:diapason/app.dart';
 import 'package:diapason/flavor.dart';
 import 'package:feature_tuner/feature_tuner.dart';
+import 'package:feature_tuner/testing.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -18,11 +18,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          engineHandleProvider.overrideWithValue(fake),
-          microphonePermissionProvider.overrideWithValue(FakeMicrophonePermission()),
-          appLifecycleProvider.overrideWithValue(FakeAppLifecycle()),
-        ],
+        overrides: TunerFakes(engine: fake, diagnostics: true).overrides,
         child: const DiapasonApp(),
       ),
     );
