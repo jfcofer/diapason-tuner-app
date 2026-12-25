@@ -12,6 +12,7 @@
 #     linking it, so this reads what actually shipped
 #   - nothing from the device tests shipped: no patrol code and no INTERNET permission
 #     (docs/adr/0026, AGENTS.md §8)
+#   - nothing the app stores is backed up, to the cloud or to another phone (docs/adr/0044)
 #   - the artifact is under the size budget
 #
 # The 16 KB check is the one that matters most: NDK r28+ aligns by default, so this is expected to
@@ -38,7 +39,9 @@ SIZE_BUDGET_MB="${SIZE_BUDGET_MB:-60}"
 
 artifact="${1:-}"
 if [[ -z "$artifact" ]]; then
-    artifact="$(find apps/diapason/build/app/outputs -name '*prod-release*.aab' -o -name '*prod-release*.apk' 2>/dev/null | head -1)"
+    # The newest: an APK built months ago sits beside today's bundle, and find's order is arbitrary.
+    artifact="$(find apps/diapason/build/app/outputs \( -name '*prod-release*.aab' -o -name '*prod-release*.apk' \) \
+        -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)"
 fi
 if [[ -z "$artifact" || ! -f "$artifact" ]]; then
     printf '%s✗ no release artifact found%s\n' "$RED" "$OFF"
@@ -181,6 +184,27 @@ elif grep -a -q -l 'pl[./]leancode[./]patrol' "${dexes[@]}"; then
     fail "the release contains patrol code" "patrol must stay a dev dependency (docs/adr/0026)"
 else
     ok "no patrol code" "${#dexes[@]} dex file(s) scanned"
+fi
+
+# ── Nothing the app stores is backed up (docs/adr/0044) ──────────────────────
+# Android's default is to copy it all. allowBackup="false" stops the cloud, and the extraction rules
+# stop transfers between phones, which some manufacturers make whatever allowBackup says.
+if [[ "$artifact" == *.apk ]]; then
+    manifest="$("$aapt2" dump xmltree --file AndroidManifest.xml "$artifact" 2>/dev/null)"
+    no_backup="$(grep -cE 'allowBackup\(0x[0-9a-f]+\)=false' <<<"$manifest")"
+    rules="$(grep -c 'dataExtractionRules' <<<"$manifest")"
+else
+    # Protobuf again: the attribute's name, then field 3 (its value) with its length.
+    manifest="$work/base/manifest/AndroidManifest.xml"
+    no_backup="$(LC_ALL=C grep -caP 'allowBackup\x1a\x05false' "$manifest" 2>/dev/null)"
+    rules="$(grep -ca 'dataExtractionRules' "$manifest" 2>/dev/null)"
+fi
+if [[ "${no_backup:-0}" -eq 0 ]]; then
+    fail "the app's data would be backed up" 'The manifest must say android:allowBackup="false".'
+elif [[ "${rules:-0}" -eq 0 ]]; then
+    fail "the app's data could move to another phone" "The manifest must name its android:dataExtractionRules."
+else
+    ok "nothing is backed up" "allowBackup=false, with extraction rules"
 fi
 
 # ── Size budget ──────────────────────────────────────────────────────────────

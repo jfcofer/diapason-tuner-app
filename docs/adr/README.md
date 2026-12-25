@@ -64,3 +64,4 @@ agent from "improving" a deliberate choice.
 | [0041](0041-analysis-thread.md) | One analysis thread looks every millisecond, hears only what the microphone delivered, and runs the lock; supersedes part of 0040 | Accepted, in part superseded by 0043 |
 | [0042](0042-reading-stream.md) | Readings reach Dart on a stream of their own, open only while somebody listens; supersedes part of 0028 | Accepted, in part superseded by 0043 |
 | [0043](0043-post-readings-as-they-come.md) | A reading leaves the analysis thread as soon as it is there, at most 120 a second; supersedes part of 0028, 0041 and 0042 | Accepted |
+| [0044](0044-settings-stay-on-the-phone.md) | Settings stay on the phone: stored with shared_preferences, never backed up | Accepted |

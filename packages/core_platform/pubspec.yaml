@@ -1,5 +1,5 @@
 name: core_platform
-description: Interfaces and implementations for permissions, audio capabilities, haptics, wakelock, prefs, lifecycle.
+description: Interfaces and implementations for permissions, audio capabilities, keep-awake, settings and lifecycle.
 version: 0.1.0
 publish_to: none
 resolution: workspace
@@ -17,6 +17,8 @@ dependencies:
   # Held at 12: 13 pulls permission_handler_android 14, which needs compileSdk 37, and the pin
   # (ANDROID_COMPILE_SDK in tools/versions.env) moves only in its own task (AGENTS.md §8).
   permission_handler: ^12.0.3
+  # The Flutter team's, BSD-3-Clause, no network calls. Its data stays on the device (docs/adr/0044).
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
@@ -24,9 +26,11 @@ dev_dependencies:
   # Typed platform channels (docs/adr/0024). Pinned exactly: its output depends on the version.
   # Run by `just gen-dart`; the output is generated, not committed, like build_runner's.
   pigeon: 31.1.0
+  # Its in-memory store stands in for the device's in tests.
+  shared_preferences_platform_interface: ^2.4.2
 
 # A Flutter plugin, so its Kotlin registers with the engine like any other plugin. Android only:
-# on iOS the capabilities are unknown until T-002c.
+# on iOS the capabilities are unknown until T-002c, and the screen is not kept on.
 flutter:
   plugin:
     platforms:
