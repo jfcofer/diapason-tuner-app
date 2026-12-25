@@ -36,8 +36,9 @@ Read: `docs/adr/0036`, `docs/PRODUCT_SPEC.md` §2, `docs/PLATFORM_AUDIO.md` §5,
 - [ ] On the Redmi: each open string of a guitar shows the right note, with cents against a reference
       tuner or tone. Recorded in the journal with the device, the OS and the date.
 - [ ] **End-to-end latency per stage**, measured against the rows of §1 (≤ 85, 110, 190 ms), and recorded.
-- [ ] If a row misses: first post readings from the analysis thread (up to 16.7 ms saved), then bring
-      the owner the measured numbers. **Budgets do not move without the owner.**
+- [ ] **Mid already misses its target by 0.3 ms** (0.7 at 44.1 kHz) once the bridge counts (`adr/0042`): post readings from the
+      analysis thread, which shortens the snapshot line, and add the bridge's line to `dsp::range::Ledger` and §1's table. If a row
+      still misses, bring the owner the measured numbers. **Budgets do not move without the owner.**
 - [ ] The dev-only readout `SessionPanel` keeps working in dev and stg.
 
 ## Out of scope
