@@ -2,7 +2,8 @@ import 'package:feature_tuner/src/tuner_controller.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Tells [TunerController] whether the tuner is on screen, which is whether its tickers run.
+/// Tells [TunerController] whether this tuner is on screen, which is whether its tickers run. During a
+/// page transition there can be two of them, the one leaving and the one arriving.
 ///
 /// The navigator stops them under an opaque route once it covers the tuner, and an offstage shell
 /// branch stops them too; a dialog, a menu or a bottom sheet over the tuner does not, so the tuner
@@ -20,7 +21,7 @@ class TunerVisibility extends ConsumerStatefulWidget {
 }
 
 class _TunerVisibilityState extends ConsumerState<TunerVisibility> {
-  var _visible = true;
+  bool? _visible;
 
   @override
   void didChangeDependencies() {
@@ -31,7 +32,8 @@ class _TunerVisibilityState extends ConsumerState<TunerVisibility> {
     _visible = visible;
     // A provider must not change while widgets build, so report it once this frame is done.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(tunerControllerProvider.notifier).setVisible(visible: visible);
+      if (!mounted) return;
+      ref.read(tunerControllerProvider.notifier).setVisible(screen: this, visible: visible);
     });
   }
 

@@ -174,8 +174,8 @@ void main() {
           expect(tuner.session.state, SessionState.stopped);
 
           tuner.controller
-            ..setVisible(visible: false)
-            ..setVisible(visible: true);
+            ..setVisible(screen: #page, visible: false)
+            ..setVisible(screen: #page, visible: true);
           expect(tuner.session.state, SessionState.stopped);
 
           tuner
@@ -284,24 +284,44 @@ void main() {
       tuner.controller.toggleTestTone();
       async.flushMicrotasks();
 
-      tuner.controller.setVisible(visible: false);
+      tuner.controller.setVisible(screen: #page, visible: false);
       expect(tuner.session.state, SessionState.stopped);
       expect(tuner.state.toneWanted, isFalse);
 
-      tuner.controller.setVisible(visible: true);
+      tuner.controller.setVisible(screen: #page, visible: true);
       expect(tuner.session.inputActive, isTrue);
       expect(tuner.session.toneHz, isNull);
     });
   });
 
+  test('the tuner listens while any of its pages is on screen, whichever reports last', () {
+    withTuner(
+      (tuner, async) {
+        // Back at once: the page leaving is hidden only after the new one has come.
+        tuner.controller
+          ..setVisible(screen: #leaving, visible: true)
+          ..setVisible(screen: #arriving, visible: true)
+          ..setVisible(screen: #leaving, visible: false);
+        expect(tuner.session.inputActive, isTrue);
+        tuner.controller.setVisible(screen: #arriving, visible: false);
+        expect(tuner.session.state, SessionState.stopped);
+        // A new page, over a controller that every other page has left.
+        tuner.controller.setVisible(screen: #next, visible: true);
+        expect(tuner.session.inputActive, isTrue);
+      },
+      initial: MicrophonePermissionStatus.granted,
+      consented: true,
+    );
+  });
+
   test('an answer that arrives off screen opens nothing until the tuner is back', () {
     withTuner((tuner, async) {
       unawaited(tuner.controller.listen()); // the dialog is up
-      tuner.controller.setVisible(visible: false);
+      tuner.controller.setVisible(screen: #page, visible: false);
       async.flushMicrotasks(); // then answered
       expect(tuner.session.state, SessionState.stopped);
 
-      tuner.controller.setVisible(visible: true);
+      tuner.controller.setVisible(screen: #page, visible: true);
       expect(tuner.session.inputActive, isTrue);
     });
   });

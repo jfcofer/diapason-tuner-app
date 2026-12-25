@@ -30,22 +30,27 @@ void main() {
     hear(20, wayUs: 1000);
     hear(40, wayUs: 3000);
     hear(60, wayUs: 2000, hz: 110);
-    log.frames([
-      // Began before the third arrived, so it shows only the first two.
-      FrameTiming(
-        vsyncStart: 50000,
-        buildStart: 50000,
-        buildFinish: 51000,
-        rasterStart: 51000,
-        rasterFinish: 53000,
-        rasterFinishWallTime: 0,
-      ),
-    ]);
     hear(80, wayUs: 1000, playing: false);
+    expect(lines, isEmpty, reason: 'the last frame has not been timed');
+
+    FrameTiming frame(int builtMs) => FrameTiming(
+      vsyncStart: builtMs * 1000,
+      buildStart: builtMs * 1000,
+      buildFinish: builtMs * 1000 + 1000,
+      rasterStart: builtMs * 1000 + 1000,
+      rasterFinish: builtMs * 1000 + 3000,
+      rasterFinishWallTime: 0,
+    );
+    // The first began before the needle came, so it shows nothing of it.
+    log.frames([frame(50)]);
+    expect(lines, isEmpty);
+    log.frames([frame(66)]);
     expect(lines, [
-      'stages: needle 40.0 ms; way 2.0 / 3.0 / 3.0 ms (3); screen 32.0 / 32.0 / 32.0 ms (2)',
+      'stages: needle 40.0 ms; way 2.0 / 3.0 / 3.0 ms (3); screen 7.0 / 7.0 / 7.0 ms (1)',
     ]);
+
     hear(100, wayUs: 1000, playing: false);
-    expect(lines, hasLength(1));
+    log.frames([frame(120)]);
+    expect(lines, hasLength(1), reason: 'silence is no note');
   });
 }

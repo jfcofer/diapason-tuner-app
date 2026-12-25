@@ -4,17 +4,18 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/types.dart';
 
-/// A store that has gone wrong: every read and write throws.
+/// A store that has gone wrong: every read and write throws [failure].
 base class _Broken extends InMemorySharedPreferencesAsync {
-  new() : super.empty();
+  new(this.failure) : super.empty();
+
+  final Object failure;
 
   @override
-  Future<bool?> getBool(String key, SharedPreferencesOptions options) =>
-      throw const FormatException();
+  Future<bool?> getBool(String key, SharedPreferencesOptions options) => Future.error(failure);
 
   @override
   Future<bool> setBool(String key, bool value, SharedPreferencesOptions options) =>
-      throw const FormatException();
+      Future.error(failure);
 }
 
 void main() {
@@ -29,10 +30,16 @@ void main() {
   });
 
   test('a store that fails holds no consent, and stops nobody', () async {
-    SharedPreferencesAsyncPlatform.instance = _Broken();
-    final store = PlatformSettingsStore();
-    await store.saveListeningConsent();
-    expect(await store.listeningConsent(), isFalse);
+    for (final failure in [const FormatException(), StateError('no native side')]) {
+      SharedPreferencesAsyncPlatform.instance = _Broken(failure);
+      final store = PlatformSettingsStore();
+      await store.saveListeningConsent();
+      expect(await store.listeningConsent(), isFalse);
+    }
+
+    // No plugin at all: even making the store's client throws.
+    SharedPreferencesAsyncPlatform.instance = null;
+    expect(await PlatformSettingsStore().listeningConsent(), isFalse);
   });
 
   test('the fake remembers', () async {

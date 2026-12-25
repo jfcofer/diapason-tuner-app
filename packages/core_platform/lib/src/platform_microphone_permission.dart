@@ -1,5 +1,6 @@
 import 'package:core_platform/src/microphone_permission.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart' as plugin;
 
 /// The device's microphone permission, through `permission_handler`.
@@ -10,6 +11,8 @@ import 'package:permission_handler/permission_handler.dart' as plugin;
 /// [MicrophonePermissionStatus.permanentlyDenied]. It never reports
 /// [MicrophonePermissionStatus.notDetermined].
 ///
+/// A plugin that fails reports a refusal, from which the user can ask again.
+///
 /// On Android, revoking the permission in system settings kills the app's process, so a running
 /// app never sees it change underneath it; the next launch starts denied.
 class PlatformMicrophonePermission implements MicrophonePermission {
@@ -17,12 +20,21 @@ class PlatformMicrophonePermission implements MicrophonePermission {
   const new();
 
   @override
-  Future<MicrophonePermissionStatus> status() async =>
-      fromPluginStatus(await plugin.Permission.microphone.status);
+  Future<MicrophonePermissionStatus> status() =>
+      _ask(() async => await plugin.Permission.microphone.status);
 
   @override
-  Future<MicrophonePermissionStatus> request() async =>
-      fromPluginStatus(await plugin.Permission.microphone.request());
+  Future<MicrophonePermissionStatus> request() => _ask(plugin.Permission.microphone.request);
+
+  static Future<MicrophonePermissionStatus> _ask(
+    Future<plugin.PermissionStatus> Function() plugin,
+  ) async {
+    try {
+      return fromPluginStatus(await plugin());
+    } on PlatformException {
+      return MicrophonePermissionStatus.denied;
+    }
+  }
 
   @override
   Future<bool> openSettings() => plugin.openAppSettings();

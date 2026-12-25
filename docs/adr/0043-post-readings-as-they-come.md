@@ -25,7 +25,7 @@ a whole period for no reason but the grid. Once `adr/0042` had measured the brid
 - Worst cases at 48 kHz go from 187.0, 109.5 and 81.2 ms without the bridge to 179.5, 102.0 and 73.7 ms with it. An A2 → low B at
   44.1 kHz, 2.9 ms over its target before, is 4.6 ms under.
 - **More readings cross:** 70 to 73 a second on the Redmi, from 55 to 57. Its callbacks come in uneven pairs, so it never reaches 120.
-  The session thread falls from 0.5–0.8 % of a core to 0.3 %, as the phone reports it. Dart's share is @@DART@@
+  The session thread falls from 0.5–0.8 % of a core to 0.3 %, as the phone reports it.
 - The session thread can wait for one post to finish when it opens or closes a stream. A post adds an event to Dart's port.
 - The strobe (`T-032`) gets data closer to when it was heard, at uneven intervals. It has to go by `end`, never by arrival.
 
