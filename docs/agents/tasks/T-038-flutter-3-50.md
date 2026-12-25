@@ -22,6 +22,9 @@ Read: `docs/adr/0011`, `docs/adr/0035` (what happens if a Flutter bump forces Sw
   passed by external Intents, and CocoaPods' registry stops taking updates in December 2026.
 - `versions.env`, `.fvmrc` and every `sdk:` constraint move together; `just doctor` enforces the first two.
 - Use the newest 3.50 patch on the day, not 3.50.0. On 2026-12-24 that was 3.50.4, with Dart 3.14.4 (Flutter's `CHANGELOG.md`).
+- **3.50 deprecates the bundled Material and Cupertino** in favour of `material_ui` and `cupertino_ui`, so this goes before `T-032`'s first
+  painted widget. Also newer than their pins on 2026-12-24: patrol 4.12.0 with its CLI 4.10.0, melos 8.11.1 and Rust 1.101.0. Each is
+  still its own decision.
 - **Checked 2026-12-24 against the 3.50.0 release notes:** AGP must be at least 9.1.1, and `settings.gradle.kts` has 9.1.0.
   Material and Cupertino move to the `material_ui` and `cupertino_ui` packages, with a `dart fix`
   (`--code=migrate_design_widgets`). *Unverified:* whether the old imports now raise a diagnostic, which `lint-dart`'s

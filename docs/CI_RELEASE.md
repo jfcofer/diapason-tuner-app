@@ -12,10 +12,10 @@ This document owns **everything between a commit and a user**.
 | `dart` | ubuntu-24.04 | `fmt-check-dart`, `lint-dart` (analyze incl. riverpod_lint, `adr/0014`), `test-dart` | Yes |
 | `goldens` | ubuntu-24.04 | `goldens` (`adr/0016`) | Yes |
 | `checks` | ubuntu-24.04 | `doctor-selftest`, `fmt-check-kotlin`, `check-drift`, `ios-project-check`, `check-deps`, `docs-check`, `pr-check-selftest`, `pr-check` (pull requests), `lint-ci` | Yes |
-| `build-android` | ubuntu-24.04 | `build-android prod`, `check-android-release` (targetSdk, 16 KB alignment, size, no patrol code or INTERNET), `build-android-tests` (`adr/0026`) | Yes |
+| `build-android` | ubuntu-24.04 | `build-android prod`, `check-android-release` (targetSdk, 16 KB alignment, size, no patrol code or INTERNET, no backup), `build-android-tests` (`adr/0026`) | Yes |
 | `build-ios` | macos-26 | `build-ios-unsigned prod`, `check-ios-release` (privacy manifest *in the .app*, mic string, MinimumOSVersion, Rust linked). Kept until it would need iOS-only work (`adr/0035`) | Yes |
 | `bench` | — | Criterion vs. the committed baseline, > 10 % regression fails | Local only (`just bench`): the baseline belongs to one host, so a CI job needs a dedicated runner first (`T-003a`) |
-| `integration` | — | Lifecycle matrix on device/simulator | Not yet: `T-002` |
+| `integration` | — | Engine contract and lifecycle matrix on a real phone (`adr/0026`) | Local only (`just test-integration-android`): no CI runner has a device |
 | `miri` | — | `ffi` and `audio_io` unsafe blocks | Not yet. `audio_io/src/android.rs` has `unsafe`, nearly all of it calls into AAudio, which Miri cannot execute |
 
 Everything a job runs is a `just` recipe. CI never contains logic that a developer or an agent
@@ -52,8 +52,8 @@ there is no `.env` and no runtime configuration file.
 ## 3. Versioning
 
 Conventional Commits → `git-cliff` generates `CHANGELOG.md`. Semantic version in `pubspec.yaml`;
-build number is the CI run number, never hand-edited. A release is a tag `v1.2.3` on `main`, which
-triggers `release.yml`.
+build number is the CI run number, never hand-edited. A release is a tag `v1.2.3` on `main`, which will
+trigger `release.yml`. Neither that workflow nor the changelog exists yet (M7).
 
 ## 4. Signing and secrets
 
@@ -85,6 +85,6 @@ the app may ever make, it is gated behind an explicit choice, and adding a secon
 ADR and a store-listing change.
 
 Locally and in `dev`/`stg`, the engine exposes a diagnostics overlay: measured latency, callback
-worst-case duration, xrun count, chosen input preset, actual sample rate and buffer size. Ship it
-disabled in `prod` behind a hidden gesture — it is how a support request from a user with an unusual
+worst-case duration, xrun count, chosen input preset, actual sample rate and buffer size. In `prod` it
+will be under Settings → Diagnostics (owner, 2026-10-22; `T-002e`) — it is how a support request from a user with an unusual
 device gets resolved in one round trip instead of five.

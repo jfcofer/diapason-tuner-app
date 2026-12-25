@@ -23,7 +23,7 @@ diapason/
 │   └── diapason/                The shell, and nothing else
 │       ├── lib/
 │       │   ├── main_dev.dart  main_stg.dart  main_prod.dart   Flavour entrypoints
-│       │   ├── bootstrap.dart      Error zone, engine init, provider overrides
+│       │   ├── bootstrap.dart      Engine init, stored settings, provider overrides
 │       │   ├── app.dart            MaterialApp, theme wiring, router
 │       │   └── router.dart
 │       ├── android/  ios/          Native projects, manifests, privacy manifest
@@ -47,7 +47,7 @@ diapason/
 │   ├── core_ui/                 Design system: tokens, theme, primitives, painters,
 │   │                            motion constants, widgetbook. No Riverpod, no plugins
 │   ├── core_platform/           Interfaces + impls for permissions, audio capabilities,
-│   │                            haptics, wakelock, prefs, lifecycle. Every impl has a fake.
+│   │                            keep-awake, settings, lifecycle. Every impl has a fake.
 │   │                            A plugin: Kotlin in android/, Pigeon schemas in pigeons/
 │   ├── feature_tuner/           Screen, view models, tuner-only widgets
 │   ├── feature_metronome/
@@ -59,7 +59,7 @@ diapason/
 │   │   │                        Depends on nothing above it. Benches live here
 │   │   ├── engine/              RT graph, command queue, snapshots, scheduler,
 │   │   │                        tuner pipeline, engine state machine
-│   │   ├── audio_io/            AudioBackend trait + aaudio/coreaudio/cpal/offline
+│   │   ├── audio_io/            AudioBackend trait, its AAudio and offline backends
 │   │   ├── session/             Stream supervisor between ffi and engine (adr/0022)
 │   │   └── xtask/               cargo xtask: fixtures import/reference/check (adr/0030)
 │   └── (diapason_ffi lives in packages/audio_engine/rust — see below)

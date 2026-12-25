@@ -321,7 +321,8 @@ done < <(sort -u <<<"$todo_hits")
 # ── Paths in living docs must exist ──────────────────────────────────────────
 printf '\n%sPaths in docs%s\n' "$BOLD" "$OFF"
 # Markdown links were checked and backticked paths were not, so docs named a baseline directory and
-# a BOOTSTRAP.md that did not exist while this script passed (T-025). A path counts if git knows it,
+# a BOOTSTRAP.md that did not exist while this script passed (T-025). The root README was left out,
+# and went on saying that no code existed (T-031). A path counts if git knows it,
 # so a clean clone and a built tree agree. `adr/0028` is shorthand for its file.
 # What may be named before it exists. An entry that comes to exist fails below, so the list shrinks.
 planned_paths=(
@@ -370,7 +371,7 @@ if [[ "$(missing_paths "$planted")" != "$want" ]]; then
 fi
 rm -f "$planted"
 stalepaths=0
-for doc in docs/*.md AGENTS.md CLAUDE.md tools/README.md docs/agents/STATE.md docs/agents/CONTEXT_SYSTEM.md \
+for doc in README.md docs/*.md AGENTS.md CLAUDE.md tools/README.md docs/agents/STATE.md docs/agents/CONTEXT_SYSTEM.md \
     docs/agents/GLOSSARY.md docs/adr/README.md docs/agents/tasks/README.md docs/agents/journal/README.md; do
     while read -r name; do
         [[ -z "$name" ]] && continue
