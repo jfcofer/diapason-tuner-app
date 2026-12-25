@@ -2,7 +2,11 @@
     <!-- The tuner hears the instrument. Requested at runtime, only when the user first chooses to
          listen (docs/PLATFORM_AUDIO.md §2); the metronome works without it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Nothing leaves the device, settings included (docs/adr/0044). allowBackup alone leaves
+         transfers between phones to the manufacturer; the rules close those, from Android 12. -->
     <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="@string/app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
