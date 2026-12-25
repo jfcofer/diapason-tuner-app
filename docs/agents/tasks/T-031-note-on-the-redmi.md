@@ -1,9 +1,9 @@
 ---
 id: T-031
 title: A real note on the Redmi: the listening policy, and text
-status: todo
+status: in-progress
 milestone: M3
-owner: unassigned
+owner: claude
 created: 2026-11-01
 ---
 
@@ -40,6 +40,14 @@ Read: `docs/adr/0036`, `docs/PRODUCT_SPEC.md` §2, `docs/PLATFORM_AUDIO.md` §5,
       analysis thread, which shortens the snapshot line, and add the bridge's line to `dsp::range::Ledger` and §1's table. If a row
       still misses, bring the owner the measured numbers. **Budgets do not move without the owner.**
 - [ ] The dev-only readout `SessionPanel` keeps working in dev and stg.
+
+Added 2026-12-24 with the plan the owner approved, before any code. Listening by itself and storing a first setting create them:
+
+- [ ] Nothing the app stores is backed up, to the cloud or to another phone, and `check-android-release` fails a build where it would be.
+- [ ] The screen stays on while the tuner listens, until 60 s pass without a note (`PLATFORM_AUDIO.md` §6). Counted on the stream
+      clock, and released on every way out.
+- [ ] A production build shows no build strings or stream internals. Microphone faults and their retry stay.
+- [ ] Living docs name no audio backend, engine state or gesture the code does not have, and `docs-check` scans `README.md`.
 
 ## Out of scope
 
