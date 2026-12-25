@@ -12,7 +12,7 @@ dependencies:
   core_domain: ^0.1.0
   flutter:
     sdk: flutter
-  flutter_riverpod: ^3.0.0
+  flutter_riverpod: ^3.5.0
   # Pinned exactly. This must equal FRB_VERSION in tools/versions.env and the version in the root
   # Cargo.toml; tools/doctor.sh enforces all three agreeing.
   flutter_rust_bridge: 2.13.0
