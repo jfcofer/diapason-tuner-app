@@ -4,53 +4,73 @@ import 'package:core_domain/core_domain.dart';
 import 'package:feature_tuner/feature_tuner.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// A frame that began to build at [builtMs] and was shown 3 ms later.
+FrameTiming frame(int builtMs) => FrameTiming(
+  vsyncStart: builtMs * 1000,
+  buildStart: builtMs * 1000,
+  buildFinish: builtMs * 1000 + 1000,
+  rasterStart: builtMs * 1000 + 1000,
+  rasterFinish: builtMs * 1000 + 3000,
+  rasterFinishWallTime: 0,
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('each note prints its three stages once it ends', () {
-    var now = 0;
-    final lines = <String>[];
-    final log = StageLog(now: () => now, print: lines.add);
-    void hear(int ms, {required int wayUs, bool playing = true, double? hz}) {
-      now = ms * 1000 + wayUs;
-      log.hear(
-        TunerReading(
-          epoch: 1,
-          end: ms * 48,
-          sampleRate: 48000,
-          playing: playing,
-          needleHz: hz,
-          calledNs: ms * 1000000,
-        ),
-      );
-    }
+  late int now;
+  late List<String> lines;
+  late StageLog log;
 
-    hear(0, wayUs: 500, playing: false);
-    expect(lines, isEmpty, reason: 'silence is no note');
-    hear(20, wayUs: 1000);
-    hear(40, wayUs: 3000);
-    hear(60, wayUs: 2000, hz: 110);
-    hear(80, wayUs: 1000, playing: false);
-    expect(lines, isEmpty, reason: 'the last frame has not been timed');
+  setUp(() {
+    now = 0;
+    lines = [];
+    log = StageLog(now: () => now, print: lines.add);
+  });
 
-    FrameTiming frame(int builtMs) => FrameTiming(
-      vsyncStart: builtMs * 1000,
-      buildStart: builtMs * 1000,
-      buildFinish: builtMs * 1000 + 1000,
-      rasterStart: builtMs * 1000 + 1000,
-      rasterFinish: builtMs * 1000 + 3000,
-      rasterFinishWallTime: 0,
+  void hear(int ms, {double? hz, bool playing = true, int wayMs = 1}) {
+    now = (ms + wayMs) * 1000;
+    log.hear(
+      TunerReading(
+        epoch: 1,
+        end: ms * 48,
+        sampleRate: 48000,
+        playing: playing,
+        needleHz: hz,
+        calledNs: ms * 1000000,
+      ),
     );
-    // The first began before the needle came, so it shows nothing of it.
-    log.frames([frame(50)]);
-    expect(lines, isEmpty);
-    log.frames([frame(66)]);
-    expect(lines, [
-      'stages: needle 40.0 ms; way 2.0 / 3.0 / 3.0 ms (3); screen 7.0 / 7.0 / 7.0 ms (1)',
-    ]);
+  }
 
-    hear(100, wayUs: 1000, playing: false);
-    log.frames([frame(120)]);
-    expect(lines, hasLength(1), reason: 'silence is no note');
+  test('a note prints its cents and its three stages, once its last frame is timed', () {
+    hear(0, playing: false);
+    hear(20);
+    hear(60, hz: 110, wayMs: 2);
+    hear(400, hz: 110, wayMs: 4);
+    hear(420, playing: false);
+    // It began before the last reading came, so that one is still to be shown.
+    log.frames([frame(66)]);
+    expect(lines, isEmpty);
+    log.frames([frame(410)]);
+    expect(lines, [
+      'stages: A2 0.0 cents, 0.3 s; needle 40.0 ms; way 4.0 / 4.0 / 4.0 ms (2); screen 9.0 / 9.0 / 9.0 ms (2)',
+    ]);
+  });
+
+  test('a string over a hum that never closes the gate prints too', () {
+    for (var ms = 0; ms < 3000; ms += 20) {
+      hear(ms, hz: ms < 1000 || ms >= 2000 ? 63.8 : 82.41);
+    }
+    hear(3000);
+    log.frames([frame(3100)]);
+    expect(lines.map((line) => line.split(' ')[1]), ['C2', 'E2', 'C2']);
+    expect(lines[1], contains('needle unknown'));
+  });
+
+  test('a flash of another note prints nothing', () {
+    hear(0, hz: 110);
+    hear(20, hz: 220);
+    hear(40);
+    log.frames([frame(100)]);
+    expect(lines, isEmpty);
   });
 }

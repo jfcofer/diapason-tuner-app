@@ -49,7 +49,7 @@ diapason/
 │   ├── core_platform/           Interfaces + impls for permissions, audio capabilities,
 │   │                            keep-awake, settings, lifecycle. Every impl has a fake.
 │   │                            A plugin: Kotlin in android/, Pigeon schemas in pigeons/
-│   ├── feature_tuner/           Screen, view models, tuner-only widgets
+│   ├── feature_tuner/           Screen, view models, tuner-only widgets, its fakes (testing.dart)
 │   ├── feature_metronome/
 │   └── feature_settings/
 │
