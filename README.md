@@ -1,6 +1,7 @@
 # Diapasón
 
-A production-grade **instrument tuner and metronome** for Android and iOS — phone and tablet.
+An **instrument tuner and metronome** for Android phones and tablets. iOS comes after 1.0
+([why](docs/adr/0035-android-only-for-1-0.md)).
 
 Flutter for the interface, Rust for every sample of audio. Offline, no accounts, no telemetry,
 no network calls.
@@ -12,33 +13,30 @@ no network calls.
 
 ## Status
 
-**Pre-implementation.** This repository currently contains the architecture, specifications, and
-agent-operating system for the project. No application code has been written yet. The first task
-(`docs/agents/tasks/T-001-scaffold.md`) creates the workspace skeleton.
+In development, with nothing released. What works today, what is next and what is missing are in one
+place, rewritten every session: **[`docs/agents/STATE.md`](docs/agents/STATE.md)**. The way to 1.0 is
+[`docs/ROADMAP.md`](docs/ROADMAP.md).
 
-Start here → **[`docs/agents/STATE.md`](docs/agents/STATE.md)**
+## What it is for
 
-## What is planned
+**Tuner**: chromatic and per instrument (guitar, bass, ukulele, violin family, mandolin, banjo), with
+a strobe display that stands still at pitch, a configurable A4, historical and sweetened
+temperaments, and note names in letters, fixed-do solfège or German.
 
-**Tuner** — chromatic and instrument-specific (guitar, bass, ukulele, violin family, mandolin,
-banjo), ±1 cent accuracy on steady tones, sub-60 ms perceived latency, a strobe display that
-physically stalls at pitch, configurable A4 (415–466 Hz), historical and sweetened temperaments,
-and note naming in letters, fixed-do solfège, or German.
+**Metronome**: sample-accurate and drift-free, with any time signature, subdivisions, accents, tap
+tempo, a tempo trainer, a gap trainer, background playback, and haptics on the audio clock.
 
-**Metronome** — drift-free sample-accurate scheduling, arbitrary time signatures, subdivisions,
-per-beat accents, tap tempo, tempo trainer, count-in, gap trainer, background playback, haptics
-locked to the audio clock rather than to a UI timer.
-
-Full requirements: [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md).
+Requirements: [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md). The accuracy and latency it has to meet,
+with what has been measured: [`docs/AUDIO_ENGINE.md`](docs/AUDIO_ENGINE.md) §1.
 
 ## Architecture in one paragraph
 
 A pure-Rust DSP core (`rust/crates/dsp`) with no I/O and no allocation in its hot path, driven by a
 real-time engine (`rust/crates/engine`) that owns the audio callback, fed by swappable platform
-backends (`rust/crates/audio_io`: AAudio on Android, AudioUnit on iOS, cpal on desktop, and an
-offline backend for deterministic tests). A thin flutter_rust_bridge layer (`diapason_ffi`, in
-`packages/audio_engine/rust`) exposes commands in and a ~30 Hz state snapshot out — audio buffers
-never cross into Dart. Flutter consumes that stream through a feature-first package graph with a
+backends (`rust/crates/audio_io`: AAudio on Android, and an offline one for deterministic tests) and
+kept alive by a supervisor (`rust/crates/session`). A thin flutter_rust_bridge layer (`diapason_ffi`,
+in `packages/audio_engine/rust`) takes commands in and gives state snapshots and tuner readings out:
+audio buffers never cross into Dart. Flutter consumes that stream through a feature-first package graph with a
 one-way dependency rule. Full reasoning and diagrams: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Quick start
@@ -46,7 +44,7 @@ one-way dependency rule. Full reasoning and diagrams: [`docs/ARCHITECTURE.md`](d
 ```bash
 just setup     # toolchains, dependencies, codegen
 just verify    # the gate: format, lint, test, drift check — Dart and Rust
-just run ios   # or: just run android
+just run       # the dev flavour, on the attached Android device
 ```
 
 Prerequisites and versions: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).

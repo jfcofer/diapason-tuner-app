@@ -19,6 +19,7 @@ target/
 **/*.rs.bk
 
 # Native build outputs
+.kotlin/
 *.so
 *.dylib
 *.a

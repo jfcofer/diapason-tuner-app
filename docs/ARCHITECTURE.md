@@ -52,8 +52,8 @@ UI is a *subscriber* to a state snapshot, never a participant in timing.
 ├──────────────────────────────┬────────────────────────────────────────┤
 │ rust/crates/dsp              │ rust/crates/audio_io                    │
 │ pure computation:            │ backends behind one trait:              │
-│ NSDF/MPM, filters, resample, │ AAudio (Android) · AudioUnit (iOS) ·    │
-│ click synthesis, smoothing   │ cpal (desktop dev) · Offline (tests)    │
+│ NSDF/MPM, filters, range and │ AAudio (Android) · Offline (tests)      │
+│ octave logic, smoothing      │ iOS after 1.0 (adr/0035)                │
 │ no I/O · no alloc in hot path│                                         │
 └──────────────────────────────┴────────────────────────────────────────┘
 ```
@@ -127,29 +127,33 @@ frames: widgets rebuild at most once per frame, from the latest value.
 two-screen app should not pay, and over raw `ChangeNotifier` for testability and lifecycle
 handling. `adr/0004-state-management.md`.
 
-- `EngineSnapshot` arrives as a `Stream`; a `NotifierProvider` per feature maps it to a view model.
+- Snapshots and readings arrive as `Stream`s; a code-generated notifier per feature holds what is
+  discrete in them. `feature_tuner`'s `TunerSignal` is the one listener to the readings.
 - **High-frequency values bypass the widget tree.** The needle, the strobe phase, and the beat
   pulse are driven by a `ValueListenable`/`Listenable` handed straight to a `CustomPainter`, so a
   50 Hz update repaints one `RepaintBoundary` instead of rebuilding a subtree. Riverpod carries
   *discrete* state (which note, locked or not, transport, settings), not the continuous signal.
   This distinction is the single biggest performance decision on the Flutter side.
 - Settings persist through `core_platform`'s `SettingsStore` (SharedPreferencesAsync), are read
-  once at boot, and are pushed into the engine as commands. The engine is never the source of truth
+  once at boot, are never backed up (`adr/0044`), and are pushed into the engine as commands. The engine is never the source of truth
   for user preferences; it is told.
 - Navigation: `go_router` with typed routes. Two primary destinations plus settings — a
   `NavigationBar` on compact widths, `NavigationRail` from medium up (`DESIGN_SYSTEM.md` §6).
 
 ## 6. Lifecycle
 
-The engine is a state machine, and the Dart side mirrors it rather than inventing its own:
+The `session` crate's supervisor is the state machine (`SessionState`, `adr/0022`), and Dart mirrors it
+rather than inventing its own:
 
 ```
-Uninitialised ──init()──▶ Idle ──startTuner()──▶ Tuning ──┐
-                           ▲ ▲                            │
-                           │ └──stopAll()─────────────────┘
-                           └────startMetronome()──▶ Playing
-                                    (Tuning + Playing may overlap: duplex stream)
+ Stopped ──start()──▶ Running ──the platform breaks the stream──▶ Recovering
+    ▲                  │   ▲                                       │      │
+    └─────stop()───────┘   └──────────────reopened─────────────────┘      ▼
+                                                      gave up after 10 s: Failed
 ```
+
+A stream runs with the microphone or without it (`start(input:)`): the tuner needs it, the metronome
+never does. When the tuner's runs is one pure function, `engineTarget` in `feature_tuner`.
 
 Transitions that matter and are easy to get wrong, each covered by an integration test:
 app backgrounded, phone call interrupts, headphones unplugged mid-beat, permission revoked from

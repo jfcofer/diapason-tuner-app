@@ -85,5 +85,5 @@ legal review of how closely the strobe display resembles existing hardware (`T-0
 ## Post-1.0 (do not let these influence 1.0 design beyond existing seams)
 
 **iOS** (`adr/0035`: needs an iPhone and a Mac; starts from `T-002c` and `T-017`) · Sample-based click packs · setlists with per-song tempo · polyphonic chord tuning · watch companion ·
-audio-interface input · MIDI clock out · practice statistics stored locally · desktop build (the
-architecture already permits it via the cpal backend, which is why that backend exists).
+audio-interface input · MIDI clock out · practice statistics stored locally · desktop build
+(`audio_io`'s backend trait is the seam for it; no desktop backend exists).

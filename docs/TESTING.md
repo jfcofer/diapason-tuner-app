@@ -14,7 +14,7 @@ deterministic the test must be.
 | The FFI surface | A roundtrip test in Dart against the real engine, plus regenerate bindings |
 | `core_domain` | Dart unit tests against `fixtures/note_table.json` |
 | `core_ui` | Golden tests: 3 widths × 2 themes, plus a contrast assertion |
-| `feature_*` | View-model unit tests against `FakeEngine`; widget tests for each declared state |
+| `feature_*` | View-model unit tests against `FakeAudioEngine`; widget tests for each declared state |
 | Lifecycle / permissions | An integration test row in the matrix (`PLATFORM_AUDIO.md` §5) |
 
 ## 2. Rust
@@ -44,7 +44,7 @@ deterministic the test must be.
 - Unit and widget tests with `flutter_test` and the repo's own fakes (`FakeAudioEngine`,
   `FakeMicrophonePermission`), no mocking library. Every view model is tested against the fake
   engine, never the real one — UI tests must not need an audio device or a Rust build.
-- **The fake is a contract, not a stub.** `FakeEngine` and the real engine are both driven through
+- **The fake is a contract, not a stub.** `FakeAudioEngine` and the real engine are both driven through
   the same abstract interface, and a shared conformance suite runs against both (the real one only
   in the integration job). A fake that drifts from the real engine is worse than no fake.
 - **Golden tests** are the primary defence for a heavily painted UI. Run them in a pinned Linux
@@ -85,7 +85,8 @@ span the range where audio behaviour differs. M7's closed test is the first evid
 
 | Device | Why | Status |
 |---|---|---|
-| A budget Android (< $200, 60 Hz) | Where the fast path is denied and the frame budget bites | **The Redmi** |
+| A budget Android | Where the fast path is denied and the CPU budget bites | **The Redmi**: its panel runs at 60, 90 or 120 Hz |
+| A phone with only a 60 Hz panel | The latency ledger's display line | Not owned |
 | A recent Pixel | AAudio exclusive mode, the Android happy path | Not owned |
 | An Android tablet | Expanded layout | Not owned |
 
