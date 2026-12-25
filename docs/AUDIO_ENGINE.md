@@ -57,6 +57,11 @@ bind this table:
 | One display frame (60 Hz) | 16.7 | 16.7 | 16.7 |
 | **Total** (budget) | **187.0** (190) | **109.5** (110) | **81.2** (85) |
 
+**The table leaves out the bridge, and with it Mid misses its target.** Handing a reading from Rust to
+Dart takes 0.4 to 0.8 ms on the Redmi (medians of five 8 s runs, profile build, `T-030`). At 0.8 ms Mid
+comes to 110.3 ms, and 110.7 at 44.1 kHz, against 110. The target stands (owner, 2026-12-24): `T-031`
+posts readings from the analysis thread, which shortens the snapshot line, and adds the bridge's.
+
 The latency budgets were moved on 2026-10-23, by the owner's decision (`adr/0028`). The first
 ledger, with 30 Hz snapshots, showed I/O, snapshot and display alone summing to 70 ms, more than
 the old 60 ms target before any analysis. Tuner snapshots now publish at the display rate, and

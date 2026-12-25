@@ -73,9 +73,8 @@ Decisions: `adr/0041`. The Dart half is `T-030`, in the same PR.
   failure.
 - **Redmi 23117RA68G, Android 16, 2026-12-24, no install needed:** `android_conformance` green, a resampled 44.1 kHz stream
   included, and the allocation trap armed. `android_listen`, run by itself in release: 60 s, 57.2 readings a second, **0 blocks dropped**, 5 late
-  blocks at start-up, worst callback 751 µs. **Not run:** its debug build,
-  where the trap covers the tuner's callback on the device (the host's no-allocation test does cover it), and the three together
-  from the script. `T-030` has both.
+  blocks at start-up, worst callback 751 µs. The whole script, in
+  debug, passed later that day (`T-030`): the trap covers the tuner's callback on the device too.
 - **CPU there:** the analysis thread 8.9 % of a core in a quiet room and 28 to 31 % while an A4 rings, as reported. Sampled, the
   core was at 500 of 2000 MHz two times in three: about 11 % at full speed. The session thread takes 1.3 %.
 - **It hears itself:** the phone's own A4 locked 15 times out of 15, at 440.00 ± 0.02 Hz, 0.5 s after it started (once 1.0 s).

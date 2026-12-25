@@ -26,8 +26,12 @@ for the app's life.
 ## Consequences
 
 - The ledger has the ring wait and the thread's wake as one line, the look (`adr/0041`), and Flutter's as the display frame.
-  **The bridge's own line is missing:** its cost and delay on the Redmi are unmeasured, and `T-030` stays open for them. Mid has
-  0.5 ms to spare, so a bridge slower than that goes to the owner.
+- **The bridge takes 0.4 to 0.8 ms** on the Redmi, by the medians of five 8 s runs in a profile build. One reading in a hundred waits
+  3 to 7 ms, while Dart builds a frame it would have missed anyway. With 0.8 ms Mid's worst case is 110.3 ms, 110.7 at 44.1 kHz,
+  over its 110 ms target. The owner keeps the target (2026-12-24): the line joins the ledger in `T-031`, together with the remedy,
+  posting from the analysis thread.
+- **Listening costs** 1 to 3 % of a core on Dart's thread and 0.5 to 0.8 % on the session's, as the phone reports it at 55 readings a
+  second. That is on top of the 10 to 17 % the 30 Hz dev panel already takes there.
 - The Redmi gives 55 to 57 readings a second, not 60. Its callbacks come up to 22 ms apart, and a period with nothing new sends
   nothing.
 - Nothing in the shipped app listens until `T-031`.
