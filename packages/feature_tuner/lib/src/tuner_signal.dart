@@ -14,6 +14,10 @@ part 'tuner_signal.g.dart';
 /// of the audio clock.
 const int quietSeconds = 60;
 
+/// Snapshots without a reading, about a second of them, after which the microphone counts as stalled.
+/// An open one gives readings of silence too.
+const int stalledSnapshots = 30;
+
 /// The one listener to the engine's readings: it splits them into what is continuous ([cents]) and what
 /// is discrete ([heard]), and keeps the screen on while somebody plays.
 ///
@@ -24,9 +28,7 @@ class TunerSignal {
   /// goes to [onReading], as it arrives.
   new(EngineHandle engine, this._keepAwake, {this.onReading}) {
     _readings = engine.readings.listen(_hear);
-    _snapshots = engine.snapshots.listen((snapshot) {
-      if (!snapshot.inputActive) _silence();
-    });
+    _snapshots = engine.snapshots.listen(_follow);
   }
 
   final KeepAwake _keepAwake;
@@ -47,34 +49,55 @@ class TunerSignal {
 
   int? _epoch;
 
-  /// The stream frame up to which something was played; at first, where the stream was joined.
-  var _playedUntil = 0;
+  /// The stream frame up to which there was a note; at first, where the stream was joined.
+  var _noteUntil = 0;
+
+  /// Snapshots since the last reading.
+  var _unheard = 0;
   var _awake = false;
 
   void _hear(TunerReading reading) {
-    if (reading.epoch != _epoch || reading.playing) {
-      _epoch = reading.epoch;
-      _playedUntil = reading.end;
-    }
+    _unheard = 0;
     final nearest = switch (reading.needleHz) {
       final hz? => nearestNote(hz),
       null => null,
     };
+    if (reading.epoch != _epoch || nearest != null) {
+      _epoch = reading.epoch;
+      _noteUntil = reading.end;
+    }
     _cents.value = nearest?.cents;
     _heard.value = Heard(
-      listening: true,
+      microphone: Microphone.open,
       playing: reading.playing,
       note: HeardNote.from(reading, nearest),
     );
-    _stayAwake(on: reading.end - _playedUntil < quietSeconds * reading.sampleRate);
+    _stayAwake(on: reading.end - _noteUntil < quietSeconds * reading.sampleRate);
     onReading?.call(reading);
   }
 
-  /// The microphone is closed: no note outlives it, and the screen may sleep.
-  void _silence() {
+  void _follow(SessionSnapshot snapshot) {
+    final microphone = switch (snapshot) {
+      SessionSnapshot(state: SessionState.recovering) => Microphone.reopening,
+      SessionSnapshot(inputActive: false) => Microphone.closed,
+      // Only once the callback has run does the engine know whether it can analyse the input.
+      SessionSnapshot(diagnostics: StreamDiagnostics(analysing: false, framesPlayed: > 0)) =>
+        Microphone.unusable,
+      _ => Microphone.open,
+    };
+    if (microphone == Microphone.open && _unheard < stalledSnapshots) {
+      _unheard++;
+      if (_heard.value.microphone != Microphone.open) _heard.value = Heard(microphone: microphone);
+    } else {
+      _silence(microphone);
+    }
+  }
+
+  /// Nothing is heard: no note outlives the microphone, and the screen may sleep.
+  void _silence(Microphone microphone) {
     _epoch = null;
     _cents.value = null;
-    _heard.value = const Heard();
+    _heard.value = Heard(microphone: microphone);
     _stayAwake(on: false);
   }
 

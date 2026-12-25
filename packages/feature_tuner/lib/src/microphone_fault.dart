@@ -1,4 +1,5 @@
 import 'package:audio_engine/audio_engine.dart';
+import 'package:core_domain/core_domain.dart';
 import 'package:core_platform/core_platform.dart';
 import 'package:feature_tuner/src/tuner_controller.dart';
 import 'package:flutter/material.dart';
@@ -24,16 +25,20 @@ class MicrophoneFault extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Text(
-          input != null
-              ? 'The microphone is not available. Another app may be using it.'
-              : 'The audio stopped and did not come back.',
+          switch (input ?? stream) {
+            AudioFault.configurationUnsupported =>
+              'This device refused the audio settings the tuner needs.',
+            AudioFault.internal => 'Something went wrong in the audio engine.',
+            _ when input != null => 'The microphone is not available. Another app may be using it.',
+            _ => 'The audio stopped and did not come back.',
+          },
           key: const Key('tuner.fault'),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 12),
         FilledButton(
           key: const Key('tuner.retryMic'),
-          onPressed: ref.read(tunerControllerProvider.notifier).retryMicrophone,
+          onPressed: ref.read(tunerControllerProvider.notifier).retry,
           child: const Text('Try again'),
         ),
       ],

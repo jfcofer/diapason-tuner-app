@@ -12,7 +12,8 @@ import 'package:flutter/widgets.dart';
 /// - **needle**: from the first reading of the note to the first with a needle, on the stream's clock;
 /// - **way**: from the callback that delivered a reading's newest sample to its arrival here, on the
 ///   host's monotonic clock: the analysis thread, the reading interval and the bridge;
-/// - **screen**: from that arrival to the end of the next frame rasterised.
+/// - **screen**: from the arrival of a reading with a needle, which always changes the screen, to the end
+///   of the next frame rasterised.
 ///
 /// The microphone's own latency is in none of them (`T-002f`).
 class StageLog {
@@ -25,6 +26,9 @@ class StageLog {
   final void Function(String line) _print;
 
   TunerReading? _onset;
+
+  /// The note is over, and its last frames have not been timed yet.
+  var _ended = false;
   int? _needleAt;
   final _way = <int>[];
   final _screen = <int>[];
@@ -35,30 +39,28 @@ class StageLog {
 
   /// Take [reading] as it arrives.
   void hear(TunerReading reading) {
-    final onset = _onset;
-    if (!reading.playing || (onset != null && onset.epoch != reading.epoch)) {
-      if (onset != null) _report(onset);
-      _onset = null;
-      return;
-    }
-    if (onset == null) {
-      _onset = reading;
-      _needleAt = null;
-      _way.clear();
-      _screen.clear();
-      _unseen.clear();
-    }
-    if (reading.needleHz != null) _needleAt ??= reading.end;
-    final arrived = _now();
-    _way.add(arrived - reading.calledNs ~/ 1000);
-    _unseen.add(arrived);
     if (!_timing) {
       _timing = true;
       WidgetsBinding.instance.addTimingsCallback(frames);
     }
+    if (!reading.playing) {
+      _ended = _onset != null;
+      return;
+    }
+    final onset = _onset;
+    if (onset == null || _ended || onset.epoch != reading.epoch) {
+      _report();
+      _onset = reading;
+    }
+    final arrived = _now();
+    _way.add(arrived - reading.calledNs ~/ 1000);
+    if (reading.needleHz != null) {
+      _needleAt ??= reading.end;
+      _unseen.add(arrived);
+    }
   }
 
-  /// Take the [timings] of frames that were drawn. Called by the binding, about once a second.
+  /// Take the [timings] of frames that were drawn. The binding calls it up to a second after them.
   @visibleForTesting
   void frames(List<FrameTiming> timings) {
     for (final frame in timings) {
@@ -68,14 +70,24 @@ class StageLog {
       _screen.addAll(_unseen.where((at) => at <= built).map((at) => shown - at));
       _unseen.removeWhere((at) => at <= built);
     }
+    if (_ended && _unseen.isEmpty) _report();
   }
 
-  void _report(TunerReading onset) {
+  /// Print the note there was, if any, and forget it.
+  void _report() {
+    final onset = _onset;
+    if (onset == null) return;
     final needle = switch (_needleAt) {
       final at? => '${((at - onset.end) * 1000 / onset.sampleRate).toStringAsFixed(1)} ms',
       null => 'none',
     };
     _print('stages: needle $needle; way ${_spread(_way)}; screen ${_spread(_screen)}');
+    _onset = null;
+    _needleAt = null;
+    _ended = false;
+    _way.clear();
+    _screen.clear();
+    _unseen.clear();
   }
 }
 

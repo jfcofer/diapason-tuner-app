@@ -14,7 +14,9 @@ class PlatformSettingsStore implements SettingsStore {
   Future<bool> listeningConsent() async {
     try {
       return await _preferences.getBool(_listeningConsent) ?? false;
-    } on Exception {
+      // Errors too: the plugin throws them when its native side is missing, and the app waits for this
+      // before its first frame.
+    } on Object {
       return false;
     }
   }
@@ -23,7 +25,7 @@ class PlatformSettingsStore implements SettingsStore {
   Future<void> saveListeningConsent() async {
     try {
       await _preferences.setBool(_listeningConsent, true);
-    } on Exception {
+    } on Object {
       // Asked again next time, as the interface says.
     }
   }

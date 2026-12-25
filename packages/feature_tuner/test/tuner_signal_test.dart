@@ -93,6 +93,39 @@ void main() {
     expect(signal.heard.value.note?.name, 'E');
   });
 
+  test('what the microphone is doing comes from the session', () async {
+    expect(signal.heard.value.microphone, Microphone.open, reason: 'before any reading');
+    Future<Microphone> after(SessionSnapshot snapshot) async {
+      engine.emit(snapshot);
+      await pumpEventQueue();
+      return signal.heard.value.microphone;
+    }
+
+    final open = engine.current;
+    const unusable = StreamDiagnostics(backend: 'fake', framesPlayed: 960);
+    expect(await after(open.copyWith(diagnostics: unusable)), Microphone.unusable);
+    expect(await after(open), Microphone.open);
+    expect(await after(open.copyWith(state: SessionState.recovering)), Microphone.reopening);
+    engine.stop();
+    await pumpEventQueue();
+    expect(signal.heard.value.microphone, Microphone.closed);
+  });
+
+  test('a microphone that goes quiet without closing keeps no note and no lit screen', () async {
+    await hear(at(1, hz: 110));
+    for (var i = 0; i < stalledSnapshots; i++) {
+      engine.emit(engine.current);
+    }
+    await pumpEventQueue();
+    expect(signal.heard.value.note, isNotNull, reason: 'a second is allowed');
+    engine.emit(engine.current);
+    await pumpEventQueue();
+    expect(signal.heard.value, const Heard(microphone: Microphone.open));
+    expect(screen.on, isFalse);
+    await hear(at(2, hz: 110));
+    expect(signal.heard.value.note, isNotNull);
+  });
+
   test('no note outlives the microphone', () async {
     await hear(at(1, hz: 110));
     engine.stop();
@@ -114,6 +147,14 @@ void main() {
       expect(screen.on, isTrue, reason: 'a note brings it back');
       await hear(at(129));
       expect(screen.on, isTrue, reason: 'counted from the note');
+    });
+
+    test('is not kept on by noise, which is no note', () async {
+      await hear(at(1, hz: 110));
+      await hear(at(60, playing: true));
+      expect(screen.on, isTrue);
+      await hear(at(61, playing: true));
+      expect(screen.on, isFalse);
     });
 
     test('counts afresh in a new stream, whose clock starts again', () async {

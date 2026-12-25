@@ -69,14 +69,29 @@ final class HeardNote {
   String toString() => 'HeardNote($name${octave ?? '?'}, ${intonation.name}, locked: $locked)';
 }
 
+/// What the tuner's microphone is doing.
+enum Microphone {
+  /// Closed.
+  closed,
+
+  /// The stream broke, and the engine is opening it again.
+  reopening,
+
+  /// Open, and listened to.
+  open,
+
+  /// Open, at a rate the tuner cannot analyse on a device that refused another (`docs/adr/0041`).
+  unusable,
+}
+
 /// What the tuner hears, as far as it changes seldom enough for Riverpod (`docs/ARCHITECTURE.md` §5).
 @immutable
 final class Heard {
   /// Creates a state; the default is a microphone that is closed.
-  const new({this.listening = false, this.playing = false, this.note});
+  const new({this.microphone = Microphone.closed, this.playing = false, this.note});
 
-  /// The microphone is open and readings come.
-  final bool listening;
+  /// What the microphone is doing.
+  final Microphone microphone;
 
   /// Something is being played.
   final bool playing;
@@ -87,13 +102,13 @@ final class Heard {
   @override
   bool operator ==(Object other) =>
       other is Heard &&
-      other.listening == listening &&
+      other.microphone == microphone &&
       other.playing == playing &&
       other.note == note;
 
   @override
-  int get hashCode => Object.hash(listening, playing, note);
+  int get hashCode => Object.hash(microphone, playing, note);
 
   @override
-  String toString() => 'Heard(listening: $listening, playing: $playing, $note)';
+  String toString() => 'Heard(${microphone.name}, playing: $playing, $note)';
 }

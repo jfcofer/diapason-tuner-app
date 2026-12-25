@@ -193,16 +193,23 @@ if [[ "$artifact" == *.apk ]]; then
     manifest="$("$aapt2" dump xmltree --file AndroidManifest.xml "$artifact" 2>/dev/null)"
     no_backup="$(grep -cE 'allowBackup\(0x[0-9a-f]+\)=false' <<<"$manifest")"
     rules="$(grep -c 'dataExtractionRules' <<<"$manifest")"
+    # Resource paths may be shortened, so ask the table where the file went.
+    file="$("$aapt2" dump resources "$artifact" 2>/dev/null | grep -A1 'xml/data_extraction_rules' | grep -oP '\(file\) \K\S+')"
+    excluded="$("$aapt2" dump xmltree --file "${file:-none}" "$artifact" 2>/dev/null | grep -c 'E: exclude')"
 else
     # Protobuf again: the attribute's name, then field 3 (its value) with its length.
     manifest="$work/base/manifest/AndroidManifest.xml"
     no_backup="$(LC_ALL=C grep -caP 'allowBackup\x1a\x05false' "$manifest" 2>/dev/null)"
     rules="$(grep -ca 'dataExtractionRules' "$manifest" 2>/dev/null)"
+    excluded="$(grep -ao 'exclude"' "$work/base/res/xml/data_extraction_rules.xml" 2>/dev/null | wc -l)"
 fi
 if [[ "${no_backup:-0}" -eq 0 ]]; then
     fail "the app's data would be backed up" 'The manifest must say android:allowBackup="false".'
 elif [[ "${rules:-0}" -eq 0 ]]; then
     fail "the app's data could move to another phone" "The manifest must name its android:dataExtractionRules."
+elif [[ "${excluded:-0}" -ne 18 ]]; then
+    # Android's nine data domains, for the cloud and for transfers.
+    fail "the extraction rules exclude ${excluded:-0} of 18 domains" "See res/xml/data_extraction_rules.xml."
 else
     ok "nothing is backed up" "allowBackup=false, with extraction rules"
 fi

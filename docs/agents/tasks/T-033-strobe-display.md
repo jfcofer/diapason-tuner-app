@@ -52,6 +52,7 @@ lawyer has assessed this.
       yet: add it, or record why not.
 - [ ] Goldens at 3 widths × 2 themes, with contrast and tap-target guidelines. Usable at 320 dp and in
       landscape. Expanded layout stays M6.
+- [ ] A route change shows a brief indicator (`PLATFORM_AUDIO.md` §2). Only the dev panel shows `rebuilds` since `T-031`.
 - [ ] TalkBack announces state. Reduced motion is fully usable.
 - [ ] `T-002f` and `T-002e` done; the lifecycle rows rerun.
 - [ ] About five guitarists who have not used a strobe read flat, sharp and in tune with no instruction.

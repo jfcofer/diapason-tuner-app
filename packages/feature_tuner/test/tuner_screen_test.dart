@@ -199,7 +199,10 @@ void main() {
     await pumpTuner(tester, permission: FakeMicrophonePermission(), diagnostics: false);
     await tapAndSettle(tester, const Key('tuner.micAction'));
     final shown = tester.widgetList<Text>(find.byType(Text)).map((t) => t.data);
-    expect(shown, unorderedEquals(['Diapason', '–', '', 'Not listening', 'Pause listening']));
+    expect(
+      shown,
+      unorderedEquals(['Diapason', '–', '', 'Listening. Play a string.', 'Pause listening']),
+    );
   });
 
   testWidgets('a permanent refusal sends the user to Settings at once, without prompting', (
@@ -280,6 +283,28 @@ void main() {
 
     navigator.pop();
     await tester.pumpAndSettle();
+    expect(fakes.engine.current.inputActive, isTrue);
+  });
+
+  testWidgets('coming back on the very frame that hid the tuner listens too', (tester) async {
+    final fakes = TunerFakes();
+    await pumpScreen(tester, fakes);
+    await tapAndSettle(tester, const Key('tuner.micAction'));
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    // As the router's `go` does: a page replaces the last, which stays until the new one is in.
+    void go(Widget page) =>
+        navigator.pushReplacement(MaterialPageRoute<void>(builder: (_) => page));
+    go(const Text('elsewhere'));
+    for (var i = 0; i < 200 && fakes.engine.current.inputActive; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(fakes.engine.current.state, SessionState.stopped);
+
+    // The old page is hidden but may not be disposed, and its controller with it.
+    go(const TunerScreen());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
     expect(fakes.engine.current.inputActive, isTrue);
   });
 
@@ -405,6 +430,48 @@ void main() {
     expect(find.text('Audio route changed 2×'), findsOneWidget);
   });
 
+  testWidgets('a permission request that is never answered leaves a way to ask again', (
+    tester,
+  ) async {
+    final permission = _Unanswered();
+    await pumpTuner(tester, permission: permission);
+    await tapAndSettle(tester, const Key('tuner.micAction'));
+    expect(find.byKey(const Key('tuner.micAction')), findsOneWidget);
+
+    permission.answers = true;
+    await tapAndSettle(tester, const Key('tuner.micAction'));
+    expect(find.byKey(const Key('tuner.listenToggle')), findsOneWidget);
+  });
+
+  testWidgets('in production a failed stream says so, and starts again when asked', (tester) async {
+    final engine = await pumpTuner(
+      tester,
+      permission: FakeMicrophonePermission(initial: MicrophonePermissionStatus.granted),
+      settings: FakeSettingsStore(consent: true),
+      diagnostics: false,
+    );
+    for (final (fault, says) in [
+      (AudioFault.deviceUnavailable, 'did not come back'),
+      (AudioFault.configurationUnsupported, 'refused the audio settings'),
+      (AudioFault.internal, 'went wrong'),
+    ]) {
+      engine.emit(
+        SessionSnapshot(
+          state: SessionState.failed,
+          sampleRate: 0,
+          fault: fault,
+          diagnostics: const StreamDiagnostics(backend: 'fake'),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(textOf(tester, 'tuner.fault'), contains(says));
+      await tapAndSettle(tester, const Key('tuner.retryMic'));
+      expect(engine.current.inputActive, isTrue);
+      expect(find.byKey(const Key('tuner.fault')), findsNothing);
+    }
+  });
+
   testWidgets('a microphone fault with the permission granted offers a retry', (tester) async {
     final engine = await pumpTuner(
       tester,
@@ -427,4 +494,13 @@ void main() {
     expect(centsText(-0.04), '0.0 cents');
     expect(centsText(49.96), '+50.0 cents');
   });
+}
+
+/// A system whose permission dialog went away without an answer, until [answers].
+class _Unanswered extends FakeMicrophonePermission {
+  bool answers = false;
+
+  @override
+  Future<MicrophonePermissionStatus> request() =>
+      answers ? super.request() : Completer<MicrophonePermissionStatus>().future;
 }

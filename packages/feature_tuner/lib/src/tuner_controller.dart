@@ -16,7 +16,12 @@ part 'tuner_controller.g.dart';
 @immutable
 final class TunerState {
   /// Creates a state.
-  const new({required this.listening, this.permission, this.toneWanted = false});
+  const new({
+    required this.listening,
+    this.permission,
+    this.launching = false,
+    this.toneWanted = false,
+  });
 
   /// Whether the user wants the tuner to listen. A refusal does not change it, so a grant made in
   /// Settings starts listening on the way back.
@@ -26,6 +31,10 @@ final class TunerState {
   /// user has never asked to listen: Android says "refused" of a permission nobody has asked for yet.
   final MicrophonePermissionStatus? permission;
 
+  /// The permission is being read for the first time and nobody has been asked anything: a moment with
+  /// nothing to show yet.
+  final bool launching;
+
   /// The user started the development A4 tone.
   final bool toneWanted;
 
@@ -33,10 +42,12 @@ final class TunerState {
   TunerState copyWith({
     ListeningChoice? listening,
     MicrophonePermissionStatus? permission,
+    bool? launching,
     bool? toneWanted,
   }) => TunerState(
     listening: listening ?? this.listening,
     permission: permission ?? this.permission,
+    launching: launching ?? this.launching,
     toneWanted: toneWanted ?? this.toneWanted,
   );
 
@@ -45,10 +56,11 @@ final class TunerState {
       other is TunerState &&
       other.listening == listening &&
       other.permission == permission &&
+      other.launching == launching &&
       other.toneWanted == toneWanted;
 
   @override
-  int get hashCode => Object.hash(listening, permission, toneWanted);
+  int get hashCode => Object.hash(listening, permission, launching, toneWanted);
 }
 
 /// The tuner's control flow: permission first, then the stream (`docs/PLATFORM_AUDIO.md` §2), and
@@ -61,7 +73,9 @@ final class TunerState {
 class TunerController extends _$TunerController {
   late EngineHandle _engine;
   var _foreground = true;
-  var _visible = true;
+
+  /// Every tuner page alive that has said whether it is on screen. During a transition there are two.
+  final _screens = <Object, bool>{};
   EngineTarget _applied = EngineTarget.stopped;
   var _toneSent = false;
 
@@ -75,7 +89,7 @@ class TunerController extends _$TunerController {
     final lifecycle = ref.read(appLifecycleProvider);
     // A rebuilt notifier starts from nothing sent, like a new one.
     _foreground = _isForeground(lifecycle.current);
-    _visible = true;
+    _screens.clear();
     _applied = EngineTarget.stopped;
     _toneSent = false;
     _asked = false;
@@ -85,7 +99,7 @@ class TunerController extends _$TunerController {
       _release();
     });
     unawaited(_readPermission());
-    return TunerState(listening: ref.read(listeningProvider));
+    return TunerState(listening: ref.read(listeningProvider), launching: true);
   }
 
   /// The user asked to listen. Ask for the microphone if needed, tell the engine the answer, then
@@ -94,7 +108,7 @@ class TunerController extends _$TunerController {
   Future<void> listen() async {
     _asked = true;
     ref.read(listeningProvider.notifier).ask();
-    state = state.copyWith(listening: ref.read(listeningProvider));
+    state = state.copyWith(listening: ref.read(listeningProvider), launching: false);
     final permission = ref.read(microphonePermissionProvider);
     var status = await permission.status();
     if (status != MicrophonePermissionStatus.granted &&
@@ -112,10 +126,12 @@ class TunerController extends _$TunerController {
     _apply();
   }
 
-  /// Ask for the microphone again after the engine reported an input fault, with the permission
-  /// already granted: a device that was busy or briefly gone may be back.
-  void retryMicrophone() {
-    if (_applied == EngineTarget.duplex) _engine.start(input: true);
+  /// Start again what the engine reported it could not run: a device that was busy or briefly gone may
+  /// be back.
+  void retry() {
+    if (_applied != EngineTarget.stopped) {
+      _engine.start(input: _applied == EngineTarget.duplex);
+    }
   }
 
   /// Open the system settings, the only way back from a permanent refusal.
@@ -128,14 +144,17 @@ class TunerController extends _$TunerController {
     _apply();
   }
 
-  /// Whether the tuner is on screen, as `TunerVisibility` sees it. Off it nothing listens; back on it,
-  /// it listens again unless the user paused it (`docs/PLATFORM_AUDIO.md` §5, L11).
-  void setVisible({required bool visible}) {
-    if (visible == _visible) return;
-    _visible = visible;
-    if (!visible) state = state.copyWith(toneWanted: false);
+  /// Whether [screen], one of the tuner's pages, is on screen, as its `TunerVisibility` sees it. With
+  /// none of them there nothing listens; with one back, the tuner listens again unless the user paused
+  /// it (`docs/PLATFORM_AUDIO.md` §5, L11).
+  void setVisible({required Object screen, required bool visible}) {
+    _screens[screen] = visible;
+    if (!_visible && state.toneWanted) state = state.copyWith(toneWanted: false);
     _apply();
   }
+
+  /// Until a page has reported, the one that built this controller is taken to be in front.
+  bool get _visible => _screens.isEmpty || _screens.values.any((visible) => visible);
 
   /// The permission when the tuner opens, read without prompting: a tuner the user has agreed to
   /// starts listening here.
@@ -153,7 +172,10 @@ class TunerController extends _$TunerController {
         status == MicrophonePermissionStatus.granted ||
         status == MicrophonePermissionStatus.permanentlyDenied;
     // Refused, with nobody ever asked, only means that it still has to be explained.
-    if (settled || state.listening.consented) state = state.copyWith(permission: status);
+    state = state.copyWith(
+      permission: settled || state.listening.consented ? status : null,
+      launching: false,
+    );
     _apply();
   }
 

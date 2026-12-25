@@ -64,7 +64,9 @@ String centsText(double? cents) {
 }
 
 String _status(Heard heard) => switch (heard) {
-  Heard(listening: false) => 'Not listening',
+  Heard(microphone: Microphone.closed) => 'Not listening',
+  Heard(microphone: Microphone.reopening) => 'Reconnecting the microphone…',
+  Heard(microphone: Microphone.unusable) => 'The tuner cannot use this device’s microphone.',
   Heard(note: HeardNote(locked: true)) => 'In tune, steady',
   Heard(note: HeardNote(:final intonation)) => switch (intonation) {
     Intonation.flat => 'Flat',

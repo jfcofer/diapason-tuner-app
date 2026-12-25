@@ -17,8 +17,9 @@ class MicrophonePrompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final listening = state.listening;
-    // Agreed to before, and the permission not read yet: a moment, with nothing to explain in it.
-    if (listening.consented && state.permission == null) return const SizedBox.shrink();
+    // Agreed to before, and the permission not read yet: a moment, with nothing to explain in it. Once
+    // the user has been asked there is always a way on, even if the system never answers.
+    if (listening.consented && state.launching) return const SizedBox.shrink();
     if (listening.consented && state.permission == MicrophonePermissionStatus.granted) {
       return FilledButton.tonal(
         key: const Key('tuner.listenToggle'),
