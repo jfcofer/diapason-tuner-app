@@ -5,6 +5,10 @@ import 'package:meta/meta.dart';
 /// The note number of A4, on the MIDI scale.
 const int a4Note = 69;
 
+/// How far from a note still counts as in tune, in cents, until the user can choose
+/// (`docs/PRODUCT_SPEC.md` §2). The engine's lock starts from the same.
+const double defaultToleranceCents = 3;
+
 /// How far below a tie, in semitones, a frequency still goes to the upper note.
 ///
 /// Exactly between two semitones, the logarithms of Dart and Rust can differ in their last bit and

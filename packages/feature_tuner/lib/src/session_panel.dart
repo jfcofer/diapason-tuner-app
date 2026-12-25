@@ -2,62 +2,45 @@ import 'dart:math' as math;
 
 import 'package:audio_engine/audio_engine.dart';
 import 'package:core_domain/core_domain.dart';
-import 'package:core_platform/core_platform.dart';
-import 'package:feature_tuner/src/microphone_prompt.dart';
 import 'package:feature_tuner/src/tuner_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The microphone flow and the live session: development scaffolding until the M3 tuner UI.
+/// Development diagnostics: the engine's builds, the live session and the test tone. The dev and stg
+/// flavours show it (`docs/CI_RELEASE.md` §6), until the overlay replaces it (`T-002e`).
 ///
-/// It rebuilds on every snapshot, about 30 times a second, because it prints the input level as
-/// text. The real level meter will be a painter fed from the stream (`docs/ARCHITECTURE.md` §5).
+/// It rebuilds on every snapshot, about 30 times a second, because it prints the input level as text.
 class SessionPanel extends ConsumerWidget {
   /// Creates the panel.
   const new({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tuner = ref.watch(tunerControllerProvider);
+    final status = ref.watch(engineStatusProvider);
     final snapshot = ref.watch(sessionSnapshotProvider).value;
-    final controller = ref.read(tunerControllerProvider.notifier);
-    final diagnostics = ref.watch(showEngineDiagnosticsProvider);
+    final toneWanted = ref.watch(tunerControllerProvider.select((t) => t.toneWanted));
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        MicrophonePrompt(state: tuner, controller: controller),
-        if (snapshot != null) ...[
-          const SizedBox(height: 24),
-          _Readout(snapshot: snapshot, diagnostics: diagnostics),
-        ],
-        if (snapshot?.inputFault != null &&
-            tuner.permission == MicrophonePermissionStatus.granted) ...[
-          const SizedBox(height: 12),
-          FilledButton(
-            key: const Key('tuner.retryMic'),
-            onPressed: controller.retryMicrophone,
-            child: const Text('Retry microphone'),
-          ),
-        ],
-        if (diagnostics) ...[
-          const SizedBox(height: 24),
-          OutlinedButton(
-            key: const Key('tuner.testTone'),
-            onPressed: controller.toggleTestTone,
-            child: Text(tuner.toneWanted ? 'Stop test tone' : 'Play A4 test tone'),
-          ),
-        ],
+        Text(status.dspBuild, key: const Key('tuner.dspBuild')),
+        Text(status.engineBuild),
+        if (snapshot != null) ...[const SizedBox(height: 12), _Readout(snapshot: snapshot)],
+        const SizedBox(height: 12),
+        OutlinedButton(
+          key: const Key('tuner.testTone'),
+          onPressed: ref.read(tunerControllerProvider.notifier).toggleTestTone,
+          child: Text(toneWanted ? 'Stop test tone' : 'Play A4 test tone'),
+        ),
       ],
     );
   }
 }
 
 class _Readout extends StatelessWidget {
-  const new({required this.snapshot, required this.diagnostics});
+  const new({required this.snapshot});
 
   final SessionSnapshot snapshot;
-  final bool diagnostics;
 
   @override
   Widget build(BuildContext context) {
@@ -69,13 +52,13 @@ class _Readout extends StatelessWidget {
     final lines = <String>[
       'Stream: ${snapshot.state.name} at ${snapshot.sampleRate} Hz',
       if (snapshot.inputActive) 'Microphone: $level' else 'Microphone: off',
-      if (snapshot.diagnostics.requestedInputPreset case final requested? when diagnostics)
+      if (snapshot.diagnostics.requestedInputPreset case final requested?)
         'Preset: ${requested.name} requested, ${_presetName(snapshot.diagnostics)} obtained',
-      if (snapshot.callbackLoad case final load? when diagnostics)
+      if (snapshot.callbackLoad case final load?)
         _callbackLine(snapshot.diagnostics.worstCallback, load),
-      if (snapshot.diagnostics.bufferFrames case final buffer? when diagnostics)
+      if (snapshot.diagnostics.bufferFrames case final buffer?)
         _bufferLine(buffer, snapshot.diagnostics),
-      if (snapshot.inputActive && diagnostics) _analysisLine(snapshot.diagnostics),
+      if (snapshot.inputActive) _analysisLine(snapshot.diagnostics),
       if (snapshot.inputFault case final fault?) 'Microphone unavailable: ${fault.name}',
       if (snapshot.fault case final fault?) 'Audio stopped: ${fault.name}',
       if (snapshot.rebuilds > 0) 'Audio route changed ${snapshot.rebuilds}×',

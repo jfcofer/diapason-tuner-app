@@ -2,8 +2,8 @@ import 'package:core_platform/core_platform.dart';
 import 'package:feature_tuner/src/tuner_controller.dart';
 import 'package:flutter/material.dart';
 
-/// The microphone, from the user's side: why the tuner wants it, how to recover a refusal, and,
-/// once granted, the control that starts and stops listening (`docs/PLATFORM_AUDIO.md` §2).
+/// The microphone, from the user's side: why the tuner wants it, how to recover a refusal, and, once
+/// both are settled, the control that pauses and resumes listening (`docs/adr/0036`).
 class MicrophonePrompt extends StatelessWidget {
   /// Creates the prompt for [state], acting through [controller].
   const new({required this.state, required this.controller, super.key});
@@ -16,15 +16,14 @@ class MicrophonePrompt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (state.permission == MicrophonePermissionStatus.granted) {
-      final listening = state.listenWanted;
-      return Semantics(
-        toggled: listening,
-        child: FilledButton.tonal(
-          key: const Key('tuner.listenToggle'),
-          onPressed: listening ? controller.stopListening : controller.listen,
-          child: Text(listening ? 'Stop listening' : 'Start listening'),
-        ),
+    final listening = state.listening;
+    // Agreed to before, and the permission not read yet: a moment, with nothing to explain in it.
+    if (listening.consented && state.permission == null) return const SizedBox.shrink();
+    if (listening.consented && state.permission == MicrophonePermissionStatus.granted) {
+      return FilledButton.tonal(
+        key: const Key('tuner.listenToggle'),
+        onPressed: listening.wanted ? controller.pause : controller.listen,
+        child: Text(listening.wanted ? 'Pause listening' : 'Listen'),
       );
     }
     final (message, action, onPressed) = switch (state.permission) {
