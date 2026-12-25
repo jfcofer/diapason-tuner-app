@@ -53,20 +53,16 @@ bind this table:
 | One hop, waiting for the next frame | 5 | 2.5 | 2.5 |
 | **Chain line, asserted** (measured worst, both rates) | **122.7** (117.1) | **50.2** (49.1) | **21.9** (21.7) |
 | Smoothing: two hops, the median of five (§3, `adr/0032`) | 10 | 5 | 5 |
-| Snapshot period: tuner snapshots at 60 Hz | 16.7 | 16.7 | 16.7 |
+| Reading interval: the least between two posted (`adr/0043`) | 8.3 | 8.3 | 8.3 |
+| Bridge to Dart (`adr/0042`, measured) | 0.8 | 0.8 | 0.8 |
 | One display frame (60 Hz) | 16.7 | 16.7 | 16.7 |
-| **Total** (budget) | **187.0** (190) | **109.5** (110) | **81.2** (85) |
-
-**The table leaves out the bridge, and with it Mid misses its target.** Handing a reading from Rust to
-Dart takes 0.4 to 0.8 ms on the Redmi (medians of five 8 s runs, profile build, `T-030`). At 0.8 ms Mid
-comes to 110.3 ms, and 110.7 at 44.1 kHz, against 110. The target stands (owner, 2026-12-24): `T-031`
-posts readings from the analysis thread, which shortens the snapshot line, and adds the bridge's.
+| **Total** (budget) | **179.5** (190) | **102.0** (110) | **73.7** (85) |
 
 The latency budgets were moved on 2026-10-23, by the owner's decision (`adr/0028`). The first
 ledger, with 30 Hz snapshots, showed I/O, snapshot and display alone summing to 70 ms, more than
-the old 60 ms target before any analysis. Tuner snapshots now publish at the display rate, and
-each target sits just above its range's worst case. Under low-power mode the tuner trades latency
-for battery, and the snapshot line of this ledger does not apply.
+the old 60 ms target before any analysis. Readings now leave the analysis thread as soon as they are
+there, at most 120 a second (`adr/0043`). Under low-power mode the tuner trades latency for battery,
+and the reading line of this ledger does not apply.
 
 **The ledger measures from silence; a note that follows another is gated on its own**
 (`tests/chain.rs`, `a_downward_change_meets_the_fail_lines_and_never_shows_a_wrong_octave`,
@@ -78,28 +74,28 @@ first frame from which every frame holds:
   counts (owner, 2026-10-23), because an octave error keeps the letter and the cents;
 - **the octave is known:** the right note within ±5 ¢, not flagged.
 
-A total adds the target range's ledger lines after the smoothing (54.3 ms: I/O, the analysis
-thread, snapshot, display), since the needle's time includes it. The new notes have a weak fundamental (`synth::WEAK_FUNDAMENTAL`, `WEAK_LOW_B`). In
+A total adds the target range's ledger lines after the smoothing (46.8 ms: I/O, the analysis
+thread, the reading interval, the bridge, display), since the needle's time includes it. The new notes have a weak fundamental (`synth::WEAK_FUNDAMENTAL`, `WEAK_LOW_B`). In
 every case below, no frame shows a wrong note once judged by the leap rule (§2).
 
 | Downward change, 48 / 44.1 kHz | Needle (ms) | Total (ms) | Octave known (ms) | Target / fails at |
 |---|---|---|---|---|
-| E4 → low E, E4 stopped | 65 / 63.8 | 119.3 / 118.1 | 170 / 170.5 | 110 / 150 |
-| E4 → low E, after a 0.1 s gap | 42.5 / 42.5 | 96.8 / 96.9 | 145 / 149.2 | 110 / 150 |
-| E4 → low E, E4 rings 12 dB under (τ 0.6–3 s) | 60 / 61.3 | 114.3 / 115.6 | 165 / 165.4 | 110 / 150 |
-| A2 → bass E, A2 stopped | 125 / 128.6 | 179.3 / 182.9 | as the needle | 190 / 260 |
-| A2 → bass E, after a 0.1 s gap | 95 / 98.4 | 149.3 / 152.7 | as the needle | 190 / 260 |
-| A2 → bass E, A2 rings 12 dB under (τ 0.6–3 s) | 110 / 113.6 | 164.3 / 167.9 | as the needle | 190 / 260 |
-| A2 → low B, A2 stopped | 125 / 123.6 | 179.3 / 177.9 | as the needle | 190 / 260 |
-| A2 → low B, A2 rings 12 dB under, τ 1.5 s | 110 / 138.5 | 164.3 / 192.9 | as the needle | 190 / 260 |
+| E4 → low E, E4 stopped | 65 / 63.8 | 111.8 / 110.6 | 170 / 170.5 | 110 / 150 |
+| E4 → low E, after a 0.1 s gap | 42.5 / 42.5 | 89.3 / 89.4 | 145 / 149.2 | 110 / 150 |
+| E4 → low E, E4 rings 12 dB under (τ 0.6–3 s) | 60 / 61.3 | 106.8 / 108.1 | 165 / 165.4 | 110 / 150 |
+| A2 → bass E, A2 stopped | 125 / 128.6 | 171.8 / 175.4 | as the needle | 190 / 260 |
+| A2 → bass E, after a 0.1 s gap | 95 / 98.4 | 141.8 / 145.2 | as the needle | 190 / 260 |
+| A2 → bass E, A2 rings 12 dB under (τ 0.6–3 s) | 110 / 113.6 | 156.8 / 160.4 | as the needle | 190 / 260 |
+| A2 → low B, A2 stopped | 125 / 123.6 | 171.8 / 170.4 | as the needle | 190 / 260 |
+| A2 → low B, A2 rings 12 dB under, τ 1.5 s | 110 / 138.5 | 156.8 / 185.4 | as the needle | 190 / 260 |
 
 Every change gated here meets its fail line, on the estimate and on the needle alike for wrong
 frames. Low's estimate under a string ringing 12 dB down wanders past ±5 ¢ in single frames, by up
 to 6.1 ¢ under a bass E and 8 ¢ under a low B, for as long as that string lasts: a three-period
 window's limit. On the estimate, that kept the needle's time at 330 / 402.9 ms (A2 → bass E, τ 3 s)
 and 585 / 358.0 ms (low B), past the fail line, until `T-003f`'s median of five removed those frames
-(the owner's decision of 2026-10-23 gave it their 260 ms gate). One row, the low B at 44.1 kHz, is
-2.9 ms past its 190 ms target. On the stopped and gap rows the needle is the smoothing line (5 or
+(the owner's decision of 2026-10-23 gave it their 260 ms gate). One row, a low E after an E4 that
+stopped, is 1.8 ms past its 110 ms target. On the stopped and gap rows the needle is the smoothing line (5 or
 10 ms) behind the estimate, so their totals are `T-003c`'s; on the 12 dB-under rows it is faster
 than the estimate was, which wandered and the median does not. A low E's octave is known only once Low, which can see
 41.2 Hz, reads it (§2), so 105–110 ms after the needle. Under an E4 ringing 12 dB down, at 44.1 kHz,
@@ -112,10 +108,9 @@ where the last note put it, as if that note had stopped. Counted as misses, they
 from the next note's range by chance of where the onset fell: an A2 after an A3 and 0.15 s took up
 to 155 ms in all (fails at 150). Gated over 0.15 and 0.2 s gaps, each at four onset offsets, sine
 and weak fundamental, both rates (`tests/chain.rs`,
-`a_downward_change_after_a_gap_the_hold_spans_meets_the_fail_line`): A3 → A2 totals 79–102 ms,
-A1 → low B 130–181 ms. The cost: a note whose range a lucky scan had reached during the gap now
-waits for its own scan, so A2 → bass E after 0.1 s takes 149.3 / 152.7 ms in all (was 114.3 /
-117.8), inside its target.
+`a_downward_change_after_a_gap_the_hold_spans_meets_the_fail_line`): A3 → A2 totals 71–89 ms,
+A1 → low B 123–164 ms. The cost: a note whose range a lucky scan had reached during the gap now
+waits for its own scan, which is what A2 → bass E after 0.1 s pays for in the table.
 
 Two louder cases are recorded only. E4 ringing at the new note's level is a harmonic of it: the
 needle moves in 115 / 114.6 ms, and the octave is known in 225 / 223.8 ms. A2 ringing over a bass
@@ -138,7 +133,7 @@ input ──▶ │ DC block ──▶ gate                              │ ─
           │                                                     (common overlap, §3)       │
           │ octave guard (§3) ──▶ range selector (hysteresis, scan; verifier frames below) │
           └──────▼─────────────────────────────────────────────────────────────────────────┘
-   estimate + octave flag ──▶ median(5) ──▶ one-euro filter ──▶ snapshot (60 Hz)
+   estimate + octave flag ──▶ median(5) ──▶ one-euro filter ──▶ reading (up to 120 Hz)
 ```
 
 **Pre-processing.** A one-pole high-pass at 20 Hz removes DC and handling rumble

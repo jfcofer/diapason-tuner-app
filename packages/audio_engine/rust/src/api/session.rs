@@ -95,9 +95,9 @@ impl AudioSession {
             .subscribe(move |snapshot| sink.add(snapshot.into()).is_ok())?)
     }
 
-    /// Deliver the tuner's readings to `sink`, up to 60 a second while the microphone is open,
+    /// Deliver the tuner's readings to `sink`, up to 120 a second while the microphone is open,
     /// replacing any earlier subscriber. A stream of its own, so that the snapshot stays at its rate
-    /// (`docs/adr/0042`). Delivery stops when Dart cancels the stream.
+    /// (`docs/adr/0042`, `docs/adr/0043`). Delivery stops when Dart cancels the stream.
     ///
     /// # Errors
     /// [`AudioSessionError::Gone`] if the session has shut down.
@@ -286,7 +286,8 @@ impl From<&SessionSnapshot> for SessionSnapshotDto {
     }
 }
 
-/// One reading of the tuner's, flattened for Dart: scalars only, because it crosses 60 times a second.
+/// One reading of the tuner's, flattened for Dart: scalars only, because it crosses up to 120
+/// times a second.
 /// Field meanings are documented on `diapason_session::TunerReading`, which this mirrors.
 pub struct TunerReadingDto {
     /// Rises with every stream opened.
@@ -317,10 +318,12 @@ pub struct TunerReadingDto {
     pub needle_phase_cycles: f64,
     /// The samples those cycles were turned over.
     pub needle_phase_samples: u64,
-    /// The newest block's first frame.
+    /// The newest callback's first frame.
     pub clock_frame: u64,
     /// When that frame is heard, on the host clock.
     pub clock_host_time_ns: u64,
+    /// When the platform made that callback, on the same clock.
+    pub called_ns: u64,
 }
 
 impl From<&TunerReading> for TunerReadingDto {
@@ -341,8 +344,9 @@ impl From<&TunerReading> for TunerReadingDto {
             phase_samples: reading.raw_phase.samples,
             needle_phase_cycles: reading.display_phase.cycles,
             needle_phase_samples: reading.display_phase.samples,
-            clock_frame: from.clock.frame,
-            clock_host_time_ns: from.clock.host_time_ns,
+            clock_frame: reading.clock.frame,
+            clock_host_time_ns: reading.clock.host_time_ns,
+            called_ns: reading.called_ns,
         }
     }
 }

@@ -20,6 +20,10 @@ pub struct CallbackInfo {
     pub output_channels: usize,
     /// Where this block sits on the stream clock.
     pub timestamp: StreamTimestamp,
+    /// When the platform made this callback, in nanoseconds on the same host clock as
+    /// [`StreamTimestamp::host_time_ns`]. Its input had all been captured by then, so this is where
+    /// the wait for a reading starts; every block one callback is cut into has the same.
+    pub called_ns: u64,
 }
 
 /// The real-time audio callback.

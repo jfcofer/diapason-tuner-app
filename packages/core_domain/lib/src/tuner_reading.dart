@@ -3,7 +3,7 @@ import 'package:meta/meta.dart';
 /// A frequency added up over the samples that had one: how far a strobe has turned.
 ///
 /// The engine adds it up over every frame it analyses, about 400 a second, because a consumer sees
-/// only 60 of them. Only the difference between two readings of one [TunerReading.epoch] means
+/// only some of them. Only the difference between two readings of one [TunerReading.epoch] means
 /// anything: for a target `f`, the phase error is `Δcycles − f · Δsamples / sampleRate`.
 @immutable
 class TurnedPhase {
@@ -29,7 +29,7 @@ class TurnedPhase {
 
 /// What the tuner heard, as of one moment on the audio clock (`docs/AUDIO_ENGINE.md` §3).
 ///
-/// It arrives up to 60 times a second, so it never goes through Riverpod: feed it to a
+/// It arrives up to 120 times a second, so it never goes through Riverpod: feed it to a
 /// `ValueListenable` and a painter, and keep in state only what changes seldom, such as the note
 /// (`docs/ARCHITECTURE.md` §5).
 @immutable
@@ -50,6 +50,7 @@ class TunerReading {
     this.needlePhase = const TurnedPhase(),
     this.clockFrame = 0,
     this.clockHostTimeNs = 0,
+    this.calledNs = 0,
   });
 
   /// Rises with every stream opened. [end], both phases and the clock start again with it, so never
@@ -91,13 +92,17 @@ class TunerReading {
   /// [needleHz], added up.
   final TurnedPhase needlePhase;
 
-  /// The first frame of the newest audio block: with [clockHostTimeNs], a point on both clocks.
+  /// The first frame of the newest audio callback: with [clockHostTimeNs], a point on both clocks.
   final int clockFrame;
 
   /// When [clockFrame] is heard, in nanoseconds on the host's monotonic clock. That is when the
   /// speaker plays it, not when the microphone caught it, so for the microphone only the rate between
   /// two of these pairs means anything.
   final int clockHostTimeNs;
+
+  /// When the platform made that callback, on the same clock. Its input had all been captured by then,
+  /// so this is where a reading's way to the screen starts.
+  final int calledNs;
 
   @override
   bool operator ==(Object other) =>
@@ -115,7 +120,8 @@ class TunerReading {
       other.phase == phase &&
       other.needlePhase == needlePhase &&
       other.clockFrame == clockFrame &&
-      other.clockHostTimeNs == clockHostTimeNs;
+      other.clockHostTimeNs == clockHostTimeNs &&
+      other.calledNs == calledNs;
 
   @override
   int get hashCode => Object.hash(
@@ -133,6 +139,7 @@ class TunerReading {
     needlePhase,
     clockFrame,
     clockHostTimeNs,
+    calledNs,
   );
 
   @override

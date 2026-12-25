@@ -64,12 +64,15 @@ pub const IO_SECONDS: f64 = 0.020;
 /// looks, as the callback may wake nothing (`AGENTS.md` §6, `docs/adr/0041`).
 pub const WAKE_SECONDS: f64 = 0.001;
 
-/// The tuner's snapshot period, in seconds: published at the display rate, 60 Hz, so a new estimate
-/// waits up to this long. The owner's decision of 2026-10-23 (`docs/adr/0028`): M3 must publish
-/// tuner snapshots at 60 Hz, and this line of the ledger binds it.
-pub const SNAPSHOT_SECONDS: f64 = 1.0 / 60.0;
+/// The least time between two readings the tuner posts, in seconds. A reading is posted as soon as it
+/// is there, so one waits this long only behind another that has just gone (`docs/adr/0043`).
+pub const READING_SECONDS: f64 = 1.0 / 120.0;
 
-/// One display frame at 60 Hz, in seconds: the snapshot reaches the needle on the next vsync.
+/// How long a reading takes from Rust to Dart, in seconds: the slowest of five medians on the Redmi
+/// (`docs/adr/0042`).
+pub const BRIDGE_SECONDS: f64 = 0.0008;
+
+/// One display frame at 60 Hz, in seconds: the reading gets to the needle on the next vsync.
 pub const DISPLAY_SECONDS: f64 = 1.0 / 60.0;
 
 /// Hops the needle's smoothing costs (`crate::smooth`, `docs/adr/0032`). A median of five follows
@@ -217,7 +220,7 @@ impl RangeSpec {
 }
 
 /// The latency of one range, stage by stage, in seconds (`docs/AUDIO_ENGINE.md` §1). Worst case:
-/// a note can start just after a frame, a snapshot and a vsync.
+/// a note can start just after a frame, a reading and a vsync.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Ledger {
     /// Input I/O, provisional ([`IO_SECONDS`]).
@@ -234,8 +237,10 @@ pub struct Ledger {
     pub hop: f64,
     /// The needle's smoothing ([`SMOOTHING_HOPS`]).
     pub smoothing: f64,
-    /// Waiting for the next snapshot ([`SNAPSHOT_SECONDS`]).
-    pub snapshot: f64,
+    /// Waiting behind the last reading posted ([`READING_SECONDS`]).
+    pub reading: f64,
+    /// Crossing to Dart ([`BRIDGE_SECONDS`]).
+    pub bridge: f64,
     /// Waiting for the next display frame ([`DISPLAY_SECONDS`]).
     pub display: f64,
 }
@@ -251,7 +256,13 @@ impl Ledger {
     /// Plucked string to moving needle.
     #[must_use]
     pub fn total_seconds(&self) -> f64 {
-        self.io + self.wake + self.chain_seconds() + self.smoothing + self.snapshot + self.display
+        self.io
+            + self.wake
+            + self.chain_seconds()
+            + self.smoothing
+            + self.reading
+            + self.bridge
+            + self.display
     }
 }
 
@@ -444,7 +455,8 @@ impl RangeTable {
             settling: range.settling_seconds(),
             hop,
             smoothing: index_to_f64(SMOOTHING_HOPS) * hop,
-            snapshot: SNAPSHOT_SECONDS,
+            reading: READING_SECONDS,
+            bridge: BRIDGE_SECONDS,
             display: DISPLAY_SECONDS,
         }
     }
@@ -1583,7 +1595,7 @@ mod tests {
             .take_while(|line| line.starts_with('|'))
             .map(|line| line.trim_matches('|').split('|').collect())
             .collect();
-        let lines: [(&str, Line); 11] = [
+        let lines: [(&str, Line); 12] = [
             ("Input I/O", |l| l.io),
             ("Analysis thread", |l| l.wake),
             ("Filter group delay", |l| l.group_delay),
@@ -1592,7 +1604,8 @@ mod tests {
             ("One hop", |l| l.hop),
             ("**Chain line", Ledger::chain_seconds),
             ("Smoothing", |l| l.smoothing),
-            ("Snapshot period", |l| l.snapshot),
+            ("Reading interval", |l| l.reading),
+            ("Bridge to Dart", |l| l.bridge),
             ("One display frame", |l| l.display),
             ("**Total**", Ledger::total_seconds),
         ];
@@ -1669,7 +1682,7 @@ mod tests {
         let low = table.ledger(Range::Low);
         let expected_chain = low.group_delay + 0.1 + 0.015 + 0.005;
         assert!((low.chain_seconds() - expected_chain).abs() < 1e-12);
-        let fixed = IO_SECONDS + WAKE_SECONDS + SNAPSHOT_SECONDS + DISPLAY_SECONDS;
+        let fixed = IO_SECONDS + WAKE_SECONDS + READING_SECONDS + BRIDGE_SECONDS + DISPLAY_SECONDS;
         assert!((low.total_seconds() - (expected_chain + 0.01 + fixed)).abs() < 1e-12);
     }
 }

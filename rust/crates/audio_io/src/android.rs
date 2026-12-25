@@ -502,6 +502,7 @@ impl CallbackState {
                 input_frames,
                 output_channels,
                 timestamp,
+                called_ns: started_ns,
             };
             self.callback.process(input, block, &info);
             self.shared.handle.record(frames);

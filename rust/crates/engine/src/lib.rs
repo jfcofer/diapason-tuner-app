@@ -56,7 +56,7 @@ pub use diapason_dsp::chain::Selection;
 pub use diapason_dsp::gate::GateState;
 pub use diapason_dsp::octave::Octave;
 pub use diapason_dsp::pitch::PitchEstimate;
-pub use diapason_dsp::range::{Range, SNAPSHOT_SECONDS, SUPPORTED_RATES, WAKE_SECONDS};
+pub use diapason_dsp::range::{READING_SECONDS, Range, SUPPORTED_RATES, WAKE_SECONDS};
 pub use processor::Processor;
 pub use settings::TunerSettings;
 pub use snapshot::EngineSnapshot;
@@ -95,13 +95,8 @@ pub enum EngineError {
 pub struct Engine {
     commands: rtrb::Producer<Command>,
     snapshots: triple_buffer::Output<EngineSnapshot>,
-    tuner: Option<Tuner>,
-}
-
-/// The control side's ends of an [`Analyzer`].
-struct Tuner {
-    readings: triple_buffer::Output<Reading>,
-    settings: triple_buffer::Input<TunerSettings>,
+    /// The [`Analyzer`]'s settings; `None` for an engine without one.
+    tuner: Option<triple_buffer::Input<TunerSettings>>,
 }
 
 impl Engine {
@@ -151,8 +146,8 @@ impl Engine {
     }
 
     /// [`Engine::prepare`], with the tuner: the [`Processor`] also passes its input through
-    /// `dsp`'s front end and across a ring to the [`Analyzer`], and [`Engine::reading`] has what it
-    /// heard.
+    /// `dsp`'s front end and across a ring to the [`Analyzer`], whose [`Analyzer::pump`] returns what
+    /// it heard.
     ///
     /// Something must call [`Analyzer::pump`] while the stream runs. Otherwise the ring fills, and
     /// the callback drops and counts every block after that ([`EngineSnapshot::blocks_dropped`]).
@@ -166,18 +161,14 @@ impl Engine {
     ) -> Result<(Self, Processor, Analyzer), EngineError> {
         let (mut engine, mut processor) = Self::prepare(max_block_size, sample_rate)?;
         let (producer, consumer) = rtrb::RingBuffer::new(RING_BLOCKS);
-        let (reading_input, reading_output) = triple_buffer::triple_buffer(&Reading::NONE);
         let (unpitched_input, unpitched_output) = triple_buffer::triple_buffer(&false);
         let (settings_input, settings_output) = triple_buffer::triple_buffer(&settings);
         processor.tap = Some(
             Tap::new(producer, unpitched_output)
                 .map_err(|_| EngineError::InvalidConfig("the tuner's front end"))?,
         );
-        engine.tuner = Some(Tuner {
-            readings: reading_output,
-            settings: settings_input,
-        });
-        let analyzer = Analyzer::new(consumer, reading_input, unpitched_input, settings_output);
+        engine.tuner = Some(settings_input);
+        let analyzer = Analyzer::new(consumer, unpitched_input, settings_output);
         Ok((engine, processor, analyzer))
     }
 
@@ -195,7 +186,7 @@ impl Engine {
     /// one, this does nothing. Never blocks.
     pub fn set_tuner(&mut self, settings: TunerSettings) {
         if let Some(tuner) = &mut self.tuner {
-            tuner.settings.write(settings);
+            tuner.write(settings);
         }
     }
 
@@ -203,14 +194,6 @@ impl Engine {
     #[must_use]
     pub fn snapshot(&mut self) -> EngineSnapshot {
         *self.snapshots.read()
-    }
-
-    /// The most recent reading the [`Analyzer`] published, or `None` without one: an engine from
-    /// [`Engine::prepare`], or nothing analysed yet. Never blocks.
-    #[must_use]
-    pub fn reading(&mut self) -> Option<Reading> {
-        let reading = *self.tuner.as_mut()?.readings.read();
-        (reading != Reading::NONE).then_some(reading)
     }
 }
 

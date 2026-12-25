@@ -127,6 +127,7 @@ impl OfflineBackend {
                 input_frames: if input_channels == 0 { 0 } else { block },
                 output_channels,
                 timestamp,
+                called_ns: timestamp.host_time_ns,
             };
             stream.callback.process(
                 &input[done * input_channels..(done + block) * input_channels],

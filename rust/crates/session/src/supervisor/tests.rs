@@ -7,7 +7,7 @@ use diapason_audio_io::{
 
 use std::f32::consts::TAU;
 
-use diapason_engine::{GateState, Range, Selection};
+use diapason_engine::{Range, Reading, Selection};
 
 use super::*;
 
@@ -137,13 +137,13 @@ fn render(supervisor: &mut Supervisor<Flaky>, frames: usize) {
 }
 
 /// Play `hz` for `ms` milliseconds into the open stream, with `analyzer` running as it comes, and
-/// collect what the supervisor hands out.
+/// collect its readings.
 fn listen(
     supervisor: &mut Supervisor<Flaky>,
     analyzer: &mut Analyzer,
     hz: f32,
     ms: u32,
-) -> Vec<TunerReading> {
+) -> Vec<Reading> {
     let config = supervisor.backend_mut().inner.actual_config();
     let config = config.expect("a stream is open");
     let rate = f32::from(u16::try_from(config.sample_rate).expect("44.1 or 48 kHz"));
@@ -159,8 +159,7 @@ fn listen(
         let mut output = vec![0.0; input.len() * config.output_channels];
         let backend = &mut supervisor.backend_mut().inner;
         backend.render(input, &mut output).expect("render");
-        analyzer.pump();
-        readings.extend(supervisor.new_reading());
+        readings.extend(analyzer.pump());
     }
     readings
 }
@@ -704,24 +703,23 @@ fn a_stream_reopened_at_another_rate_is_analysed_at_it_in_a_new_epoch() {
     assert!(supervisor.take_analyzer().is_none(), "handed over once");
     let before = listen(&mut supervisor, &mut analyzer, 110.0, 500);
     let before = before.last().expect("readings");
-    assert_eq!((before.epoch, before.reading.rate), (1, 48_000));
+    assert_eq!((supervisor.listening(), before.rate), (Some(1), 48_000));
 
     // The headphones go, and what is left runs at 44.1 kHz.
     supervisor.backend_mut().native_rate = 44_100;
     supervisor.backend_mut().inner.simulate_disconnect();
     supervisor.tick(0);
     assert!(analyzer.is_abandoned(), "its thread can let it go");
-    assert!(!supervisor.listening());
-    assert_eq!(supervisor.new_reading(), None);
+    assert_eq!(supervisor.listening(), None);
 
     supervisor.tick(FIRST_RETRY_NS);
     let mut analyzer = supervisor.take_analyzer().expect("a new analyzer");
     let after = listen(&mut supervisor, &mut analyzer, 110.0, 500);
-    let first = after.first().expect("readings").reading.end;
-    assert!(first < before.reading.end, "the stream clock starts again");
+    let first = after.first().expect("readings").end;
+    assert!(first < before.end, "the stream clock starts again");
     let after = after.last().expect("readings");
-    assert_eq!((after.epoch, after.reading.rate), (2, 44_100));
-    let shown = after.reading.display.expect("a needle");
+    assert_eq!((supervisor.listening(), after.rate), (Some(2), 44_100));
+    let shown = after.display.expect("a needle");
     assert!((shown / 110.0 - 1.0).abs() < 1e-3, "{shown} Hz");
 }
 
@@ -730,9 +728,8 @@ fn an_output_only_stream_has_nothing_to_analyse() {
     let mut supervisor = Supervisor::new(Flaky::new());
     supervisor.start(false, 0);
     assert!(supervisor.take_analyzer().is_none());
-    assert!(!supervisor.listening());
+    assert_eq!(supervisor.listening(), None);
     render(&mut supervisor, 4_800);
-    assert_eq!(supervisor.new_reading(), None);
     assert!(!supervisor.snapshot().engine.analysing);
 
     // Nor one whose microphone failed to open.
@@ -740,48 +737,23 @@ fn an_output_only_stream_has_nothing_to_analyse() {
     supervisor.backend_mut().fail_input = Some(refused_input());
     supervisor.start(true, 0);
     assert_eq!(supervisor.snapshot().state, SessionState::Running);
-    assert!(supervisor.take_analyzer().is_none() && !supervisor.listening());
+    assert!(supervisor.take_analyzer().is_none() && supervisor.listening().is_none());
 }
 
 #[test]
-fn no_reading_follows_a_stop_and_a_new_start_is_a_new_epoch() {
+fn a_stop_ends_the_epoch_and_a_new_start_begins_another() {
     let mut supervisor = Supervisor::new(Flaky::new());
+    assert_eq!(supervisor.listening(), None);
     supervisor.start(true, 0);
-    let mut analyzer = supervisor.take_analyzer().expect("an analyzer");
-    listen(&mut supervisor, &mut analyzer, 110.0, 200);
-    // One more is waiting to be read when the stop comes.
-    render(&mut supervisor, 960);
-    analyzer.pump();
+    assert_eq!(supervisor.listening(), Some(1));
     supervisor.stop();
-    analyzer.pump();
-    assert_eq!(supervisor.new_reading(), None);
+    assert_eq!(supervisor.listening(), None);
 
+    // Stopped before anyone took its analyzer: there is no stream for it to follow.
     supervisor.start(true, MS);
-    assert_eq!(supervisor.new_reading(), None, "not the last stream's");
-    let mut analyzer = supervisor.take_analyzer().expect("an analyzer");
-    let readings = listen(&mut supervisor, &mut analyzer, 110.0, 200);
-    assert!(readings.iter().all(|r| r.epoch == 2));
-
-    // Stopped before anyone took it: there is no stream for it to follow.
-    supervisor.stop();
-    supervisor.start(true, 2 * MS);
+    assert_eq!(supervisor.listening(), Some(2));
     supervisor.stop();
     assert!(supervisor.take_analyzer().is_none());
-}
-
-#[test]
-fn a_reading_is_handed_out_once() {
-    let mut supervisor = Supervisor::new(Flaky::new());
-    supervisor.start(true, 0);
-    let mut analyzer = supervisor.take_analyzer().expect("an analyzer");
-    assert_eq!(supervisor.new_reading(), None, "nothing was heard yet");
-    render(&mut supervisor, 960);
-    analyzer.pump();
-    let silence = supervisor.new_reading().expect("silence is a reading");
-    assert_eq!(silence.reading.gate, GateState::Closed);
-    // The last of its four blocks started at 768.
-    assert_eq!((silence.reading.end, silence.clock.frame), (960, 768));
-    assert_eq!(supervisor.new_reading(), None, "the clock has not moved");
 }
 
 #[test]
@@ -794,7 +766,7 @@ fn the_tuners_settings_are_replayed_into_every_stream() {
     };
     let locks = |supervisor: &mut Supervisor<Flaky>, analyzer: &mut Analyzer| {
         let readings = listen(supervisor, analyzer, hz, 1_000);
-        readings.iter().any(|r| r.reading.locked)
+        readings.iter().any(|r| r.locked)
     };
     let mut supervisor = Supervisor::new(Flaky::new());
     supervisor.set_tuner(at_442); // before there is any stream
@@ -822,7 +794,7 @@ fn the_tuners_settings_are_replayed_into_every_stream() {
     supervisor.tick(2 * FIRST_RETRY_NS);
     let mut analyzer = supervisor.take_analyzer().expect("an analyzer");
     let deaf = listen(&mut supervisor, &mut analyzer, 41.2, 500);
-    assert!(deaf.iter().all(|r| r.reading.display.is_none()));
+    assert!(deaf.iter().all(|r| r.display.is_none()));
 }
 
 #[test]
@@ -835,7 +807,7 @@ fn a_rate_the_tuner_cannot_analyse_is_traded_for_one_it_can() {
     assert_eq!(supervisor.backend_mut().opens, 2);
     let mut analyzer = supervisor.take_analyzer().expect("an analyzer");
     let readings = listen(&mut supervisor, &mut analyzer, 110.0, 500);
-    let shown = readings.last().expect("readings").reading.display;
+    let shown = readings.last().expect("readings").display;
     assert!((shown.expect("a needle") / 110.0 - 1.0).abs() < 1e-3);
 
     // Without the microphone there is nothing to analyse, so nothing to pay for.
