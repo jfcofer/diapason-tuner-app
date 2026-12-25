@@ -1,5 +1,6 @@
 //! The analysis side of the tuner, with no thread of its own (`docs/adr/0040`).
 
+use diapason_audio_io::StreamTimestamp;
 use diapason_dsp::chain::{Analysis, ChainError, Frame};
 use diapason_dsp::convert::{index_from_f64, index_to_f64};
 use diapason_dsp::gate::GateState;
@@ -13,9 +14,9 @@ use crate::tap::{BLOCK_SAMPLES, Block, RING_BLOCKS};
 
 /// A frequency integrated over the frames that had one: how far a strobe has turned.
 ///
-/// Integrated here, over every analysed frame, because a consumer reading 60 times a second would
-/// miss most of the 400 frames a second there are. Only differences between two readings mean
-/// anything, and only while neither the stream nor its rate changed.
+/// Integrated here, over every analysed frame, because a consumer sees at most 120 readings a second
+/// (`docs/adr/0043`) and would miss most of the 400 frames there are. Only differences between two
+/// readings mean anything, and only while neither the stream nor its rate changed.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Phase {
     /// Cycles: the sum of `f · Δsamples / rate`.
@@ -35,8 +36,7 @@ impl Phase {
     }
 }
 
-/// What the tuner heard, as of [`Reading::end`]. `Copy` and fixed-size: it crosses to
-/// [`crate::Engine::reading`] latest-wins, like an [`crate::EngineSnapshot`].
+/// What the tuner heard, as of [`Reading::end`]. `Copy` and fixed-size.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Reading {
     /// The stream frame just after the newest sample it depends on: its time on the audio clock.
@@ -62,6 +62,13 @@ pub struct Reading {
     pub raw_phase: Phase,
     /// [`Self::display`], integrated.
     pub display_phase: Phase,
+    /// The newest callback's place on the stream clock and the host clock, to turn [`Self::end`] into
+    /// a moment. The host time is when that callback's output is *heard*, not when its input was
+    /// captured, so only the rate between two of these means anything for the microphone.
+    pub clock: StreamTimestamp,
+    /// When the platform made that callback, on the same host clock: what the time a reading takes to
+    /// reach the screen is counted from.
+    pub called_ns: u64,
 }
 
 impl Reading {
@@ -82,6 +89,11 @@ impl Reading {
             cycles: 0.0,
             samples: 0,
         },
+        clock: StreamTimestamp {
+            frame: 0,
+            host_time_ns: 0,
+        },
+        called_ns: 0,
     };
 
     /// Take the frame that ended at stream frame `end`: its frequency is that of the `new` samples heard
@@ -104,6 +116,8 @@ impl Reading {
             rate: self.rate,
             raw_phase: self.raw_phase,
             display_phase: self.display_phase,
+            clock: self.clock,
+            called_ns: self.called_ns,
             ..Self::NONE
         };
     }
@@ -192,7 +206,6 @@ impl Chain {
 /// where sleeping is allowed. Created by [`crate::Engine::prepare_tuner`].
 pub struct Analyzer {
     blocks: rtrb::Consumer<Block>,
-    readings: triple_buffer::Input<Reading>,
     unpitched: triple_buffer::Input<bool>,
     updates: triple_buffer::Output<TunerSettings>,
     settings: TunerSettings,
@@ -211,14 +224,12 @@ pub struct Analyzer {
 impl Analyzer {
     pub(crate) fn new(
         blocks: rtrb::Consumer<Block>,
-        readings: triple_buffer::Input<Reading>,
         unpitched: triple_buffer::Input<bool>,
         mut updates: triple_buffer::Output<TunerSettings>,
     ) -> Self {
         let settings = *updates.read();
         Self {
             blocks,
-            readings,
             unpitched,
             updates,
             settings,
@@ -242,16 +253,17 @@ impl Analyzer {
         self.blocks.is_abandoned()
     }
 
-    /// Analyse the blocks waiting in the ring, at most a ring's worth, and publish the newest
-    /// [`Reading`] if there were any. Returns how many there were. Never blocks; allocates only when
-    /// the stream's rate or the selection is new.
-    pub fn pump(&mut self) -> usize {
+    /// Analyse the blocks waiting in the ring, at most a ring's worth, and return the newest
+    /// [`Reading`], or `None` if there were none. Its [`Reading::end`] has not moved if they were too
+    /// short to complete a frame. Never blocks; allocates only when the stream's rate or the selection
+    /// is new.
+    pub fn pump(&mut self) -> Option<Reading> {
         self.pump_each(|_| {})
     }
 
     /// [`Self::pump`], handing over the reading after every analysed frame, and after every block with
     /// the gate closed: what a test compares with the chain itself, or a log records.
-    pub fn pump_each(&mut self, mut each: impl FnMut(&Reading)) -> usize {
+    pub fn pump_each(&mut self, mut each: impl FnMut(&Reading)) -> Option<Reading> {
         self.follow_settings();
         let mut taken = 0;
         // Bounded, so a caller with other work gets back to it even if it cannot keep up.
@@ -260,12 +272,12 @@ impl Analyzer {
             self.analyse(&block, &mut each);
             taken += 1;
         }
-        if taken > 0 {
-            let unpitched = self.chain.as_ref().is_some_and(|c| c.analysis.unpitched());
-            self.unpitched.write(unpitched);
-            self.readings.write(self.reading);
+        if taken == 0 {
+            return None;
         }
-        taken
+        let unpitched = self.chain.as_ref().is_some_and(|c| c.analysis.unpitched());
+        self.unpitched.write(unpitched);
+        Some(self.reading)
     }
 
     fn follow_settings(&mut self) {
@@ -287,6 +299,8 @@ impl Analyzer {
         let len = u64::try_from(block.samples().len()).unwrap_or(0);
         let contiguous = block.position == self.position;
         self.position = block.position + len;
+        self.reading.clock = block.clock;
+        self.reading.called_ns = block.called_ns;
         if self.chain.is_none() || block.rate != self.reading.rate {
             // The callback pushes only supported rates, so this fails for none it can send.
             self.chain = Chain::new(block.rate, &self.settings).ok();

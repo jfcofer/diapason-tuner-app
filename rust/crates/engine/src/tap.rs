@@ -1,7 +1,7 @@
 //! The tuner's tap on the callback's input (`docs/adr/0040`): [`Front`] on every sample, and what it
 //! produces across a lock-free ring to the [`crate::Analyzer`].
 
-use diapason_audio_io::CallbackInfo;
+use diapason_audio_io::{CallbackInfo, StreamTimestamp};
 use diapason_dsp::chain::{ChainError, Front};
 use diapason_dsp::gate::{GateConfig, GateState};
 use diapason_dsp::range::SUPPORTED_RATES;
@@ -26,6 +26,10 @@ pub(crate) struct Block {
     pub(crate) rate: u32,
     /// The gate's state after these samples.
     pub(crate) gate: GateState,
+    /// [`CallbackInfo::timestamp`] of the callback it came in.
+    pub(crate) clock: StreamTimestamp,
+    /// [`CallbackInfo::called_ns`] of the same.
+    pub(crate) called_ns: u64,
     len: u16,
     samples: [f32; BLOCK_SAMPLES],
 }
@@ -98,6 +102,8 @@ impl Tap {
                 position: self.position,
                 rate,
                 gate: front.gate().state(),
+                clock: info.timestamp,
+                called_ns: info.called_ns,
                 len: 0,
                 samples: [0.0; BLOCK_SAMPLES],
             });
@@ -119,6 +125,8 @@ impl Tap {
                 position: self.position,
                 rate,
                 gate,
+                clock: info.timestamp,
+                called_ns: info.called_ns,
                 len,
                 samples,
             };
@@ -261,7 +269,6 @@ mod tests {
             backend.render(&input, &mut [0.0; 1_024]).expect("render");
             assert!(analyzer.take_block().is_none());
             assert!(!engine.snapshot().analysing);
-            assert_eq!(engine.reading(), None);
             backend.close().expect("close");
         }
     }

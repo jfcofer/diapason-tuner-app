@@ -1,6 +1,6 @@
 # 0041 — One analysis thread looks every millisecond, hears only what the microphone delivered, and runs the lock
 
-**Status:** Accepted · 2026-12-24
+**Status:** Accepted · 2026-12-24 · in part superseded by [0043](0043-post-readings-as-they-come.md)
 
 ## Context
 

@@ -1,6 +1,6 @@
 # 0042 — Readings reach Dart on a stream of their own, open only while somebody listens
 
-**Status:** Accepted · 2026-12-24
+**Status:** Accepted · 2026-12-24 · in part superseded by [0043](0043-post-readings-as-they-come.md)
 
 ## Context
 

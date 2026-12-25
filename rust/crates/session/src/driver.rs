@@ -5,28 +5,21 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use diapason_audio_io::AudioBackend;
-use diapason_engine::SNAPSHOT_SECONDS;
 use thiserror::Error;
 
-use crate::analysis::AnalysisThread;
-use crate::{MicrophoneAccess, SessionSnapshot, Supervisor, TunerReading, TunerSettings};
+use crate::analysis::{AnalysisThread, TunerReading};
+use crate::{MicrophoneAccess, SessionSnapshot, Supervisor, TunerSettings};
 
 /// How often the supervisor checks the stream and the subscriber gets a snapshot: ~30 Hz, the
 /// rate the UI is designed around (`docs/ARCHITECTURE.md` §4). The throttle lives here, in Rust.
 const SNAPSHOT_INTERVAL: Duration = Duration::from_millis(33);
 
-/// How often the tuner's subscriber gets a reading while the microphone is open: 60 Hz, a line of the
-/// latency ledger (`docs/adr/0028`).
-fn reading_interval() -> Duration {
-    Duration::from_secs_f64(SNAPSHOT_SECONDS)
-}
-
-/// Receives every `T` on the session thread. Returns `false` to unsubscribe, for example when the
-/// Dart stream it feeds has been cancelled.
-type Subscriber<T> = Box<dyn FnMut(&T) -> bool + Send>;
+/// Receives every `T`. Returns `false` to unsubscribe, for example when the Dart stream it feeds has
+/// been cancelled.
+pub(crate) type Subscriber<T> = Box<dyn FnMut(&T) -> bool + Send>;
 
 /// Hand `value` to the subscriber, if there is one, and forget it once it declines.
-fn deliver<T>(subscriber: &mut Option<Subscriber<T>>, value: &T) {
+pub(crate) fn deliver<T>(subscriber: &mut Option<Subscriber<T>>, value: &T) {
     if let Some(receive) = subscriber
         && !receive(value)
     {
@@ -34,49 +27,15 @@ fn deliver<T>(subscriber: &mut Option<Subscriber<T>>, value: &T) {
     }
 }
 
-/// When each kind of work is next due, on the driver's clock. Apart from it, so that tests need none.
-struct Cadence {
-    snapshot_at: Duration,
-    reading_at: Duration,
-}
-
-impl Cadence {
-    /// Everything is due at zero.
-    fn new() -> Self {
-        Self {
-            snapshot_at: Duration::ZERO,
-            reading_at: Duration::ZERO,
-        }
-    }
-
-    /// How long nothing is due, at `now`. Readings count only while `listening`.
-    fn wait(&self, now: Duration, listening: bool) -> Duration {
-        let next = if listening {
-            self.snapshot_at.min(self.reading_at)
-        } else {
-            self.snapshot_at
-        };
-        next.saturating_sub(now)
-    }
-
-    fn snapshot_due(&mut self, now: Duration) -> bool {
-        due(&mut self.snapshot_at, now, SNAPSHOT_INTERVAL)
-    }
-
-    fn reading_due(&mut self, now: Duration) -> bool {
-        due(&mut self.reading_at, now, reading_interval())
-    }
-}
-
-/// Whether `at` has come by `now`, moving it on by `every` if so. It keeps to its grid, or every late
-/// wake would slow the rate; but a whole period missed is dropped, not caught up in a burst.
-fn due(at: &mut Duration, now: Duration, every: Duration) -> bool {
+/// Whether the snapshot due `at` has come by `now`, moving it on if so. It keeps to its grid, or every
+/// late wake would slow the rate; but a whole period missed is dropped, not caught up in a burst.
+fn snapshot_due(at: &mut Duration, now: Duration) -> bool {
     if now < *at {
         return false;
     }
-    *at += every;
+    *at += SNAPSHOT_INTERVAL;
     if *at <= now {
-        *at = now + every;
+        *at = now + SNAPSHOT_INTERVAL;
     }
     true
 }
@@ -108,8 +67,8 @@ pub enum SessionError {
 /// analysis on another (`docs/adr/0041`).
 ///
 /// Every method returns at once. The session thread applies the request, ticks the supervisor about
-/// every 33 ms, and publishes a snapshot to its subscriber at the same rate. While the microphone is
-/// open it also publishes the tuner's readings, every 16.7 ms.
+/// every 33 ms, and publishes a snapshot to its subscriber at the same rate. The analysis thread
+/// publishes the tuner's readings, as they come, while the microphone is open.
 ///
 /// Dropping the session stops the stream and joins the thread, so the drop blocks for as long as
 /// the platform takes to stop: up to half a second on Android. Drop it only where that wait is
@@ -202,9 +161,9 @@ impl Session {
         self.send(Control::Subscribe(Box::new(subscriber)))
     }
 
-    /// Deliver the tuner's readings to `subscriber`, replacing any earlier one: while the microphone is
-    /// open, every 16.7 ms unless nothing new was heard, and none once it is closed. It runs on the
-    /// session thread, so it must return quickly.
+    /// Deliver the tuner's readings to `subscriber`, replacing any earlier one: as they come while the
+    /// microphone is open, at most 120 a second, and none after a snapshot says it is closed. It runs on
+    /// the analysis thread, and the session thread may wait for it, so it must return quickly.
     ///
     /// # Errors
     /// [`SessionError::Gone`] if the session thread has exited.
@@ -241,11 +200,10 @@ fn run<B: AudioBackend>(
     let started = Instant::now();
     let now_ns = || u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
     let mut snapshots: Option<Subscriber<SessionSnapshot>> = None;
-    let mut readings: Option<Subscriber<TunerReading>> = None;
-    let mut cadence = Cadence::new();
+    let mut snapshot_at = Duration::ZERO;
 
     loop {
-        let wait = cadence.wait(started.elapsed(), supervisor.listening());
+        let wait = snapshot_at.saturating_sub(started.elapsed());
         match requests.recv_timeout(wait) {
             Ok(Control::Shutdown) | Err(RecvTimeoutError::Disconnected) => break,
             Ok(Control::Start { input }) => supervisor.start(input, now_ns()),
@@ -258,26 +216,23 @@ fn run<B: AudioBackend>(
             Ok(Control::StopTone) => supervisor.stop_tone(),
             Ok(Control::SetTuner(settings)) => supervisor.set_tuner(settings),
             Ok(Control::Subscribe(new)) => snapshots = Some(new),
-            Ok(Control::SubscribeReadings(new)) => readings = Some(new),
+            Ok(Control::SubscribeReadings(new)) => analysis.subscribe(new),
             Err(RecvTimeoutError::Timeout) => {}
         }
 
-        if cadence.snapshot_due(started.elapsed()) {
+        let due = snapshot_due(&mut snapshot_at, started.elapsed());
+        if due {
             supervisor.tick(now_ns());
-            if snapshots.is_some() {
-                deliver(&mut snapshots, &supervisor.snapshot());
-            }
         }
-        // A request or a tick may have opened a stream, and its ring is already filling.
-        if let Some(analyzer) = supervisor.take_analyzer() {
-            analysis.listen(analyzer);
+        // A request or a tick may have closed the stream or opened another. The readings follow it
+        // before any snapshot tells, so none comes after one that says the microphone is closed.
+        let epoch = supervisor.listening();
+        analysis.follow(epoch);
+        if let (Some(epoch), Some(analyzer)) = (epoch, supervisor.take_analyzer()) {
+            analysis.listen(epoch, analyzer);
         }
-        if supervisor.listening()
-            && cadence.reading_due(started.elapsed())
-            && readings.is_some()
-            && let Some(reading) = supervisor.new_reading()
-        {
-            deliver(&mut readings, &reading);
+        if due && snapshots.is_some() {
+            deliver(&mut snapshots, &supervisor.snapshot());
         }
     }
     supervisor.stop();
@@ -377,38 +332,27 @@ mod tests {
     }
 
     #[test]
-    fn readings_come_at_sixty_hertz_without_moving_the_snapshots() {
-        let mut cadence = Cadence::new();
-        let (mut snapshots, mut readings) = (Vec::new(), Vec::new());
-        // Three seconds, each wake 300 µs after it was asked for, as a real one is.
+    fn snapshots_keep_their_rate_however_late_each_wake_is() {
+        let mut at = Duration::ZERO;
         let mut now = Duration::ZERO;
+        let mut snapshots = 0;
+        // Three seconds, each wake 300 µs after it was asked for, as a real one is.
         while now < Duration::from_secs(3) {
-            if cadence.snapshot_due(now) {
-                snapshots.push(now);
-            }
-            if cadence.reading_due(now) {
-                readings.push(now);
-            }
-            now += cadence.wait(now, true) + Duration::from_micros(300);
+            snapshots += u32::from(snapshot_due(&mut at, now));
+            now += at.saturating_sub(now) + Duration::from_micros(300);
         }
-        assert_eq!(snapshots.len(), 91, "every 33 ms, as without readings");
-        assert_eq!(readings.len(), 180);
+        assert_eq!(snapshots, 91, "every 33 ms");
     }
 
     #[test]
-    fn a_missed_period_is_dropped_and_readings_wait_for_a_microphone() {
+    fn a_missed_period_is_dropped_not_caught_up() {
         let ms = Duration::from_millis;
-        let mut cadence = Cadence::new();
-        assert!(cadence.snapshot_due(ms(0)) && cadence.reading_due(ms(0)));
-        assert_eq!(cadence.wait(ms(1), false), ms(32));
-        assert_eq!(
-            cadence.wait(ms(1), true),
-            reading_interval().saturating_sub(ms(1))
-        );
-        // Half a second late, as a stop on Android can be: one of each, not fifteen.
-        assert!(cadence.snapshot_due(ms(500)) && cadence.reading_due(ms(500)));
-        assert!(!cadence.snapshot_due(ms(501)) && !cadence.reading_due(ms(501)));
-        assert_eq!(cadence.wait(ms(500), false), ms(33));
+        let mut at = Duration::ZERO;
+        assert!(snapshot_due(&mut at, ms(0)));
+        // Half a second late, as a stop on Android can be: one, not fifteen.
+        assert!(snapshot_due(&mut at, ms(500)));
+        assert!(!snapshot_due(&mut at, ms(501)));
+        assert_eq!(at, ms(533));
     }
 
     /// `OfflineBackend` with a player: a thread that renders an A2 for as long as the stream is open.
@@ -504,7 +448,7 @@ mod tests {
             }
 
             session.stop().expect("stop");
-            // Both kinds come from one thread, in order: past the first stopped snapshot, only those.
+            // From two threads, but past the first stopped snapshot there are only those.
             let mut stopped = 0;
             while stopped < 5 {
                 match events.recv_timeout(DEADLINE).expect("an event") {

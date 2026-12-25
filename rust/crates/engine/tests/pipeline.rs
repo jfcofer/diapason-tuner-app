@@ -213,6 +213,7 @@ fn an_oversized_block_is_rendered_in_prepared_slices() {
                 frame: 0,
                 host_time_ns: 0,
             },
+            called_ns: 0,
         };
         let mut output = vec![f32::NAN; 1_400];
         processor.process(&[0.0; 700], &mut output, &info);

@@ -10,9 +10,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioSession>>
 abstract class AudioSession implements RustOpaqueInterface {
-  /// Deliver the tuner's readings to `sink`, up to 60 a second while the microphone is open,
+  /// Deliver the tuner's readings to `sink`, up to 120 a second while the microphone is open,
   /// replacing any earlier subscriber. A stream of its own, so that the snapshot stays at its rate
-  /// (`docs/adr/0042`). Delivery stops when Dart cancels the stream.
+  /// (`docs/adr/0042`, `docs/adr/0043`). Delivery stops when Dart cancels the stream.
   ///
   /// # Errors
   /// [`AudioSessionError::Gone`] if the session has shut down.
@@ -337,7 +337,8 @@ enum SessionStateDto {
   failed,
 }
 
-/// One reading of the tuner's, flattened for Dart: scalars only, because it crosses 60 times a second.
+/// One reading of the tuner's, flattened for Dart: scalars only, because it crosses up to 120
+/// times a second.
 /// Field meanings are documented on `diapason_session::TunerReading`, which this mirrors.
 class TunerReadingDto {
   const new({
@@ -355,6 +356,7 @@ class TunerReadingDto {
     required this.needlePhaseSamples,
     required this.clockFrame,
     required this.clockHostTimeNs,
+    required this.calledNs,
     this.frequencyHz,
     this.needleHz,
   });
@@ -401,11 +403,14 @@ class TunerReadingDto {
   /// The samples those cycles were turned over.
   final int needlePhaseSamples;
 
-  /// The newest block's first frame.
+  /// The newest callback's first frame.
   final int clockFrame;
 
   /// When that frame is heard, on the host clock.
   final int clockHostTimeNs;
+
+  /// When the platform made that callback, on the same clock.
+  final int calledNs;
 
   @override
   int get hashCode =>
@@ -424,7 +429,8 @@ class TunerReadingDto {
       needlePhaseCycles.hashCode ^
       needlePhaseSamples.hashCode ^
       clockFrame.hashCode ^
-      clockHostTimeNs.hashCode;
+      clockHostTimeNs.hashCode ^
+      calledNs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -446,5 +452,6 @@ class TunerReadingDto {
           needlePhaseCycles == other.needlePhaseCycles &&
           needlePhaseSamples == other.needlePhaseSamples &&
           clockFrame == other.clockFrame &&
-          clockHostTimeNs == other.clockHostTimeNs;
+          clockHostTimeNs == other.clockHostTimeNs &&
+          calledNs == other.calledNs;
 }

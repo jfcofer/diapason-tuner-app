@@ -88,39 +88,37 @@ Five threads matter:
    input audio into a ring buffer. Never blocks. Rules: `AGENTS.md` §6.
 2. **Analysis thread** (Rust, normal priority, owned by `session`, `adr/0041`) — for work too heavy
    for the callback: FFT-based NSDF over the largest windows. Every millisecond while a stream has
-   the microphone, it pumps `engine`'s `Analyzer`, which consumes the ring buffer and produces
-   readings (`adr/0040`). Deliberately *not* in the callback so that a slow frame drops an analysis
+   the microphone, it pumps `engine`'s `Analyzer`, which consumes the ring buffer (`adr/0040`), and
+   posts each reading to Dart as it comes, at most 120 a second (`adr/0043`). Deliberately *not* in the callback so that a slow frame drops an analysis
    update rather than glitching audio.
 3. **Session thread** (Rust, normal priority, `rust/crates/session`, `adr/0022`) — owns the stream:
    takes Dart's commands from an `mpsc` channel and forwards them to the SPSC queue, rebuilds the
-   stream when the platform breaks it, and reads the triple buffers to publish to Dart: a snapshot ~30
-   times a second, and the tuner's reading 60 times a second while the microphone is open.
+   stream when the platform breaks it, and publishes a snapshot to Dart ~30 times a second. It also
+   says which stream's readings may go out, so none follows a stop.
 4. **Dart UI isolate** — subscribes to the snapshot stream, renders. Sends commands.
 5. **Dart platform/lifecycle** — permissions, session activation, background transitions.
 
 ```
-mic ──▶ [RT callback] ──▶ ring buffer ──▶ [analysis thread] ──▶ triple-buffered Reading
-          │  metronome                                                  │
-          │  render ─────────▶ triple-buffered EngineSnapshot ─────────▶│
-          ▼                                                     [session thread]
-       speaker                              ~30 Hz snapshots · 60 Hz tuner readings (adr/0042)
-                                                                        ▼
-                                                              Riverpod ──▶ widgets
+mic ──▶ [RT callback] ──▶ ring buffer ──▶ [analysis thread] ──▶ readings, up to 120 Hz ──▶ Dart
+          │  metronome
+          │  render ─────▶ triple-buffered EngineSnapshot ──▶ [session thread] ──▶ ~30 Hz ──▶ Dart
+          ▼
+       speaker
    Dart commands ──▶ [session thread] ──▶ SPSC queue ──▶ consumed at top of RT callback
 ```
 
 **Snapshot, not events.** Each side publishes one immutable value: the callback an `EngineSnapshot`
 (stream clock, input level, and with M4 beat index, beat phase and transport state), and the
 analyzer a `Reading` (raw and displayed frequency, clarity, octave, gate, lock, strobe phase). Dart
-works out the note and its cents (`T-031`); the lock is the analyzer's, as it needs every frame
+works out the note and its cents; the lock is the analyzer's, as it needs every frame
 (`adr/0041`). The UI reads the latest and never queues up. A dropped snapshot is invisible; a queued
 one is jank. Beat *onsets* additionally carry the sample index and a converted host timestamp so the
 UI can animate ahead of the click rather than reacting to it (`AUDIO_ENGINE.md` §6).
 
 **Backpressure:** the stream is throttled in Rust, not Dart. Between the audio thread and the
-session thread, the triple buffer is latest-wins: an unread snapshot is simply overwritten. The
-session thread posts to Dart's port at the rates above, and readings only while Dart listens, so if the UI isolate stalls, those
-posts wait in its port and are drained when it resumes. That costs a few cheap mappings, not
+session thread, the triple buffer is latest-wins: an unread snapshot is simply overwritten. Both
+threads post to Dart's port at the rates above, and readings only while Dart listens, so if the UI
+isolate stalls, those posts wait in its port and are drained when it resumes. That costs a few cheap mappings, not
 frames: widgets rebuild at most once per frame, from the latest value.
 
 ## 5. Flutter-side architecture

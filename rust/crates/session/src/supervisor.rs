@@ -1,10 +1,8 @@
 //! The decisions: when to open, rebuild, give up, and what to replay.
 
-use diapason_audio_io::{
-    AudioBackend, AudioError, BackendReport, StreamConfig, StreamHandle, StreamTimestamp,
-};
+use diapason_audio_io::{AudioBackend, AudioError, BackendReport, StreamConfig, StreamHandle};
 use diapason_engine::{
-    Analyzer, Command, Engine, EngineError, EngineSnapshot, Processor, Reading, SUPPORTED_RATES,
+    Analyzer, Command, Engine, EngineError, EngineSnapshot, Processor, SUPPORTED_RATES,
     TunerSettings,
 };
 
@@ -117,20 +115,6 @@ pub struct SessionSnapshot {
     pub commands_dropped: u32,
 }
 
-/// What the tuner heard, and which stream it heard it on.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TunerReading {
-    /// Rises with every stream opened. The stream clock and the phase integrals start again with it, so
-    /// nothing in [`Self::reading`] compares with a reading of another epoch.
-    pub epoch: u32,
-    /// What it heard.
-    pub reading: Reading,
-    /// The newest block's place on the stream clock and the host clock, to turn
-    /// [`Reading::end`] into a moment. The host time is when the block is *heard*, not captured, so only
-    /// the rate between two of these means anything for the microphone.
-    pub clock: StreamTimestamp,
-}
-
 /// What has been asked for. Replayed into every new engine.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Desired {
@@ -144,8 +128,6 @@ struct Live {
     engine: Engine,
     handle: StreamHandle,
     input: bool,
-    /// [`Reading::end`] of the last reading handed out.
-    read_until: u64,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -279,25 +261,11 @@ impl<B: AudioBackend> Supervisor<B> {
         self.analyzer.take()
     }
 
-    /// Whether the open stream has the microphone, so whether there may be readings.
-    pub(crate) fn listening(&self) -> bool {
-        self.live.as_ref().is_some_and(|live| live.input)
-    }
-
-    /// The tuner's newest reading, if it has moved on since the last one handed out. `None` without a
-    /// stream: readings are read through it, so none can follow a [`stop`](Self::stop).
-    pub fn new_reading(&mut self) -> Option<TunerReading> {
-        let live = self.live.as_mut()?;
-        let reading = live.engine.reading()?;
-        if reading.end == live.read_until {
-            return None;
-        }
-        live.read_until = reading.end;
-        Some(TunerReading {
-            epoch: self.epoch,
-            reading,
-            clock: live.engine.snapshot().clock,
-        })
+    /// The epoch of the open stream, if it has the microphone: whose readings may go out. It rises with
+    /// every stream opened.
+    pub(crate) fn listening(&self) -> Option<u32> {
+        let live = self.live.as_ref()?;
+        live.input.then_some(self.epoch)
     }
 
     /// Check the stream, and rebuild it if it broke, if a retry is due, or if it no longer
@@ -508,7 +476,6 @@ impl<B: AudioBackend> Supervisor<B> {
             engine,
             handle,
             input,
-            read_until: 0,
         });
         self.epoch = self.epoch.saturating_add(1);
         self.analyzer = analyzer;

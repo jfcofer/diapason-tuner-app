@@ -664,7 +664,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TunerReadingDto dco_decode_tuner_reading_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 16) throw Exception('unexpected arr length: expect 16 but see ${arr.length}');
+    if (arr.length != 17) throw Exception('unexpected arr length: expect 17 but see ${arr.length}');
     return TunerReadingDto(
       epoch: dco_decode_u_32(arr[0]),
       end: dco_decode_CastedPrimitive_u_64(arr[1]),
@@ -682,6 +682,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       needlePhaseSamples: dco_decode_CastedPrimitive_u_64(arr[13]),
       clockFrame: dco_decode_CastedPrimitive_u_64(arr[14]),
       clockHostTimeNs: dco_decode_CastedPrimitive_u_64(arr[15]),
+      calledNs: dco_decode_CastedPrimitive_u_64(arr[16]),
     );
   }
 
@@ -1090,6 +1091,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     final var_needlePhaseSamples = sse_decode_CastedPrimitive_u_64(deserializer);
     final var_clockFrame = sse_decode_CastedPrimitive_u_64(deserializer);
     final var_clockHostTimeNs = sse_decode_CastedPrimitive_u_64(deserializer);
+    final var_calledNs = sse_decode_CastedPrimitive_u_64(deserializer);
     return TunerReadingDto(
       epoch: var_epoch,
       end: var_end,
@@ -1107,6 +1109,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       needlePhaseSamples: var_needlePhaseSamples,
       clockFrame: var_clockFrame,
       clockHostTimeNs: var_clockHostTimeNs,
+      calledNs: var_calledNs,
     );
   }
 
@@ -1474,6 +1477,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_CastedPrimitive_u_64(self.needlePhaseSamples, serializer);
     sse_encode_CastedPrimitive_u_64(self.clockFrame, serializer);
     sse_encode_CastedPrimitive_u_64(self.clockHostTimeNs, serializer);
+    sse_encode_CastedPrimitive_u_64(self.calledNs, serializer);
   }
 
   @protected
@@ -1522,9 +1526,9 @@ class AudioSessionImpl extends RustOpaque implements AudioSession {
         RustLib.instance.api.rust_arc_decrement_strong_count_AudioSessionPtr,
   );
 
-  /// Deliver the tuner's readings to `sink`, up to 60 a second while the microphone is open,
+  /// Deliver the tuner's readings to `sink`, up to 120 a second while the microphone is open,
   /// replacing any earlier subscriber. A stream of its own, so that the snapshot stays at its rate
-  /// (`docs/adr/0042`). Delivery stops when Dart cancels the stream.
+  /// (`docs/adr/0042`, `docs/adr/0043`). Delivery stops when Dart cancels the stream.
   ///
   /// # Errors
   /// [`AudioSessionError::Gone`] if the session has shut down.

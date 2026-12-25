@@ -42,8 +42,11 @@ Missing its deadline produces an audible glitch, so allocation, locking and I/O 
 **Ring buffer (SPSC)** — single-producer single-consumer lock-free queue; how audio and commands
 cross between the RT thread and everything else.
 
-**Snapshot** — the immutable struct the engine publishes for the UI to read at ~30 Hz (60 Hz while
-tuning, `adr/0028`). Latest-wins, never queued.
+**Reading** — what the tuner heard as of one moment on the audio clock: raw and shown pitch, clarity,
+octave, lock, phase. It reaches Dart as it comes, up to 120 a second (`adr/0043`).
+
+**Snapshot** — the immutable struct the engine publishes for the UI to read at ~30 Hz: the stream, its
+faults, the input level. Latest-wins, never queued.
 
 **Strobe** — the display where a rotating pattern's apparent motion is proportional to the pitch
 error, so being in tune makes it stand still. Our signature UI element (`DESIGN_SYSTEM.md` §1).

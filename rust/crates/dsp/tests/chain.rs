@@ -649,7 +649,7 @@ fn onset_latency_is_within_the_ledger() {
 /// `docs/AUDIO_ENGINE.md` §1's latency rows are fixed by frequency: ≤ 85 ms from 160 Hz up,
 /// ≤ 110 ms from 80 to 160 Hz. Under the selector, from silence and from either neighbouring home,
 /// a note's needle at each boundary must settle within its row once the ledger's lines after the
-/// smoothing (I/O, snapshot, display) are added to what the chain and the smoothing take. The
+/// smoothing (I/O, reading, bridge, display) are added to what the chain and the smoothing take. The
 /// bands are drawn so that every f₀ ≥ 160 Hz is High and every f₀ ≥ 80 Hz is out of Low
 /// (`RangeTable::holds`).
 #[test]

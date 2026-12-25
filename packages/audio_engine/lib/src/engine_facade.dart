@@ -25,7 +25,7 @@ abstract interface class EngineHandle {
   /// listener gets the current state within one period (the fake replays its latest at once).
   Stream<SessionSnapshot> get snapshots;
 
-  /// What the tuner hears, up to 60 times a second while the microphone is open and there is
+  /// What the tuner hears, up to 120 times a second while the microphone is open and there is
   /// something new, silence included. None without the microphone, and none once it is closed.
   /// Broadcast. Nothing crosses the bridge while nobody listens, so listen only while it is shown.
   Stream<TunerReading> get readings;
@@ -63,7 +63,7 @@ class AudioEngine implements EngineHandle {
   Stream<SessionSnapshot>? _snapshots;
 
   /// Rust keeps one subscriber, so every listener shares it. It is there only while they are: a
-  /// bridge stream nobody listens to would queue 60 readings a second for good.
+  /// bridge stream nobody listens to would queue every reading for good.
   late final StreamController<TunerReading> _readings = StreamController.broadcast(
     onListen: () => _bridged = _live.readings().map(_toReading).listen(_readings.add),
     onCancel: () => _bridged?.cancel(),
@@ -179,6 +179,7 @@ TunerReading _toReading(ffi.TunerReadingDto dto) => TunerReading(
   needlePhase: TurnedPhase(cycles: dto.needlePhaseCycles, samples: dto.needlePhaseSamples),
   clockFrame: dto.clockFrame,
   clockHostTimeNs: dto.clockHostTimeNs,
+  calledNs: dto.calledNs,
 );
 
 InputPreset? _preset(ffi.InputPresetDto? preset) => switch (preset) {

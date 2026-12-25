@@ -23,6 +23,8 @@ struct Rig {
     engine: Engine,
     analyzer: Analyzer,
     backend: OfflineBackend,
+    /// The newest reading pumped.
+    reading: Option<Reading>,
 }
 
 impl Rig {
@@ -43,6 +45,7 @@ impl Rig {
             engine,
             analyzer,
             backend,
+            reading: None,
         }
     }
 
@@ -57,10 +60,16 @@ impl Rig {
         let mut readings = Vec::new();
         for input in input.chunks(chunk) {
             self.play(input);
-            self.analyzer
+            let newest = self
+                .analyzer
                 .pump_each(|reading| readings.extend([*reading]));
+            self.reading = newest.or(self.reading);
         }
         readings
+    }
+
+    fn pump(&mut self) {
+        self.reading = self.analyzer.pump().or(self.reading);
     }
 }
 
@@ -86,7 +95,7 @@ fn a_sine_reads_within_half_a_cent_and_its_phase_turns_at_its_frequency() {
             let mut rig = Rig::new(rate, irregular());
             let readings = rig.hear(&sine(hz, 1.5, rate), 800);
             let last = *readings.last().expect("readings");
-            assert_eq!(rig.engine.reading(), Some(last), "the newest is published");
+            assert_eq!(rig.reading, Some(last), "the newest is returned");
             assert_eq!((last.rate, last.octave), (rate, Octave::Known));
 
             let raw = last.estimate.expect("a clear sine").frequency_hz;
@@ -228,8 +237,8 @@ fn sampled_at_sixty_hertz_a_held_note_does_not_flicker() {
     // 60 Hz is every 800 samples, while the bursts come every 960.
     for input in sine(110.0, 2.0, 48_000).chunks(800) {
         rig.play(input);
-        rig.analyzer.pump();
-        shown.extend([rig.engine.reading().and_then(|r| r.display)]);
+        rig.pump();
+        shown.extend([rig.reading.and_then(|r| r.display)]);
     }
     let first = shown.iter().position(Option::is_some).expect("a note");
     assert!(first < 10, "nothing for {first} snapshots");
@@ -239,13 +248,13 @@ fn sampled_at_sixty_hertz_a_held_note_does_not_flicker() {
 #[test]
 fn a_reading_ends_with_its_note() {
     let mut rig = Rig::new(48_000, BlockPattern::Fixed(960));
-    assert_eq!(rig.engine.reading(), None, "nothing has been analysed");
+    assert_eq!(rig.reading, None, "nothing has been analysed");
     rig.hear(&sine(110.0, 1.0, 48_000), 960);
-    let note = rig.engine.reading().expect("a reading");
+    let note = rig.reading.expect("a reading");
     assert!(note.display.is_some());
 
     rig.hear(&vec![0.0; 48_000], 960);
-    let silence = rig.engine.reading().expect("a reading");
+    let silence = rig.reading.expect("a reading");
     assert_eq!((silence.gate, silence.display), (GateState::Closed, None));
     assert_eq!(silence.end, 96_000);
     // A strobe stops where the note left it, and goes on from there.
@@ -282,24 +291,25 @@ fn a_gap_ends_the_reading_before_the_next_frame_does() {
     let mut rig = Rig::new(48_000, BlockPattern::Fixed(960));
     let tone = sine(110.0, 1.0, 48_000);
     rig.play(&tone);
-    rig.analyzer.pump();
-    let before_gap = rig.engine.reading().expect("a reading");
+    rig.pump();
+    let before_gap = rig.reading.expect("a reading");
     assert!(before_gap.display.is_some());
     assert!(rig.engine.snapshot().blocks_dropped > 0);
 
     // Too short to complete a frame in any range.
     rig.play(&tone[..17]);
-    rig.analyzer.pump();
-    let after_gap = rig.engine.reading().expect("a reading");
+    rig.pump();
+    let after_gap = rig.reading.expect("a reading");
     assert_eq!((after_gap.end, after_gap.display), (48_000, None));
 }
 
 #[test]
 fn a_stream_that_changes_rate_is_read_at_the_new_one() {
-    let (mut engine, mut processor, mut analyzer) =
+    let (_engine, mut processor, mut analyzer) =
         Engine::prepare_tuner(MAX_BLOCK, 48_000, TunerSettings::default()).expect("prepare");
     let mut frame = 0;
     for rate in [48_000, 44_100] {
+        let mut newest = None;
         for input in sine(110.0, 1.0, rate).chunks(480) {
             let info = CallbackInfo {
                 frames: input.len(),
@@ -311,12 +321,13 @@ fn a_stream_that_changes_rate_is_read_at_the_new_one() {
                     frame,
                     host_time_ns: 0,
                 },
+                called_ns: 0,
             };
             processor.process(input, &mut vec![0.0; input.len()], &info);
-            analyzer.pump();
+            newest = analyzer.pump().or(newest);
             frame += input.len() as u64;
         }
-        let reading = engine.reading().expect("a reading");
+        let reading = newest.expect("a reading");
         assert_eq!(reading.rate, rate);
         assert!(cents(reading.display.expect("a needle"), 110.0).abs() < 0.5);
     }
@@ -354,6 +365,7 @@ fn play_late(input: &[f32], rate: u32, late: &[usize], short: usize) -> (Vec<Rea
                 frame,
                 host_time_ns: 0,
             },
+            called_ns: 0,
         };
         processor.process(&block, &mut [0.0; BURST], &info);
         analyzer.pump_each(|reading| readings.extend([*reading]));
@@ -367,7 +379,11 @@ fn play_late(input: &[f32], rate: u32, late: &[usize], short: usize) -> (Vec<Rea
 #[test]
 fn a_late_microphone_never_moves_a_held_note() {
     // All a reading says but its time: the stream clock counts the silence that was padded in.
-    let heard = |r: &Reading| Reading { end: 0, ..*r };
+    let heard = |r: &Reading| Reading {
+        end: 0,
+        clock: StreamTimestamp::default(),
+        ..*r
+    };
     for rate in SUPPORTED_RATES {
         for hz in [41.2, 110.0, 329.63] {
             let note = sine(hz, 1.5, rate);
@@ -448,11 +464,11 @@ fn a_note_in_tune_locks_after_a_quarter_of_a_second_and_not_before() {
         let hold = u64::from(rate / 4);
         // The clock starts at the first frame in tolerance, within the chain's own settling.
         assert!((heard + hold..heard + hold + 6_400).contains(&locked));
-        assert!(rig.engine.reading().expect("a reading").locked);
+        assert!(rig.reading.expect("a reading").locked);
 
         // The note ends, and the lock with it.
         rig.hear(&vec![0.0; 48_000], 800);
-        assert!(!rig.engine.reading().expect("a reading").locked);
+        assert!(!rig.reading.expect("a reading").locked);
     }
 }
 
@@ -516,6 +532,17 @@ fn a_new_selection_is_heard_without_a_new_stream() {
 }
 
 #[test]
+fn a_reading_carries_the_clock_of_the_callback_it_came_in() {
+    let mut rig = Rig::new(48_000, BlockPattern::Fixed(960));
+    rig.hear(&vec![0.0; 1_920], 960);
+    let reading = rig.reading.expect("silence is a reading");
+    // The second callback starts at frame 960, 20 ms in, however many blocks it was cut into.
+    assert_eq!((reading.end, reading.clock.frame), (1_920, 960));
+    assert_eq!(reading.clock.host_time_ns, 20_000_000);
+    assert_eq!(reading.called_ns, 20_000_000);
+}
+
+#[test]
 fn an_analyzer_knows_when_its_stream_is_gone() {
     let mut rig = Rig::new(48_000, BlockPattern::Fixed(960));
     assert!(!rig.analyzer.is_abandoned());
@@ -524,8 +551,7 @@ fn an_analyzer_knows_when_its_stream_is_gone() {
 }
 
 #[test]
-fn an_engine_without_a_tuner_reads_nothing() {
+fn an_engine_without_a_tuner_analyses_nothing() {
     let (mut engine, _processor) = Engine::prepare(MAX_BLOCK, 48_000).expect("prepare");
-    assert_eq!(engine.reading(), None);
     assert!(!engine.snapshot().analysing);
 }

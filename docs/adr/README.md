@@ -48,7 +48,7 @@ agent from "improving" a deliberate choice.
 | [0025](0025-stream-tuning.md) | Grow the output buffer as session policy; discard input only at start-up | Accepted |
 | [0026](0026-patrol-device-tests.md) | Device tests run through patrol, pinned with its CLI, never shipped | Accepted |
 | [0027](0027-synthetic-fixtures-in-code.md) | Synthetic audio fixtures are generated in code; only recordings are checked in | Accepted |
-| [0028](0028-windows-hops-from-the-latency-ledger.md) | Analysis windows, hops and the decimation crossover come from the latency ledger | Accepted, in part superseded by 0029 and 0042 |
+| [0028](0028-windows-hops-from-the-latency-ledger.md) | Analysis windows, hops and the decimation crossover come from the latency ledger | Accepted, in part superseded by 0029, 0042 and 0043 |
 | [0029](0029-octave-guard.md) | Octave guard: provisional octaves, verified by the ranges below; supersedes part of 0028 | Accepted, in part superseded by 0031, 0033 and 0038 |
 | [0030](0030-recorded-fixtures.md) | Recorded fixtures: CC0 libraries, cut exactly, held to an independent harmonic consensus | Accepted, in part superseded by 0037 |
 | [0031](0031-verifiers-move-only-to-a-hidden-fundamental.md) | A verifier moves the chain down to a third or a quarter only of a pitch the range cannot see; supersedes part of 0029 | Accepted, in part superseded by 0033 |
@@ -61,5 +61,6 @@ agent from "improving" a deliberate choice.
 | [0038](0038-half-a-period.md) | A reading less periodic than its double is half a period: the odd partials decide; supersedes part of 0029 | Accepted |
 | [0039](0039-cpu-on-the-a55.md) | The CPU budget stands; the detector does less work for the same readings | Accepted |
 | [0040](0040-ring-and-analyzer.md) | The callback's front end crosses a ring of small blocks to a thread-less analyzer | Accepted, in part superseded by 0041 |
-| [0041](0041-analysis-thread.md) | One analysis thread looks every millisecond, hears only what the microphone delivered, and runs the lock; supersedes part of 0040 | Accepted |
-| [0042](0042-reading-stream.md) | Readings reach Dart on a stream of their own, open only while somebody listens; supersedes part of 0028 | Accepted |
+| [0041](0041-analysis-thread.md) | One analysis thread looks every millisecond, hears only what the microphone delivered, and runs the lock; supersedes part of 0040 | Accepted, in part superseded by 0043 |
+| [0042](0042-reading-stream.md) | Readings reach Dart on a stream of their own, open only while somebody listens; supersedes part of 0028 | Accepted, in part superseded by 0043 |
+| [0043](0043-post-readings-as-they-come.md) | A reading leaves the analysis thread as soon as it is there, at most 120 a second; supersedes part of 0028, 0041 and 0042 | Accepted |

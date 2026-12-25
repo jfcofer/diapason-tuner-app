@@ -861,6 +861,7 @@ impl SseDecode for crate::api::session::TunerReadingDto {
         let mut var_needlePhaseSamples = <u64>::sse_decode(deserializer);
         let mut var_clockFrame = <u64>::sse_decode(deserializer);
         let mut var_clockHostTimeNs = <u64>::sse_decode(deserializer);
+        let mut var_calledNs = <u64>::sse_decode(deserializer);
         return crate::api::session::TunerReadingDto {
             epoch: var_epoch,
             end: var_end,
@@ -878,6 +879,7 @@ impl SseDecode for crate::api::session::TunerReadingDto {
             needle_phase_samples: var_needlePhaseSamples,
             clock_frame: var_clockFrame,
             clock_host_time_ns: var_clockHostTimeNs,
+            called_ns: var_calledNs,
         };
     }
 }
@@ -1175,6 +1177,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::TunerReadingDto {
             self.needle_phase_samples.into_into_dart().into_dart(),
             self.clock_frame.into_into_dart().into_dart(),
             self.clock_host_time_ns.into_into_dart().into_dart(),
+            self.called_ns.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1508,6 +1511,7 @@ impl SseEncode for crate::api::session::TunerReadingDto {
         <u64>::sse_encode(self.needle_phase_samples, serializer);
         <u64>::sse_encode(self.clock_frame, serializer);
         <u64>::sse_encode(self.clock_host_time_ns, serializer);
+        <u64>::sse_encode(self.called_ns, serializer);
     }
 }
 
