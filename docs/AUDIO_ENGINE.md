@@ -58,6 +58,21 @@ bind this table:
 | One display frame (60 Hz) | 16.7 | 16.7 | 16.7 |
 | **Total** (budget) | **179.5** (190) | **102.0** (110) | **73.7** (85) |
 
+**Measured on the Redmi, on a real guitar** (`T-031`, 2026-12-24, profile build, the dev flavour's `StageLog`; six open strings, 1.6
+to 2.9 s each). From the callback that delivered a reading's newest sample to the end of the frame that showed it, median / 99th percentile / worst:
+
+| Stage | Ledger | Measured (ms) |
+|---|---|---|
+| Callback to Dart: the look, the analysis itself, the reading interval, the bridge | 10.1 | 3.9–6.0 / 10.0–12.7 / 11.1–15.3 |
+| Dart to the frame on screen | 16.7 | 10.1–11.7 / 17.2–20.4 / 18.4–21.4 |
+
+- **The ledger is short by up to 5 ms here at the 99th percentile:** it has no line for the analysis's own time, and a frame takes longer
+  than one vsync. With the measured 99th percentiles in place of those lines, High comes to 78 ms and Mid to 107 ms, both within
+  their targets. Low was not played.
+- **A frame now and then takes 40 to 45 ms,** in the dev flavour, whose panel rebuilds 30 times a second. `T-032` measures frame times.
+- **Not measured on the phone:** the input's own latency (`T-002f`), and the chain line, because a hum in the room kept the gate open
+  (`T-039`). The chain line is the tests' above.
+
 The latency budgets were moved on 2026-10-23, by the owner's decision (`adr/0028`). The first
 ledger, with 30 Hz snapshots, showed I/O, snapshot and display alone summing to 70 ms, more than
 the old 60 ms target before any analysis. Readings now leave the analysis thread as soon as they are
