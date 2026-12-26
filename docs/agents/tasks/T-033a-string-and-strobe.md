@@ -7,8 +7,7 @@ owner: claude
 created: 2026-12-25
 ---
 
-**Next part:** on the Redmi, charged and not in use: CPU listening, at rest and paused, frame times with a note, and the lifecycle rows. Then the
-owner plays it.
+**Next part:** the owner plays it, in a quiet room: does a stall look dead, is 1 ¢ seen to move, and does the coil still please after ten plucks?
 
 ## Goal
 
@@ -40,7 +39,7 @@ and §4, `docs/ARCHITECTURE.md` §5.
 - [x] The note, its intonation and an attack's blanks do not flicker: each has a test that failed before.
 - [x] Goldens at 3 widths × 2 themes; contrast and tap-target guidelines; usable at 320 dp, in landscape and at the largest text.
 - [x] A live region says the note and where it is, throttled. With reduced motion the screen is fully readable and nothing sweeps.
-- [ ] On the Redmi, profile build: frame times, and CPU listening, at rest and paused, beside `T-041`'s table.
+- [x] On the Redmi, profile build: frame times, and CPU listening, at rest and paused, beside `T-041`'s table.
 - [ ] The owner has played it: the stall, ±1 ¢, and the coil after ten plucks.
 
 ## Out of scope
@@ -64,5 +63,17 @@ Decisions: `adr/0047` (the string, the law, the clock, the shader) and `adr/0048
 2026-12-25, Fedora 45. On the code as it was, the three new tests of what flickered fail: the note near 50 ¢, the intonation at 3 ¢, an attack's
 blanks. The images CI drew are the ones this machine draws, byte for byte. The screen holds contrast, 48 dp targets and its own space from 320 × 568 at 200 % text to 1024 × 768, in both shapes.
 
-**On the Redmi,** profile build, dev flavour, 2026-12-25, one line of 600 frames from launch, listening: 120 frames a second, median / 99th
-percentile / worst: build 0.6 / 1.9 / 10.5 ms, raster 2.4 / 6.1 / 19.3 ms. CPU is still to be measured: the phone was in a call.
+**On the Redmi,** profile build, dev flavour, 2026-12-25, its panel at 120 Hz, in a room with other sound in it, the battery at 11 %:
+
+| | Session | Dart | Raster | Analysis | All of the app |
+|---|---|---|---|---|---|
+| Listening, with notes now and then, 10 s twice | 0.6 % | 19–22 % | 18–23 % | 13–21 % | 63–80 % |
+| Paused | 0.7 % | 2.5 % | 0 | 0 | 3.1 % |
+
+- **Against `T-041`'s table:** the text screen took 40 % in Dart and 15 % in the raster thread listening, and about 6 % paused.
+- **Frames,** 600 to a line, median / 99th percentile / worst: build 0.6–1.5 / 1.9–4.0 / 4.3–10.5 ms, raster 2.4–3.2 / 5.7–7.3 / 6.8–10.4 ms. One
+  frame at launch took 19.3 ms to raster.
+- **From a reading's arrival to the screen:** 8.8–9.6 / 14.0–15.2 / 15.2–17.0 ms, on five notes (`T-031` had 10.1–11.7 / 17.2–20.4 / 18.4–21.4).
+- **The phone's own A4:** read as A4 at 0.0 cents for 6.1 s. Over 1.8 s of it the strobe moved 0.07 of a period, 6 dp, while the needle came to
+  −0.6 cents: what the law says of such an error, with the room's sound mixed in. Not a test of a dead stop: that needs a quiet room.
+- **Lifecycle:** `just test-integration-android`, 5 of 5: L1, L2 and L11 on the new screen, and the engine contract.
