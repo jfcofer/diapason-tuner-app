@@ -365,7 +365,9 @@ fn the_needle_and_the_lock_never_allocate() {
             lock.observe(Some(1.0), 0.95, next());
         }
         reached[4] = lock.is_locked() && lock.observe(Some(4.0), 0.95, next());
-        reached[5] = !lock.observe(None, 0.0, next());
+        for _ in 0..100 {
+            reached[5] = !lock.observe(None, 0.0, next());
+        }
         lock.reset();
     });
     assert!(reached.iter().all(|&r| r), "paths reached: {reached:?}");

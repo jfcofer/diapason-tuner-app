@@ -4,8 +4,7 @@ use diapason_audio_io::StreamTimestamp;
 use diapason_dsp::chain::{Analysis, ChainError, Frame};
 use diapason_dsp::convert::{index_from_f64, index_to_f64};
 use diapason_dsp::gate::GateState;
-use diapason_dsp::lock::Lock;
-use diapason_dsp::note;
+use diapason_dsp::lock::NoteLock;
 use diapason_dsp::octave::Octave;
 use diapason_dsp::pitch::PitchEstimate;
 
@@ -55,7 +54,7 @@ pub struct Reading {
     /// Two strings ring at once, and [`Self::display`] holds the note before them
     /// (`docs/adr/0033`).
     pub held: bool,
-    /// [`Self::estimate`] has stayed in tune with its nearest note long enough to say so
+    /// [`Self::estimate`] has been in tune with the note [`Self::display`] shows for long enough to say so
     /// (`docs/AUDIO_ENGINE.md` §3). Decided here because it needs every frame.
     pub locked: bool,
     /// [`Self::estimate`]'s frequency, integrated.
@@ -126,10 +125,7 @@ impl Reading {
 /// The chain for one rate and one selection, with what follows it frame by frame.
 struct Chain {
     analysis: Analysis,
-    lock: Lock,
-    /// The pitch class the lock is about. The octave is not part of it: the guard may still be settling
-    /// that while the cents stand (`docs/adr/0032`).
-    class: Option<i32>,
+    lock: NoteLock,
     /// [`Analysis::position`] as of the reading: what the phase has been integrated over.
     integrated: u64,
 }
@@ -140,8 +136,7 @@ impl Chain {
     fn new(rate: u32, settings: &TunerSettings) -> Result<Self, ChainError> {
         Ok(Self {
             analysis: Analysis::new(rate, settings.selection)?,
-            lock: Lock::new(rate, settings.tolerance_cents),
-            class: None,
+            lock: NoteLock::new(rate, settings.tolerance_cents),
             integrated: 0,
         })
     }
@@ -149,12 +144,7 @@ impl Chain {
     /// Nothing is played: the next frame's samples start here, and no lock outlives the note.
     fn quiet(&mut self) {
         self.integrated = self.analysis.position();
-        self.unlock();
-    }
-
-    fn unlock(&mut self) {
         self.lock.reset();
-        self.class = None;
     }
 
     /// Analyse `block`, and pass each frame through the lock and into `reading`.
@@ -168,28 +158,13 @@ impl Chain {
         let Self {
             analysis,
             lock,
-            class,
             integrated,
         } = self;
         // `Analysis` counts the samples it was given; the stream counts the ones that were played.
         let before = analysis.position();
         analysis.push(block.samples(), block.gate, |frame| {
-            let nearest = frame
-                .estimate
-                .and_then(|e| note::nearest(e.frequency_hz, a4_hz, 0));
-            if let Some(nearest) = nearest {
-                let heard = Some(nearest.note.rem_euclid(12));
-                if *class != heard {
-                    lock.reset();
-                    *class = heard;
-                }
-            }
             // Timed by the samples heard: a late microphone neither shortens the hold nor stretches it.
-            reading.locked = lock.observe(
-                nearest.map(|n| n.cents),
-                frame.estimate.map_or(0.0, |e| e.clarity),
-                frame.end,
-            );
+            reading.locked = lock.observe(frame, a4_hz);
             reading.gate = block.gate;
             let new = frame.end.saturating_sub(*integrated);
             reading.follow(frame, block.frame + (frame.end - before), new);
@@ -290,7 +265,6 @@ impl Analyzer {
             self.chain = None;
         } else if let Some(chain) = &mut self.chain {
             chain.lock.set_tolerance(new.tolerance_cents);
-            chain.unlock();
         }
         self.settings = new;
     }

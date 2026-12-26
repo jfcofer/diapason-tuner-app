@@ -97,10 +97,10 @@ void main() {
     await hear(at(1, hz: 440 * _cents(2.9)));
     signal.heard.addListener(() => changes++);
     for (var i = 1; i < 20; i++) {
-      await hear(at(1 + i / 100, hz: 440 * _cents(i.isOdd ? 3.2 : 2.9)));
+      await hear(at(1 + i / 100, hz: 440 * _cents(i.isOdd ? 5.5 : 2.9)));
     }
     expect((signal.heard.value.note?.intonation, changes), (Intonation.inTune, 0));
-    await hear(at(1.2, hz: 440 * _cents(4.6)));
+    await hear(at(1.2, hz: 440 * _cents(6.5)));
     expect(signal.heard.value.note?.intonation, Intonation.sharp);
     // The lock follows the pitch itself, which the needle may still be on its way to (adr/0032).
     await hear(at(1.3, hz: 440 * _cents(4), locked: true));

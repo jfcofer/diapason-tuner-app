@@ -13,9 +13,9 @@ enum Intonation {
   sharp;
 
   /// Where [cents] is, within [tolerance]. A note that [wasInTune] stays so a little past it, as far as the
-  /// engine's lock lets it go (`docs/adr/0032`): without that, a string at the edge would say both in turn.
+  /// engine's lock lets it go (`docs/adr/0049`): without that, a string at the edge would say both in turn.
   factory of(double cents, {double tolerance = defaultToleranceCents, bool wasInTune = false}) {
-    final edge = wasInTune ? tolerance + 1.5 : tolerance;
+    final edge = wasInTune ? tolerance + 3 : tolerance;
     return switch (cents) {
       _ when cents < -edge => flat,
       _ when cents > edge => sharp,

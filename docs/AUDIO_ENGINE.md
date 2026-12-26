@@ -17,6 +17,7 @@ ones are measured on the reference devices in `TESTING.md` §7.
 | Pitch accuracy, synthetic steady tone 30–1400 Hz | ±0.5 cent | ±1 cent |
 | Pitch accuracy, recorded acoustic guitar fixtures | ±2 cents | ±4 cents |
 | Display stability, held note | ≤ 1 cent peak-to-peak wobble | visible flutter |
+| Lock on a plucked string at its own pitch, share of the time shown (`adr/0049`) | ≥ 80 % over the recordings | any under 50 % |
 | Metronome inter-onset jitter | 0 samples (exact) | any drift over 30 min |
 | Analysis frame cost (4096-pt NSDF) | ≤ 1.5 ms on a 2021 mid-range phone | > 4 ms |
 | CPU while tuning, as a share of one core at its full speed | ≤ 8 % | > 15 % |
@@ -392,14 +393,11 @@ them is a design error:
   (`tests/recorded.rs`) the needle shows no other note and never flickers: blank while the
   estimate shows the note it showed last.
 
-**Lock detection** (`dsp::lock`, `adr/0032`). `|cents| ≤ tolerance` (default ±3, configurable 1–10)
-for ≥ 250 ms of consecutive frames with clarity > 0.8, timed by the frames' positions on the audio
-clock. Unlock has a wider band (tolerance + 1.5 cents) so the indicator does not chatter at the
-boundary; a frame without an estimate, or not clear, unlocks. It reads `frequency_raw` as cents
-from the target. `engine::Analyzer` runs it on every frame, against the nearest note under the reference
-A4 (`adr/0041`). The needle can be up to 3 ¢ behind
-the estimate just after an onset, so at a 1 ¢ tolerance it may read outside it while the lock is
-on: M3 decides which value drives `in tune` (`adr/0032`).
+**Lock detection** (`dsp::lock`, `adr/0049`). The note locks when the median of its cents over the last 250 ms of the audio clock is within the
+tolerance (default ±3, configurable 1–10), with at least 60 % of those frames clear (clarity > 0.8). It unlocks when the median is 3 ¢ past the
+tolerance, or fewer are clear. A median, because a string's pitch wanders by a few cents as it rings, with stray frames far beyond. The cents are
+`frequency_raw`'s, from the note `frequency_display` shows under the reference A4: `engine::Analyzer` asks on every frame (`adr/0041`). Of the two,
+the lock decides what the screen calls in tune while it is on.
 
 ## 4. Note and temperament math
 

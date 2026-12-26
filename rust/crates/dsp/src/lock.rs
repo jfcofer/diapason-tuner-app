@@ -1,27 +1,35 @@
-//! Lock detection: the "held in tune" indicator (`docs/AUDIO_ENGINE.md` §3, `docs/adr/0032`).
+//! Lock detection: the "held in tune" indicator (`docs/AUDIO_ENGINE.md` §3, `docs/adr/0049`).
 //!
-//! A note locks once its cents have stayed within the tolerance for [`LOCK_SECONDS`] of
-//! consecutive frames with clarity above [`LOCK_CLARITY`], and unlocks only beyond the tolerance
-//! plus [`UNLOCK_MARGIN_CENTS`], so a note sitting at the edge does not make the indicator chatter.
+//! A note locks once the median of its cents over the last [`LOCK_SECONDS`] is within the tolerance, and
+//! unlocks once that median is [`UNLOCK_MARGIN_CENTS`] past it. The median, because a real string's
+//! pitch wanders by a few cents while it rings, with stray frames far beyond: asking for every frame
+//! to be within the tolerance, as this once did, a string in tune hardly ever locked.
 //! Time is the frames' positions on the audio clock, never a timer.
 //!
-//! It reads `frequency_raw`, as cents from the target note, which the caller computes: the target
-//! depends on the reference A4, the temperament, the transposition and per-string offsets (§4),
-//! which belong to the note table and the session, not to `dsp`. An `ambiguous octave` frame keeps
-//! its cents, so it locks like any other.
+//! It reads `frequency_raw`, as cents from the target note: [`NoteLock`] finds that note from the needle,
+//! or the caller of [`Lock`] says. An `ambiguous octave` frame keeps its cents, so it counts like any other.
 //!
 //! Pure state, allocation-free and panic-free.
 
-use crate::convert::index_from_f64;
+use crate::chain::Frame;
+use crate::convert::{index_from_f64, index_to_f64};
+use crate::note;
 
-/// How long, in seconds, the cents must stay within the tolerance before the note locks.
+/// The time, in seconds, whose median decides.
 pub const LOCK_SECONDS: f64 = 0.25;
 
-/// A frame counts towards a lock only above this clarity.
+/// A frame counts only above this clarity.
 pub const LOCK_CLARITY: f32 = 0.8;
 
-/// How far past the tolerance, in cents, a locked note may go before it unlocks.
-pub const UNLOCK_MARGIN_CENTS: f64 = 1.5;
+/// The share of the frames in [`LOCK_SECONDS`] that must count before their median says anything.
+pub const LOCK_HEARD: f64 = 0.6;
+
+/// How far past the tolerance, in cents, the median of a locked note may go before it unlocks: about as
+/// far as a string's own pitch wanders in a second.
+pub const UNLOCK_MARGIN_CENTS: f64 = 3.0;
+
+/// The most frames [`LOCK_SECONDS`] can hold: 100 of the shortest hop, 2.5 ms, and room for its rounding.
+const FRAMES: usize = 128;
 
 /// The tolerance, in cents, unless the player sets another (`docs/PRODUCT_SPEC.md`).
 pub const DEFAULT_TOLERANCE_CENTS: f64 = 3.0;
@@ -32,6 +40,15 @@ pub const MIN_TOLERANCE_CENTS: f64 = 1.0;
 /// The widest tolerance the player may set, in cents.
 pub const MAX_TOLERANCE_CENTS: f64 = 10.0;
 
+/// One frame of the last [`LOCK_SECONDS`].
+#[derive(Debug, Clone, Copy)]
+struct Heard {
+    /// Where it ended, on the audio clock.
+    end: u64,
+    /// Its cents, if it counts.
+    cents: Option<f64>,
+}
+
 /// The lock indicator's state.
 ///
 /// ```
@@ -41,19 +58,23 @@ pub const MAX_TOLERANCE_CENTS: f64 = 10.0;
 /// let hop = 120; // 2.5 ms
 /// let mut locked_at = None;
 /// for k in 1..=200_u64 {
-///     if lock.observe(Some(1.0), 0.95, k * hop) && locked_at.is_none() {
+///     // A string 1 ¢ sharp, with a stray frame now and then.
+///     let cents = if k % 20 == 0 { 40.0 } else { 1.0 };
+///     if lock.observe(Some(cents), 0.95, k * hop) && locked_at.is_none() {
 ///         locked_at = Some(k);
 ///     }
 /// }
-/// // The first frame starts the run; 250 ms (100 hops) later the note locks.
+/// // 250 ms (100 hops) after the first frame.
 /// assert_eq!(locked_at, Some(101));
-/// assert!(!lock.observe(Some(4.6), 0.95, 201 * hop)); // past 3 + 1.5 ¢
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct Lock {
     tolerance: f64,
     hold: u64,
-    /// Where the current run of frames within the tolerance began.
+    /// The last frames, in no order that matters: the next one takes the place of the oldest.
+    frames: [Option<Heard>; FRAMES],
+    next: usize,
+    /// Where the note began: no median is of less than [`LOCK_SECONDS`].
     since: Option<u64>,
     locked: bool,
 }
@@ -67,6 +88,8 @@ impl Lock {
         let mut lock = Self {
             tolerance: DEFAULT_TOLERANCE_CENTS,
             hold: u64::try_from(hold).unwrap_or(u64::MAX),
+            frames: [None; FRAMES],
+            next: 0,
             since: None,
             locked: false,
         };
@@ -96,6 +119,7 @@ impl Lock {
 
     /// Forget the note: the gate closed, or the target changed.
     pub fn reset(&mut self) {
+        self.frames = [None; FRAMES];
         self.since = None;
         self.locked = false;
     }
@@ -103,27 +127,112 @@ impl Lock {
     /// Take one frame: its cents from the target (`None` without an estimate), its clarity, and its
     /// end on the audio clock. Returns whether the note is locked after it.
     pub fn observe(&mut self, cents: Option<f64>, clarity: f32, end: u64) -> bool {
-        let clear = clarity > LOCK_CLARITY;
-        let off = cents.filter(|c| c.is_finite() && clear).map(f64::abs);
-        if self.locked {
-            if off.is_some_and(|off| off <= self.tolerance + UNLOCK_MARGIN_CENTS) {
-                return true;
-            }
-            self.reset();
+        let counts = cents.filter(|c| c.is_finite() && clarity > LOCK_CLARITY);
+        if self.since.is_none() && counts.is_none() {
+            return false;
         }
-        if off.is_some_and(|off| off <= self.tolerance) {
-            let since = *self.since.get_or_insert(end);
-            self.locked = end.saturating_sub(since) >= self.hold;
+        let since = *self.since.get_or_insert(end);
+        if let Some(oldest) = self.frames.get_mut(self.next) {
+            *oldest = Some(Heard { end, cents: counts });
+        }
+        self.next = (self.next + 1) % FRAMES;
+        if end.saturating_sub(since) < self.hold {
+            return false;
+        }
+        let limit = if self.locked {
+            self.tolerance + UNLOCK_MARGIN_CENTS
         } else {
-            self.since = None;
-        }
+            self.tolerance
+        };
+        self.locked = self.median_is_within(limit, end);
         self.locked
+    }
+
+    /// Whether the median of the frames that count is within ±`limit` as of `end`, and enough of them count.
+    /// A median is within a band when fewer than half lie on either side of it, so nothing needs sorting.
+    fn median_is_within(&self, limit: f64, end: u64) -> bool {
+        let (mut all, mut heard, mut above, mut below) = (0_usize, 0_usize, 0_usize, 0_usize);
+        for frame in self.frames.iter().flatten() {
+            if end.saturating_sub(frame.end) >= self.hold {
+                continue;
+            }
+            all += 1;
+            if let Some(cents) = frame.cents {
+                heard += 1;
+                above += usize::from(cents > limit);
+                below += usize::from(cents < -limit);
+            }
+        }
+        index_to_f64(heard) >= LOCK_HEARD * index_to_f64(all)
+            && 2 * above < heard
+            && 2 * below < heard
+    }
+}
+
+/// The [`Lock`] on whatever note the needle shows, frame by frame.
+///
+/// The needle says which note it is, because it does not follow a stray frame; the estimate says how far
+/// that note is from its target, because it does not lag.
+#[derive(Debug, Clone, Copy)]
+pub struct NoteLock {
+    lock: Lock,
+    /// The pitch class the lock is about. The octave is not part of it: the guard may still be settling
+    /// that while the cents stand (`docs/adr/0032`).
+    class: Option<i32>,
+}
+
+impl NoteLock {
+    /// As [`Lock::new`].
+    #[must_use]
+    pub fn new(sample_rate: u32, tolerance_cents: f64) -> Self {
+        Self {
+            lock: Lock::new(sample_rate, tolerance_cents),
+            class: None,
+        }
+    }
+
+    /// As [`Lock::set_tolerance`]. What was heard under the old one is forgotten.
+    pub fn set_tolerance(&mut self, cents: f64) {
+        self.lock.set_tolerance(cents);
+        self.reset();
+    }
+
+    /// As [`Lock::reset`].
+    pub fn reset(&mut self) {
+        self.lock.reset();
+        self.class = None;
+    }
+
+    /// Take one frame, its notes named under a reference `a4_hz`. Returns whether the note is locked
+    /// after it.
+    pub fn observe(&mut self, frame: &Frame, a4_hz: f64) -> bool {
+        let shown = frame
+            .display
+            .and_then(|hz| Some((hz, note::nearest(hz, a4_hz, 0)?)));
+        let Some((needle_hz, nearest)) = shown else {
+            return self.lock.observe(None, 0.0, frame.end);
+        };
+        let class = Some(nearest.note.rem_euclid(12));
+        if self.class != class {
+            self.lock.reset();
+            self.class = class;
+        }
+        let cents = frame.estimate.map(|estimate| {
+            let from_needle = 1_200.0 * (estimate.frequency_hz / needle_hz).log2();
+            // An octave away it is the same note, and as much in tune.
+            nearest.cents + from_needle - 1_200.0 * (from_needle / 1_200.0).round()
+        });
+        let clarity = frame.estimate.map_or(0.0, |e| e.clarity);
+        self.lock.observe(cents, clarity, frame.end)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::octave::Octave;
+    use crate::pitch::PitchEstimate;
+    use crate::range::Range;
 
     const RATE: u32 = 48_000;
     /// Mid's hop at 48 kHz: 2.5 ms.
@@ -150,21 +259,32 @@ mod tests {
     }
 
     #[test]
-    fn no_lock_outside_the_tolerance_unclear_or_interrupted() {
+    fn no_lock_outside_the_tolerance_or_unclear() {
         let mut lock = Lock::new(RATE, DEFAULT_TOLERANCE_CENTS);
         assert!(!run(&mut lock, std::iter::repeat_n(3.1, 400), 1).contains(&true));
         // Clarity must exceed 0.8.
         let mut lock = Lock::new(RATE, DEFAULT_TOLERANCE_CENTS);
         assert!((1..400).all(|k| !lock.observe(Some(0.0), LOCK_CLARITY, k * HOP)));
-        // One frame out, or one without an estimate, every 99 frames: the run never reaches 250 ms.
+        // Half the frames clear is not enough, however well they are in tune.
         let mut lock = Lock::new(RATE, DEFAULT_TOLERANCE_CENTS);
-        let cents = (0..400).map(|k| if k % 99 == 98 { 3.5 } else { 0.0 });
-        assert!(!run(&mut lock, cents, 1).contains(&true));
+        assert!((1..400_u64).all(|k| !lock.observe((k % 2 == 0).then_some(0.0), 0.95, k * HOP)));
+    }
+
+    #[test]
+    fn stray_frames_neither_stop_a_lock_nor_end_one() {
         let mut lock = Lock::new(RATE, DEFAULT_TOLERANCE_CENTS);
-        assert!((1..400_u64).all(|k| {
-            let cents = (k % 99 != 98).then_some(0.0);
-            !lock.observe(cents, 0.95, k * HOP)
-        }));
+        let strays = |k: u64| match k % 5 {
+            0 => Some(60.0),
+            1 => None,
+            _ => Some(1.0),
+        };
+        let locked: Vec<bool> = (1..=400_u64)
+            .map(|k| lock.observe(strays(k), 0.95, k * HOP))
+            .collect();
+        let first = locked.iter().position(|&l| l).unwrap();
+        // Counted from the first frame that says anything, the second.
+        assert!(u64::try_from(first).unwrap() <= HOLD_FRAMES + 1, "{first}");
+        assert!(locked[first..].iter().all(|&l| l));
     }
 
     #[test]
@@ -172,15 +292,17 @@ mod tests {
         let mut lock = Lock::new(RATE, DEFAULT_TOLERANCE_CENTS);
         run(&mut lock, std::iter::repeat_n(0.0, 101), 1);
         assert!(lock.is_locked());
-        // Wandering across the tolerance, inside the wider band: stays locked on every frame.
-        let edge = (0..400).map(|k| if k % 2 == 0 { 2.8 } else { 4.4 });
-        assert!(run(&mut lock, edge, 102).iter().all(|&l| l));
-        // Past it, unlocked; back at the edge, it stays unlocked until 250 ms within the tolerance.
-        assert!(!lock.observe(Some(-4.6), 0.95, 502 * HOP));
-        let edge = (0..400).map(|k| if k % 2 == 0 { 2.8 } else { 4.4 });
-        assert!(!run(&mut lock, edge, 503).contains(&true));
-        let back = run(&mut lock, std::iter::repeat_n(2.8, 101), 903);
-        assert_eq!(back.iter().position(|&l| l), Some(100));
+        // Beyond the tolerance, inside the wider band: stays locked on every frame.
+        let held = run(&mut lock, std::iter::repeat_n(5.9, 400), 102);
+        assert!(held.iter().all(|&l| l));
+        // Past that too, it unlocks once most of the last 250 ms are.
+        let lost = run(&mut lock, std::iter::repeat_n(-6.1, 100), 502);
+        let at = lost.iter().position(|&l| !l).unwrap();
+        assert!((45..=55).contains(&at), "after {at} frames");
+        assert!(!lost[at..].contains(&true));
+        // And then only the tolerance itself brings it back.
+        assert!(!run(&mut lock, std::iter::repeat_n(5.9, 200), 602).contains(&true));
+        assert!(run(&mut lock, std::iter::repeat_n(2.9, 100), 802).contains(&true));
     }
 
     #[test]
@@ -210,5 +332,43 @@ mod tests {
         lock.reset();
         assert!(!lock.is_locked());
         assert!(!lock.observe(Some(f64::NAN), 0.95, 200 * HOP));
+    }
+
+    /// A frame whose estimate is `raw` cents and whose needle is `needle` cents from an A2.
+    fn frame(raw: f64, needle: Option<f64>, end: u64) -> Frame {
+        let hz = |cents: f64| 110.0 * (cents / 1_200.0).exp2();
+        Frame {
+            range: Range::Mid,
+            end,
+            estimate: Some(PitchEstimate {
+                frequency_hz: hz(raw),
+                clarity: 0.95,
+                period_samples: 0.0,
+            }),
+            octave: Octave::Known,
+            display: needle.map(hz),
+            held: false,
+        }
+    }
+
+    #[test]
+    fn the_note_is_the_needles_and_a_stray_estimate_of_another_does_not_change_it() {
+        let mut lock = NoteLock::new(RATE, DEFAULT_TOLERANCE_CENTS);
+        let locked: Vec<bool> = (1..=200_u64)
+            .map(|k| {
+                // Now and then a frame a fourth away, and one an octave up.
+                let raw = match k % 20 {
+                    0 => 500.0,
+                    10 => 1_201.0,
+                    _ => 1.0,
+                };
+                lock.observe(&frame(raw, Some(1.0), k * HOP), 440.0)
+            })
+            .collect();
+        assert_eq!(locked.iter().position(|&l| l), Some(100));
+        assert!(locked[100..].iter().all(|&l| l));
+        // Another note on the needle starts it again.
+        assert!(!lock.observe(&frame(200.0, Some(200.0), 201 * HOP), 440.0));
+        assert!(!lock.lock.is_locked());
     }
 }
