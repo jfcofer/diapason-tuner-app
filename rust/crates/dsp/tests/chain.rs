@@ -2485,6 +2485,54 @@ fn a_loud_room_raises_the_gate_and_closes_it() {
     }
 }
 
+/// A room as the owner's phone hears one, at −55 dBFS with a 64 Hz hum in it, and an A2 plucked over it
+/// and damped a second later (`T-039`). The A2 shows within Mid's budget. Nothing shows before it, nor from
+/// 0.6 s after it: the room must not be read as a note for as long as it lasts, which it was.
+#[test]
+fn a_humming_room_shows_no_note_before_or_after_the_one_played() {
+    for rate in SUPPORTED_RATES {
+        let at = |seconds| samples(seconds, rate);
+        let mut signal = vec![0.0_f32; at(8.0)];
+        synth::room_noise(&mut signal, rate, 10_f64.powf(-58.0 / 20.0), 5);
+        let mut hum = vec![0.0_f32; signal.len()];
+        let level = 10_f64.powf(-58.0 / 20.0) * 2_f64.sqrt();
+        synth::partials(&mut hum, 64.0, rate, level, 0.0, &[1.0, 0.3]);
+        let mut note = vec![0.0_f32; at(1.0)];
+        synth::pluck(&mut note, 110.0, rate, 0.1, &synth::Pluck::default());
+        for (s, h) in signal.iter_mut().zip(&hum) {
+            *s += h;
+        }
+        for (s, n) in signal[at(3.0)..].iter_mut().zip(&note) {
+            *s += n;
+        }
+
+        let mut tuner = Tuner::new(rate, Selection::Auto(Range::Mid));
+        let (mut stray, mut first, mut last) = (0, None, 0.0);
+        tuner.push(&signal, |frame| {
+            let Some(shown) = frame.display else { return };
+            let now = index_to_f64(usize::try_from(frame.end).unwrap()) / f64::from(rate);
+            if !(3.0..4.6).contains(&now) {
+                stray += 1;
+            } else if first.is_none() && cents(shown, 110.0).abs() < SETTLED_CENTS {
+                first = Some(now - 3.0);
+            }
+            last = now;
+        });
+        report(format_args!(
+            "humming room at {rate} Hz: A2 after {first:?} s, last note at {last:.2} s, {stray} stray"
+        ));
+        assert_eq!(
+            stray, 0,
+            "{rate} Hz: notes shown with nobody playing, until {last:.2} s"
+        );
+        // Mid's 110 ms (§1), less the lines of the ledger after the needle.
+        assert!(
+            first.is_some_and(|s| s <= 0.110 - 0.0468),
+            "{rate} Hz: {first:?}"
+        );
+    }
+}
+
 /// And the counterpart that makes learning while open safe: a held note keeps a clear pitch, so
 /// the analysis never calls it noise, and the gate stays open throughout. Five seconds is more
 /// than twice what a gate that learned the note would last (it closed at 2.26 s, `T-003b`); the
