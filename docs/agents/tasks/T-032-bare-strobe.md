@@ -38,7 +38,7 @@ Read: `T-033` (the brief), `docs/DESIGN_SYSTEM.md` §3, `docs/ARCHITECTURE.md` �
 - [ ] `just verify` passes; all six CI jobs green.
 - [x] `StrobeClock` has pure-Dart tests: no extrapolation, the freeze, each re-anchor, jitter with a stall.
 - [x] A painter with no widget rebuild per frame and no per-frame allocation (`DESIGN_SYSTEM.md` §3).
-- [ ] One golden, tagged, with its regeneration path decided by an ADR, as `T-002e` set out.
+- [x] One golden, tagged, with its regeneration path decided by an ADR, as `T-002e` set out.
 - [ ] On the Redmi: on a real guitar a stall visibly stops, and ±1 ¢ visibly moves on low E and high E.
       Frame times recorded (60 fps). Tested with the two-band options in `T-033`, and the choice recorded.
 - [x] A new ADR records the law, the integrand and the display direction.

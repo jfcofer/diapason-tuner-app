@@ -7,7 +7,8 @@ owner: claude
 created: 2026-12-25
 ---
 
-**Next part:** on the Redmi, charged: frame times and CPU listening, at rest and paused. Then the owner plays it, and the goldens CI drew are committed.
+**Next part:** on the Redmi, charged and not in use: CPU listening, at rest and paused, frame times with a note, and the lifecycle rows. Then the
+owner plays it.
 
 ## Goal
 
@@ -37,7 +38,7 @@ and §4, `docs/ARCHITECTURE.md` §5.
 - [x] Every state of `PRODUCT_SPEC.md` §2 but `too loud` and `too quiet` renders and has a widget test (those two are `T-033b`'s; `too quiet`
       was added on 2026-12-25: the RMS alone cannot tell a string too soft from a room).
 - [x] The note, its intonation and an attack's blanks do not flicker: each has a test that failed before.
-- [ ] Goldens at 3 widths × 2 themes; contrast and tap-target guidelines; usable at 320 dp, in landscape and at the largest text.
+- [x] Goldens at 3 widths × 2 themes; contrast and tap-target guidelines; usable at 320 dp, in landscape and at the largest text.
 - [x] A live region says the note and where it is, throttled. With reduced motion the screen is fully readable and nothing sweeps.
 - [ ] On the Redmi, profile build: frame times, and CPU listening, at rest and paused, beside `T-041`'s table.
 - [ ] The owner has played it: the stall, ±1 ¢, and the coil after ten plucks.
@@ -61,4 +62,7 @@ Decisions: `adr/0047` (the string, the law, the clock, the shader) and `adr/0048
 ## Verification performed
 
 2026-12-25, Fedora 45. On the code as it was, the three new tests of what flickered fail: the note near 50 ¢, the intonation at 3 ¢, an attack's
-blanks. The screen holds contrast, 48 dp targets and its own space from 320 × 568 at 200 % text to 1024 × 768, in both shapes.
+blanks. The images CI drew are the ones this machine draws, byte for byte. The screen holds contrast, 48 dp targets and its own space from 320 × 568 at 200 % text to 1024 × 768, in both shapes.
+
+**On the Redmi,** profile build, dev flavour, 2026-12-25, one line of 600 frames from launch, listening: 120 frames a second, median / 99th
+percentile / worst: build 0.6 / 1.9 / 10.5 ms, raster 2.4 / 6.1 / 19.3 ms. CPU is still to be measured: the phone was in a call.
