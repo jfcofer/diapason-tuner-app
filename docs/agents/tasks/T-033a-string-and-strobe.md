@@ -7,7 +7,8 @@ owner: claude
 created: 2026-12-25
 ---
 
-**Next part:** the owner plays it, in a quiet room: does a stall look dead, is 1 ¢ seen to move, and does the coil still please after ten plucks?
+**Next part:** the second version on the Redmi: CPU, frame times and the lifecycle rows again. Then the owner plays it: does *in tune* now come and stay, is
+the note the right size, and does the listening string please?
 
 ## Goal
 
@@ -39,7 +40,7 @@ and §4, `docs/ARCHITECTURE.md` §5.
 - [x] The note, its intonation and an attack's blanks do not flicker: each has a test that failed before.
 - [x] Goldens at 3 widths × 2 themes; contrast and tap-target guidelines; usable at 320 dp, in landscape and at the largest text.
 - [x] A live region says the note and where it is, throttled. With reduced motion the screen is fully readable and nothing sweeps.
-- [x] On the Redmi, profile build: frame times, and CPU listening, at rest and paused, beside `T-041`'s table.
+- [ ] On the Redmi, profile build: frame times, and CPU listening, at rest and paused, beside `T-041`'s table. (Done for the first version.)
 - [ ] The owner has played it: the stall, ±1 ¢, and the coil after ten plucks.
 
 ## Out of scope
@@ -47,6 +48,15 @@ and §4, `docs/ARCHITECTURE.md` §5.
 `T-033b` and `T-033c`. Haptics (no setting yet), navigation between tabs, presets, Spanish (M6).
 
 ## Implementation notes
+
+**After the owner first played it (2026-12-26)** they found that *in tune* hardly ever came, that the sweep was not the asymmetric one of `T-033`, and that the
+note was too large. All three were so:
+
+- **The lock was at fault, not the player:** `adr/0049`. It is `dsp` work, whose plan the owner approved with the ±3 ¢ kept.
+- **The sweep had been a cropped circle,** its centre at 65 % of the width. In the reference photos it is near 77 %, with a long run over the top and a short one below.
+- **The strobe does not stop for a lock:** the owner's choice, against easing it to rest.
+- **The string stood at the edge** and read as a border. It now stands a third of the way in, and moves aside when nobody listens.
+
 
 Decisions: `adr/0047` (the string, the law, the clock, the shader) and `adr/0048` (goldens).
 
