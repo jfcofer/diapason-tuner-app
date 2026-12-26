@@ -6,10 +6,30 @@ import 'package:feature_tuner/src/tuner_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Development diagnostics: the engine's builds, the live session and the test tone. The dev and stg
-/// flavours show it (`docs/CI_RELEASE.md` §6), until the overlay replaces it (`T-002e`).
+/// Opens the [SessionPanel] over the tuner, which goes on listening under it. The dev and stg flavours have
+/// it (`docs/CI_RELEASE.md` §6), until the overlay replaces it (`T-002e`).
+class SessionPanelButton extends StatelessWidget {
+  /// Creates the button.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    key: const Key('tuner.diagnostics'),
+    onPressed: () => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const SafeArea(
+        child: SingleChildScrollView(padding: EdgeInsets.all(24), child: SessionPanel()),
+      ),
+    ),
+    child: const Text('Engine'),
+  );
+}
+
+/// Development diagnostics: the engine's builds, the live session and the test tone.
 ///
-/// It rebuilds on every snapshot, about 30 times a second, because it prints the input level as text.
+/// It rebuilds on every snapshot, about 30 times a second, because it prints the input level as text: so it is not part
+/// of the tuner's own screen, whose cost it would drown.
 class SessionPanel extends ConsumerWidget {
   /// Creates the panel.
   const new({super.key});

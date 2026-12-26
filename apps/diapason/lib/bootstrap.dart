@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audio_engine/audio_engine.dart';
 import 'package:core_platform/core_platform.dart';
+import 'package:core_ui/core_ui.dart';
 import 'package:diapason/app.dart';
 import 'package:diapason/flavor.dart';
 import 'package:feature_tuner/feature_tuner.dart';
@@ -18,6 +19,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 /// session thread; opening a stream and asking for the permission are the tuner's (`docs/adr/0036`).
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
+  addFontLicenses();
+  await StrobeArc.load();
   runApp(ProviderScope(overrides: await diapasonOverrides(), child: const DiapasonApp()));
 }
 
