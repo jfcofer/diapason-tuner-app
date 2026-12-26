@@ -111,7 +111,7 @@ The audio callback thread is sacred. Inside it, and anything it calls:
 
 Timing: the **audio clock is the only clock**. Never drive a beat, a countdown, or an animation
 from `Timer`, `Future.delayed`, or a Dart `Ticker` alone — derive it from the sample position the
-engine reports. Details and the drift-free scheduler design → `docs/AUDIO_ENGINE.md`.
+engine reports. Only motion that measures nothing may run on frame time (`adr/0047`). Details and the drift-free scheduler design → `docs/AUDIO_ENGINE.md`.
 
 ## 7. Conventions
 
@@ -129,7 +129,7 @@ except `ffi` and `audio_io`, where every `unsafe` block carries a `// SAFETY:` c
 `dsp`. Public items documented; doctests count as tests.
 
 **Naming** — `snake_case.dart` files, `T-###` task IDs, ADR files `NNNN-kebab-title.md`,
-branches `feat/T-012-strobe-ring`, commits `feat(tuner): add strobe ring painter`.
+branches `feat/T-012-strobe-arc`, commits `feat(tuner): add the strobe's painter`.
 
 **Testing** — see `docs/TESTING.md`. Rust DSP changes require a fixture-based accuracy test.
 UI changes to `core_ui` require a golden. Never assert on wall-clock timing in a test.

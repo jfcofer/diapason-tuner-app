@@ -29,6 +29,8 @@ void main() {
 
     // The router's initial location is the tuner, and the value it shows came from the engine.
     expect(find.byType(TunerScreen), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tuner.diagnostics')));
+    await tester.pumpAndSettle();
     expect(find.text('diapason_dsp 0.1.0'), findsOneWidget);
   });
 
@@ -62,7 +64,7 @@ void main() {
     tester,
   ) async {
     final fakes = TunerFakes();
-    addTearDown(() => appRouter.go(TunerRoute.path));
+    addTearDown(() => appRouter.go(const TunerRoute().location));
     await tester.pumpWidget(ProviderScope(overrides: fakes.overrides, child: const DiapasonApp()));
     await tester.pump();
     await tester.tap(find.byKey(const Key('tuner.micAction')));
@@ -82,14 +84,14 @@ void main() {
       () => until(() => !fakes.engine.current.inputActive),
       tester.pumpAndSettle,
     ]) {
-      appRouter.go(MetronomeRoute.path);
+      appRouter.go(const MetronomeRoute().location);
       await wait();
-      appRouter.go(TunerRoute.path);
+      appRouter.go(const TunerRoute().location);
       await tester.pump();
       await until(() => false); // whatever the transitions do, they are over
       expect(fakes.engine.current.inputActive, isTrue);
     }
-    appRouter.go(MetronomeRoute.path);
+    appRouter.go(const MetronomeRoute().location);
     await tester.pumpAndSettle();
     expect(fakes.engine.current.state, SessionState.stopped);
   });

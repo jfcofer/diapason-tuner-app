@@ -2,9 +2,6 @@
 ///
 /// `feature_*` packages never import each other (`AGENTS.md` §5). Anything two features need moves
 /// **down** into `core_*`, never sideways.
-///
-/// The screen shows the note as text for now. The strobe and everything else in
-/// `docs/DESIGN_SYSTEM.md` come once a stall has been seen on a real string (`T-032`, `T-033`).
 library;
 
 export 'src/heard.dart';

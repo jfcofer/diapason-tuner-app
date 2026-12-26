@@ -30,8 +30,9 @@ for dir in $members; do
         compgen -G "$dir/test/*_test.dart" >/dev/null 2>&1 || continue
 
     # A package that depends on the Flutter SDK must use `flutter test`; `dart test` cannot load it.
+    # Goldens are left to `just goldens`: only the CI runner's images count (docs/adr/0048).
     if grep -qE '^\s+(sdk: flutter|flutter:)' "$dir/pubspec.yaml" 2>/dev/null; then
-        runner=(flutter test)
+        runner=(flutter test --exclude-tags golden)
     else
         runner=(dart test)
     fi

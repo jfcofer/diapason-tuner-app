@@ -1,14 +1,14 @@
 ---
 id: T-039
 title: A room that hums is not a note
-status: in-progress
+status: blocked
 milestone: M3
 owner: claude
 created: 2026-12-24
 ---
 
-**Next part:** a *pitched* hum that starts while the gate is open, or one over −50 dBFS as the app starts. It needs a recording of a real
-one under `adr/0037`, and a rule that tells it from a bowed note, whose plan the owner approves.
+**Blocked on a recording of a real hum** (since 2026-12-25), under `adr/0037`. What is left is a *pitched* hum that starts while the gate is
+open, or one over −50 dBFS as the app starts. It needs that recording, and a rule that tells it from a bowed note, whose plan the owner approves.
 
 ## Goal
 
@@ -31,6 +31,8 @@ so its plan needs the owner's approval first.
 - **The plan the owner approved on 2026-12-25:** that change, opening still on one 10 ms block. Single notes then leave the screen up to
   0.9 s sooner at the end of their decay, which the owner accepts. A *pitched* hum that starts under a note stays open.
 - **What it costs since the tuner listens by itself:** the screen never sleeps, as a hum counts as a note (`PLATFORM_AUDIO.md` §6).
+- **Seen again on the Redmi, 2026-12-25 at 23:00** (`T-033a`): 289.5 Hz, shown as D4 at −24.9 cents, on and off for 20 s and never a tenth of a cent
+  away. A string wanders by whole cents: how still a pitch is may be what tells the two apart.
 - **Leads, not decisions:** a string decays and a hum does not; a hum sits a few dB over the floor learned just before; a hum keeps its
   level over seconds. A bowed string and a held wind note do not decay either.
 

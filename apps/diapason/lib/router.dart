@@ -1,57 +1,44 @@
 import 'package:feature_metronome/feature_metronome.dart';
 import 'package:feature_settings/feature_settings.dart';
 import 'package:feature_tuner/feature_tuner.dart';
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
-/// The app's routes.
-///
-/// Plain `GoRoute`s, until `T-016` makes them the typed routes `AGENTS.md` §7 requires. `T-001` wires the three destinations so the
-/// dependency direction from the shell down into `feature_*` is real and enforced by
-/// `just check-deps`; the shell chrome that lets a user move between them arrives with the UI.
+part 'router.g.dart';
+
+/// The app's routes, generated from the typed classes below: go to one with its own `go` or `push`, never
+/// with a path. The tuner opens first. Nothing leads to the other two until they have a screen.
 final GoRouter appRouter = GoRouter(
-  initialLocation: TunerRoute.path,
-  routes: <RouteBase>[
-    GoRoute(
-      path: TunerRoute.path,
-      name: TunerRoute.name,
-      builder: (context, state) => const TunerScreen(),
-    ),
-    GoRoute(
-      path: MetronomeRoute.path,
-      name: MetronomeRoute.name,
-      builder: (context, state) => const MetronomeScreen(),
-    ),
-    GoRoute(
-      path: SettingsRoute.path,
-      name: SettingsRoute.name,
-      builder: (context, state) => const SettingsScreen(),
-    ),
-  ],
+  initialLocation: const TunerRoute().location,
+  routes: $appRoutes,
 );
 
 /// The tuner destination.
-abstract final class TunerRoute {
-  /// Route path.
-  static const String path = '/';
+@TypedGoRoute<TunerRoute>(path: '/')
+class TunerRoute extends GoRouteData with $TunerRoute {
+  /// Creates the route.
+  const new();
 
-  /// Route name, for `goNamed`.
-  static const String name = 'tuner';
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const TunerScreen();
 }
 
 /// The metronome destination.
-abstract final class MetronomeRoute {
-  /// Route path.
-  static const String path = '/metronome';
+@TypedGoRoute<MetronomeRoute>(path: '/metronome')
+class MetronomeRoute extends GoRouteData with $MetronomeRoute {
+  /// Creates the route.
+  const new();
 
-  /// Route name, for `goNamed`.
-  static const String name = 'metronome';
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const MetronomeScreen();
 }
 
 /// The settings destination.
-abstract final class SettingsRoute {
-  /// Route path.
-  static const String path = '/settings';
+@TypedGoRoute<SettingsRoute>(path: '/settings')
+class SettingsRoute extends GoRouteData with $SettingsRoute {
+  /// Creates the route.
+  const new();
 
-  /// Route name, for `goNamed`.
-  static const String name = 'settings';
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const SettingsScreen();
 }

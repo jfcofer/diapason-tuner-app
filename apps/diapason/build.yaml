@@ -1,0 +1,7 @@
+targets:
+  $default:
+    builders:
+      go_router_builder:
+        options:
+          # Two routes on one URL leave the second unreachable, so it is an error, not a warning.
+          duplicate_route_paths: error

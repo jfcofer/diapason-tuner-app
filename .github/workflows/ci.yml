@@ -58,7 +58,7 @@ jobs:
       - run: just lint-dart
       - run: just test-dart
 
-  # Goldens are platform-specific, so they run on exactly one pinned image (docs/adr/0016).
+  # Goldens are platform-specific, so they run on exactly one pinned image (docs/adr/0016, docs/adr/0048).
   goldens:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -70,6 +70,14 @@ jobs:
       - run: just deps   # pub get + Dart codegen
       - run: just doctor flutter
       - run: just goldens
+      # What this runner drew instead, for `just goldens-update` to fetch (docs/adr/0048).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: goldens
+          path: build/goldens
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Repository invariants: pins, generated code, dependency direction, docs, CI config, iOS project,
   # and Kotlin formatting, which needs only a JDK and so lives here rather than in build-android.

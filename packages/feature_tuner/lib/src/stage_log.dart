@@ -18,6 +18,9 @@ import 'package:flutter/widgets.dart';
 ///   count, since each of those changes the screen.
 ///
 /// The microphone's own latency is in none of them (`T-002f`).
+///
+/// And a line for every [framesPerLine] frames, of a note or of a string at rest: how long the UI thread and the
+/// raster thread took over each.
 class StageLog {
   /// Creates the log. [now] is the host's monotonic clock in microseconds, and [print] takes each line.
   new({int Function()? now, void Function(String line)? print})
@@ -26,6 +29,10 @@ class StageLog {
 
   /// A note shown for less than this, in seconds, prints nothing.
   static const double _shortest = 0.3;
+
+  /// Frames to a line: some seconds of them.
+  @visibleForTesting
+  static const int framesPerLine = 600;
 
   final int Function() _now;
   final void Function(String line) _print;
@@ -38,6 +45,10 @@ class StageLog {
   /// Notes that are over, and may have frames not timed yet.
   final _over = <_Shown>[];
   var _timing = false;
+
+  /// What each thread took over the frames not printed yet.
+  final _built = <int>[];
+  final _rastered = <int>[];
 
   /// Take [reading] as it arrives.
   void hear(TunerReading reading) {
@@ -80,6 +91,13 @@ class StageLog {
       final shown = frame.timestampInMicroseconds(FramePhase.rasterFinish);
       for (final note in [..._over, ?_note]) {
         note.showed(built: built, shown: shown);
+      }
+      _built.add(frame.buildDuration.inMicroseconds);
+      _rastered.add(frame.rasterDuration.inMicroseconds);
+      if (_built.length == framesPerLine) {
+        _print('frames: build ${_spread(_built)}; raster ${_spread(_rastered)}');
+        _built.clear();
+        _rastered.clear();
       }
     }
     _over.removeWhere((note) {

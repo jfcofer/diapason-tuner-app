@@ -1,0 +1,3 @@
+# Goldens are drawn on one pinned runner (docs/adr/0048): `just test-dart` skips the tag, `just goldens` runs it.
+tags:
+  golden:

@@ -1,125 +1,131 @@
 # Design system
 
-This document owns the **visual and motion language**: direction, tokens, components, adaptive
-behaviour, accessibility. It is a brief for implementation in `packages/core_ui`, not a description
-of code that exists.
-
-**Owner's direction, 2026-11-01:** an asymmetric two-band strobe sweep, guided by Peterson's hardware
-displays. It changes the single ring and "no glow" below; `T-033` holds the brief, and `T-032` and
-`T-033` rewrite this document with `T-032`'s ADR once a stall has been seen on a real phone.
+This document owns the **visual and motion language**: direction, tokens, components, layout and accessibility. It describes what
+`packages/core_ui` holds. What is planned and not built names its task or milestone.
 
 ## 1. Direction
 
-The brief is "clean, minimal, modern" — which is where most tuner apps arrive at the same dark
-screen with a green needle. The way out is to take the direction from the subject rather than from
-the adjective: **the instrument itself**. Machine heads, brass frets, the felt of an open case, the
-lacquer on a spruce top, and — most importantly — the *strobe disc*, the display real studio tuners
+"Clean, minimal, modern" is where most tuner apps arrive at the same dark screen with a green needle. The way out is to take the
+direction from the subject: **the instrument itself.** A string, brass, the felt of an open case, and the strobe disc that studio tuners
 have used since the 1930s.
 
-**The signature element is a real strobe.** A ring of segments rotates at a rate equal to the
-difference between the detected and target frequency. Sharp, it drifts clockwise; flat,
-anticlockwise; in tune, it **stops dead**. This is not a decorative animation — it is the physics of
-a strobe tuner rendered honestly, and a stalled pattern is a far more precise perceptual signal than
-a needle a human eye must judge against a mark. Everything else on the screen is quiet so that this
-one element carries the app.
+**The signature is one string.** At rest it stands upright, a third of the way into the screen, and trembles with the sound of the room. A note
+pulls it to the left and into a strobe: a two-band sweep that comes in from the upper right, goes over the top and around the left, and ends
+before the lower right, which stays open for the note. Its segments drift up when the note is sharp, down when it is flat, and **stop** when it is
+in tune. It is upright because only an upright string can become that sweep by bending alone, and because sharp and flat are up and down. It is one object from launch to lock (`adr/0047`). Everything else is quiet so that it
+can carry the app: generous space, one accent, no gradients for decoration, no cards, no title bar.
 
-Spend the boldness there. The rest is disciplined: generous negative space, one accent, no
-gradients-for-decoration, no glassmorphism, no glow.
+**Trade dress.** Peterson's hardware set the direction, and this is a paid app. The segments' counts, proportions and rounding, the palette
+and the faces are our own. `T-033` has the limits, and M7 a legal review.
 
-### Tokens (starting point — refine in T-033, then this section is the record)
+### Colours
 
-| Token | Value | Use |
-|---|---|---|
-| `surface` | `#14100D` | Ground. Warm near-black, the inside of a case, not a blue-black |
-| `surfaceRaised` | `#1E1915` | Cards, sheets |
-| `ink` | `#F2EDE6` | Primary text |
-| `inkMuted` | `#9A9086` | Secondary text, inactive strobe segments |
-| `brass` | `#C9A227` | The instrument accent: strobe segments, active string, dial |
-| `resolved` | `#5FB49C` | In tune. Desaturated jade, never a signal green |
-| `drift` | `#C4705B` | Out of tune. Muted clay, never a warning red |
-| `hairline` | `#2A231D` | Rules and dividers, 1 physical pixel |
+A test reads this table and the one in §3, and fails if the code says otherwise (`tokens_test.dart`). `check-deps` rejects a colour or a
+typeface named outside `core_ui`.
 
-Light theme is a derived inversion with the same hues at adjusted lightness; it is a first-class
-theme, not an afterthought, because people tune outdoors.
+| Token | Dark | Light | Use |
+|---|---|---|---|
+| `surface` | `#14100D` | `#F6F1E9` | Ground: the inside of a case; paper |
+| `surfaceRaised` | `#1E1915` | `#FFFBF4` | Sheets |
+| `ink` | `#F2EDE6` | `#1E1813` | The note, and primary text |
+| `inkMuted` | `#9A9086` | `#6A5F55` | Secondary text |
+| `brass` | `#C9A227` | `#7D6000` | The string, lit segments, the main button |
+| `resolved` | `#5FB49C` | `#1C6B56` | In tune. A jade, never a signal green |
+| `drift` | `#D0806B` | `#A0432C` | Flat or sharp, in words. A clay, never a warning red |
+| `track` | `#2B231C` | `#E2D8C9` | Unlit bands, a string nobody listens to, quiet buttons, hairlines |
 
-**Type.** Note names are the hero and get a display face with real character — `Instrument Serif`
-(OFL, and the name is not a coincidence) at large optical sizes, used *only* for the note glyph and
-the tempo number. Everything else is a neutral grotesk with **tabular figures** — non-negotiable,
-because a cents readout that shifts width as digits change is visually noisy at 30 updates a second.
-Numeric readouts (cents, Hz, BPM) use the mono cut. Three faces, three jobs, bundled locally: no
-runtime font fetching in an app that makes no network calls.
+Light is a theme of its own, for tuning outdoors: the same hues, dark enough to read. Every colour that carries text has 4.5:1 on both grounds.
 
-**Structure.** No decorative numbering, no eyebrow labels. The one structural device is the
-**hairline arc** shared by both screens — the tuner's strobe ring and the metronome's beat ring are
-the same geometry at the same radius, so switching tabs feels like turning the same object around.
+### Type
+
+Two bundled faces of one family, both OFL, their licences in the app's licence page. **`Instrument Serif`** sets the note and nothing else.
+**`Instrument Sans`** sets everything else, with tabular figures wherever a number changes, so a readout does not shiver. Neither has a
+sharp sign, so `NoteGlyph` draws one. The note does not grow with the system's text size, as it is already as large as its space; all other text does.
 
 ## 2. Scale and spacing
 
-4 dp base grid; spacing scale 4/8/12/16/24/32/48/64. Corner radii: 0 for full-bleed surfaces, 12 for
-cards, 999 for pills. One elevation step only (`surfaceRaised` + a hairline), never a shadow stack.
-Type scale: 12/14/16/20/28/40/72/120 with the two largest reserved for the note glyph and BPM.
+A 4 dp grid: 4/8/12/16/24/32/48/64. Text sizes are Material 3's. Buttons are pills. One elevation step (`surfaceRaised`), never a shadow stack.
 
 ## 3. Motion
 
-Motion has to be earned in an app where one animation is a measuring instrument.
+Motion has to be earned in an app where one animation is a measuring instrument. Two rules hold for all of it:
 
-| Element | Behaviour | Curve / duration |
+- **What is measured never waits for what moves.** The note, its cents and its state show in the first frame that has them.
+- **What does not move draws nothing.** Paused, resting, or waiting for the next note, the app asks for no frame.
+
+| Moment | The string |
+|---|---|
+| Paused, or no microphone | Dark, still, and aside, at the left |
+| Listening starts | It slides to its place, light runs down it, and it rings once |
+| Listening | Lit. It trembles with the microphone's level, quick to answer and slow to die away, the higher mode first. It is drawn as a long exposure: a veil as wide as the swing, brightest at its edges. A glint runs along it now and then |
+| Struck, the note not known yet | It swings at once |
+| A note | Its middle is pulled to the left, it coils, opens into two bands, and its loops become segments that already turn at the true rate |
+| Locked (`adr/0049`) | The bands close up and turn to `resolved`, and one wave of light runs the whole sweep, once for each lock. The segments go on showing the true drift. Lost, all of it is gone at once: losing it must not feel gentle |
+| The note ends | Note and cents fade. The strobe stays, unlit, for 3 s, so that tuning one string does not coil it with every pluck. Then it uncoils and rings out |
+| A minute without a note | Lit and still, until something is played |
+
+| Name | Time | What |
 |---|---|---|
-| Strobe ring | Continuous phase rotation ∝ cents error; stalls at zero | Physical, no easing |
-| Needle / arc indicator | Follows the smoothed estimate | Spring, damping 0.8, stiffness 180 |
-| Lock transition | Segments settle inward, colour crosses to `resolved` | 220 ms, `easeOutCubic` |
-| Unlock | No animation — instant. Losing tune must not feel gentle | 0 ms |
-| Beat pulse | Scale + opacity impulse arriving *on* the beat timestamp | 90 ms attack, 180 ms decay |
-| Tempo dial | Direct manipulation, 1:1 with the finger, with detents at multiples of 5 | — |
-| Tab change | Shared-axis transition, ring persists across the change | 300 ms, `easeInOutCubicEmphasized` |
-| State change (listening→detecting) | Cross-fade only. Never a layout shift | 150 ms |
+| `coil` | 280 ms | String to strobe: a critically damped spring, which can turn back at any moment |
+| `uncoil` | 700 ms | And back |
+| `arrive` | 600 ms | The string to its place, or out of it, on the same spring |
+| `fade` | 150 ms | A note that is over |
+| `lock` | 220 ms | The bands close, ease-out cubic |
+| `wave` | 900 ms | The light a lock sends along the sweep |
+| `glint` | 2400 ms | One glint's way along the string |
+| `glintEvery` | 7000 ms | From one to the next |
 
-Reduced motion: the strobe becomes a static arc whose *length* encodes error; the beat pulse becomes
-a discrete colour step; transitions become cross-fades. The app must remain fully usable, and the
-tuner must remain fully readable, with all motion disabled.
+The strobe's rate and its clock are `adr/0047`'s. Its painter allocates nothing in a frame and repaints one `RepaintBoundary`
+(`ARCHITECTURE.md` §5). The budget is the display's own rate, and at least 60 fps on the Redmi.
 
-Frame budget: the display's own refresh rate, and at least 60 fps on the budget Android. The strobe and needle are painted by a `CustomPainter`
-driven by a `Listenable` inside a `RepaintBoundary` — no widget rebuilds per frame
-(`ARCHITECTURE.md` §5). Nothing on either main screen may allocate per frame; hoist `Paint`, `Path`
-and `TextPainter` objects into painter fields.
+**Reduced motion** (the platform's animations off, or motion reduced): nothing coils, slides, trembles or turns. One still picture gives way to another
+behind a fade, and the lit part of the arc grows with the error, up or down from the middle.
+
+**The metronome** (M5) takes the same string and sweep: one arc at one radius, so that changing tabs turns the same object around. Its pulse
+arrives *on* the beat's timestamp.
 
 ## 4. Components in `core_ui`
 
-`StrobeRing` · `TuningArc` · `NoteGlyph` · `CentsReadout` · `StringSelector` · `BeatRing` ·
-`TempoDial` · `TapTempoTarget` · `AccentPatternEditor` · `SegmentedControl` · `SettingRow` ·
-`PermissionGate` · `AppScaffold`.
+| Built | What it is |
+|---|---|
+| `StrobeArc` | The string and the strobe, with room inside for the note. It takes a `StrobeLook` and a `StrobeFeed` |
+| `NoteGlyph` | The letter, its accidental and its octave |
+| `CentsReadout` | The cents, whole: a string's pitch wanders by more than a tenth. It changes only once the value is clearly nearer to the next |
+| `Lingering` | Shows what is new at once, lets what is over fade, and then brings back what stands there otherwise |
 
-Each ships with a golden test at three widths and both themes, and a widget-book entry. None of them
-imports Riverpod, `dart:io`, or a plugin — they take values and callbacks. That constraint is what
-makes them testable and reusable, and it is enforced by the import lint.
+To come: `StringSelector` (presets), `TempoDial`, `TapTempoTarget`, `AccentPatternEditor` (M5), `SettingRow`, `SegmentedControl` (M6).
 
-## 5. Iconography and assets
+They take values and callbacks: no Riverpod, no `dart:io`, no plugin (`check-deps`). Each has goldens at three widths in both themes (`TESTING.md` §3).
 
-A small custom set drawn as `CustomPainter`s or bundled SVGs at 24 dp — no icon-font dependency for
-twelve icons. App icon: the fretboard-and-fork double meaning, legible at 48 px. Adaptive icon on
-Android with a real monochrome layer for themed icons; the full asset matrix is generated from a
-single source by `just icons`.
+## 5. Icons
 
-## 6. Adaptive layout
+No icon font for a dozen icons: a small set of our own, drawn or bundled as SVG at 24 dp. The app icon, with a monochrome layer for themed
+icons, comes with M6.
 
-Breakpoints follow the Material 3 window size classes, applied to the *window*, never the device:
+## 6. Layout
 
-| Class | Width | Layout |
-|---|---|---|
-| Compact | < 600 dp | Bottom `NavigationBar`; ring fills the width; controls in a bottom sheet |
-| Medium | 600–839 dp | `NavigationRail`; ring centred with controls beside it |
-| Expanded | ≥ 840 dp | Rail + two-pane: ring on the left, strings/beat editor on the right |
+By the shape of the *window*, never the device:
 
-Landscape phones use the Medium layout regardless of width class — a vertical ring in a 400 dp-tall
-window is the layout most tuner apps get wrong. Tablet layouts are designed, not stretched: the
-extra space shows all strings and the accent editor simultaneously rather than enlarging the ring.
-Foldables: handle hinge insets via `MediaQuery.displayFeatures`; do not place the ring under a hinge.
+| Window | The tuner |
+|---|---|
+| Taller than wide | The sweep leaves the right edge at the top. The note stands right of the middle, its cents and what to do under it |
+| Wider than tall | The same sweep at the left, leaving the bottom edge. The cents and what to do stand beside it |
+
+- **While there is no note, what the tuner is doing takes its place,** in the middle of the height: "Listening. Play a string."
+- **The microphone's button is at the bottom, in the middle,** where a thumb finds it. Start and pause are one place. What the microphone needs is explained over it.
+- **The string comes from the top edge.** In a tall window it fades out above the button, as it would run through it; in a wide one it goes on to the bottom.
+- **The letter is about half as high as the sweep's radius:** the strobe is what is read from afar.
+
+Text that outgrows its space scrolls. Usable from 320 dp, at 200 % text, in both shapes.
+
+To come: tabs at the bottom, and a rail from 600 dp, once a second screen exists (M5). Two panes from 840 dp, and hinges (M6).
 
 ## 7. Accessibility
 
-Every requirement in `PRODUCT_SPEC.md` §4 is a design constraint here. Specifically:
-semantic labels on every painted element (a `CustomPainter` is invisible to a screen reader unless
-you build a `Semantics` tree — this is the most commonly missed item in a painted UI); a live region
-announcing "E, 4 cents flat" at a throttled rate; contrast checked in the golden test suite; text
-that reflows rather than truncates at the largest dynamic type sizes; and focus order that follows
-visual order.
+`PRODUCT_SPEC.md` §4 is the requirement. How the tuner meets it:
+
+- **Four channels say "in tune":** the slowing strobe, the closed bands, the colour, and the words. Never colour alone.
+- **A live region says the note once it has settled,** "F sharp 2, 4 cents flat", at most every 2 s, and the state while there is no note. The
+  picture and the running numbers are out of the semantics tree.
+- **Words say what to do:** "Flat: tune up".
+- Widget tests hold contrast, tap targets of 48 dp and labels at every size in §6.

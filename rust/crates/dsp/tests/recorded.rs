@@ -53,7 +53,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use diapason_dsp::chain::{Frame, Selection};
-use diapason_dsp::convert::to_f32;
+use diapason_dsp::convert::{index_to_f64, to_f32};
+use diapason_dsp::lock::{DEFAULT_TOLERANCE_CENTS, NoteLock};
+use diapason_dsp::note;
 use diapason_dsp::octave::Octave;
 use diapason_dsp::range::Range;
 use diapason_dsp::smooth::HELD_GAP_FRAMES;
@@ -504,4 +506,67 @@ fn a_string_through_the_phone_never_shows_another_octave_as_known() {
         failing.is_empty(),
         "another octave shown as known: {failing:#?}"
     );
+}
+
+/// The share of the time the needle shows a note, from its first frame to its last, for which the lock is
+/// on, when the string is tuned `off` cents from its target: the reference A4 moves, not the recording.
+fn locked_share(fixture: &Fixture, off: f64) -> f64 {
+    let own = note::nearest(fixture.reference_hz, 440.0, 0).unwrap().cents;
+    let a4 = 440.0 * ((own - off) / 1_200.0).exp2();
+    let mut tuner = Tuner::new(
+        fixture.sample_rate,
+        Selection::Auto(home(&fixture.instrument)),
+    );
+    let mut lock = NoteLock::new(fixture.sample_rate, DEFAULT_TOLERANCE_CENTS);
+    let (mut shown, mut locked) = (0_usize, 0_usize);
+    tuner.push(&samples(fixture), |frame: &Frame| {
+        let on = lock.observe(frame, a4);
+        if frame.display.is_some() {
+            shown += 1;
+            locked += usize::from(on);
+        }
+    });
+    index_to_f64(locked) / index_to_f64(shown.max(1))
+}
+
+/// **The lock, on strings** (`docs/adr/0049`): a plucked string tuned to its own pitch is locked for most of the
+/// time it is shown, and one well off is not. A steady tone cannot show this: a string's pitch glides
+/// down from its attack and then wanders by a few cents, with stray frames far beyond, and the first
+/// lock, which asked for 250 ms without one of them, hardly ever came on for a player.
+#[test]
+fn a_string_in_tune_is_locked_most_of_the_time_and_one_out_of_tune_is_not() {
+    let plucked: Vec<Fixture> = manifest()
+        .into_iter()
+        .filter(|f| f.instrument != "violin" && f.set != Set::Stress)
+        .collect();
+    let offs = [0.0, 2.0, -2.0, 6.0, -6.0, 10.0, -10.0];
+    let shares: Vec<[f64; 7]> = std::thread::scope(|scope| {
+        let handles: Vec<_> = plucked
+            .iter()
+            .map(|fixture| scope.spawn(move || offs.map(|off| locked_share(fixture, off))))
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    report(format_args!(
+        "{:<16} locked, by cents off: {offs:?}",
+        "fixture"
+    ));
+    for (fixture, share) in plucked.iter().zip(&shares) {
+        report(format_args!("{:<16} {share:.2?}", fixture.id));
+    }
+    let mean =
+        |column: usize| shares.iter().map(|s| s[column]).sum::<f64>() / index_to_f64(shares.len());
+    report(format_args!(
+        "{:<16} {:.2?}",
+        "mean",
+        [0, 1, 2, 3, 4, 5, 6].map(mean)
+    ));
+    assert!(mean(0) > 0.8, "in tune, locked {:.2} of the time", mean(0));
+    for (fixture, share) in plucked.iter().zip(&shares) {
+        assert!(
+            share[0] > 0.5 && share[5].max(share[6]) < 0.05,
+            "{}: {share:.2?}",
+            fixture.id
+        );
+    }
 }

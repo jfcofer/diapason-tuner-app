@@ -73,18 +73,60 @@ void main() {
       (2.9, Intonation.inTune),
       (3.1, Intonation.sharp),
     ]) {
+      await hear(at(1)); // each from silence, as a note that was in tune stays so a little longer
       await hear(at(1 + cents / 100, hz: off(cents)));
       expect(signal.heard.value.note?.intonation, expected, reason: '$cents');
     }
   });
 
-  test('halfway between two notes, the note above takes over', () async {
-    await hear(at(1, hz: 440 * _cents(49.9)));
-    expect(signal.heard.value.note?.name, 'A');
-    expect(signal.cents.value, closeTo(49.9, 0.01));
-    await hear(at(1.1, hz: 440 * _cents(50.1)));
+  test('a string left between two notes does not show both in turn', () async {
+    var changes = 0;
+    await hear(at(1, hz: 440 * _cents(49)));
+    signal.heard.addListener(() => changes++);
+    for (var i = 1; i < 20; i++) {
+      await hear(at(1 + i / 100, hz: 440 * _cents(i.isOdd ? 51 : 49)));
+    }
+    expect((signal.heard.value.note?.name, changes), ('A', 0));
+    await hear(at(1.2, hz: 440 * _cents(60)));
     expect(signal.heard.value.note?.name, 'A#');
-    expect(signal.cents.value, closeTo(-49.9, 0.01));
+    expect(signal.cents.value, closeTo(-40, 0.01));
+  });
+
+  test('a string at the edge of in tune does not flicker, and a locked one is in tune', () async {
+    var changes = 0;
+    await hear(at(1, hz: 440 * _cents(2.9)));
+    signal.heard.addListener(() => changes++);
+    for (var i = 1; i < 20; i++) {
+      await hear(at(1 + i / 100, hz: 440 * _cents(i.isOdd ? 5.5 : 2.9)));
+    }
+    expect((signal.heard.value.note?.intonation, changes), (Intonation.inTune, 0));
+    await hear(at(1.2, hz: 440 * _cents(6.5)));
+    expect(signal.heard.value.note?.intonation, Intonation.sharp);
+    // The lock follows the pitch itself, which the needle may still be on its way to (adr/0032).
+    await hear(at(1.3, hz: 440 * _cents(4), locked: true));
+    expect(signal.heard.value.note?.intonation, Intonation.inTune);
+  });
+
+  test('a ringing note that blanks for a moment is not cut, and one that is over is', () async {
+    await hear(at(1, hz: 110, locked: true));
+    final note = signal.heard.value.note;
+    var changes = 0;
+    signal.heard.addListener(() => changes++);
+    // As a real string does: blank for some hundredths of a second, all through the note.
+    for (var i = 1; i < 30; i++) {
+      await hear(at(1 + i * 0.1, playing: true));
+      await hear(at(1.05 + i * 0.1, hz: 110, locked: true));
+    }
+    expect((signal.heard.value.note, changes), (note, 0));
+    expect(signal.cents.value, isNotNull);
+
+    await hear(at(3.95 + blankSeconds + 0.01, playing: true));
+    expect(signal.heard.value.note, isNull);
+    await hear(at(5, hz: 110));
+    await hear(at(5.05, hz: 196));
+    expect(signal.heard.value.note?.name, 'G', reason: 'another note is shown at once');
+    await hear(at(5.06));
+    expect(signal.heard.value.note, isNull, reason: 'the gate has closed: nothing is played');
   });
 
   test('an octave that is not known is not named', () async {

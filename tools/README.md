@@ -11,7 +11,7 @@ identically — that is the whole reason they live here instead of inline in a w
 | `docs-check.sh` | Resolve relative links and backticked paths, enforce line budgets, and hold task files, the ADR index, the lifecycle matrix and `STATE.md` to what they claim |
 | `pr-check.sh` | Hold a PR's diff to the session protocol (`AGENTS.md` §2): STATE, task file, journal. CI runs it; `session-end` shares its rules |
 | `check-android-release.sh` | Assert targetSdk 36, verify 16 KB page alignment on every shipped `.so`, that the engine links AAudio and no C++ runtime, and the size budgets |
-| `goldens.sh` | Run goldens; refuses to update them until M3 decides how (`docs/adr/0016`) |
+| `goldens.sh` | Compare the goldens, or fetch the ones CI drew for this branch (`docs/adr/0048`) |
 | `bench-compare.sh` | Compare criterion output against `rust/crates/dsp/benches/baseline.json`; fail on >10 % regression |
 | `bench-android.sh` | Run `dsp`'s benches on an attached device, on all cores and each CPU cluster, with thermal status logged, and judge `AUDIO_ENGINE.md` §1 on the slowest cluster |
 | `capture-android.sh` | Record microphone takes through `AAudioBackend` on an attached device and pull them outside the repo, one at a time or as `T-026`'s list |

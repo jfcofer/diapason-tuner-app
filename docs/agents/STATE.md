@@ -1,4 +1,4 @@
-# STATE — updated 2026-12-25 (T-031: the note on the phone is done)
+# STATE — updated 2026-12-25 (T-033a: a string that becomes the strobe)
 
 > The current truth. Rewritten at the end of every session. Budget: 120 lines.
 > Agents: run `just session-start`, read this, then the active task file. PR and merge state lives
@@ -6,8 +6,8 @@
 
 ## Where we are
 
-**A real guitar reads on the phone.** Six open strings show the right note, octave and cents, as text, and the tuner listens by itself
-after one consent (`adr/0036`, `adr/0043`, `adr/0044`). By the owner's decision
+**A real guitar reads on the phone,** and the tuner listens by itself after one consent (`adr/0036`). **The tuner has its real screen:** a string
+that trembles with the room and coils into the strobe (`adr/0047`), in both themes. By the owner's decision
 (2026-11-01, `T-024`) the work is the vertical slice `T-026`–`T-032`, which crosses M1, M2 and M3 (`docs/ROADMAP.md`) before they
 close. **1.0 is Android only** (`adr/0035`). **CPU on an A55 is under its fail line and over its target,** by the owner's
 decision (`adr/0039`), as a share of a core at full speed (`AUDIO_ENGINE.md` §1). **Status:**
@@ -19,8 +19,10 @@ decision (`adr/0039`), as a share of a core at full speed (`AUDIO_ENGINE.md` §1
 
 ## Active task
 
-**`docs/agents/tasks/T-032-bare-strobe.md`** (todo). Its code needs nobody. Judging a stall needs the owner and a guitar.
-**Waiting on the Redmi and a person:** `T-002d` (L3/L4 need a call, L10 the silenced mic). The owner's takes are in `~/.local/share/diapason/captures/` on their machine, with the archive the
+**`docs/agents/tasks/T-033a-string-and-strobe.md`** (in-progress), with `T-032`. The owner played the first version. The second has their
+corrections: a lock that real strings can hold (`adr/0049`), the asymmetric sweep, a smaller note. It is measured on the Redmi, where the phone's own A4 now locks. The
+owner has still to play it: its **Next part** line.
+**Waiting on the Redmi and a person:** `T-002d` (L3/L4 need a call, L10 the silenced mic); `T-039` (a recording of a real hum). The owner's takes are in `~/.local/share/diapason/captures/` on their machine, with the archive the
 `phone` fixtures were cut from.
 
 ## What exists now
@@ -33,14 +35,16 @@ decision (`adr/0039`), as a share of a core at full speed (`AUDIO_ENGINE.md` §1
   `just test-android-device`, linted by `lint-rust-android`. Shared, never MMAP, on the Redmi.
 - **Session** (`adr/0022`): a sans-IO `Supervisor`, its thread and the analysis thread (`adr/0041`); Dart sees `EngineHandle`.
   `verifyEngineContract` binds fake and real engine; on a device: `just test-integration-android`.
-- **Tuner screen** (`T-002d`, `T-031`): `engineTarget` policy, `Listening` (consent and pause), `TunerSignal` (the one listener to the
-  readings, and keep-awake), `StageLog` in dev. `package:feature_tuner/testing.dart` has its fakes. Matrix status: §5's table.
+- **Tuner screen** (`T-002d`, `T-031`, `T-033a`): `engineTarget` policy, `Listening` (consent and pause), `TunerSignal` (the one listener to the
+  readings: note, cents, strobe, what is said aloud, keep-awake), `StageLog` in dev, which also times frames. The engine's panel is behind a button.
+- **Design system** (`T-033a`): `core_ui` has the tokens, two bundled faces, `StrobeArc` and its shader. A test holds `DESIGN_SYSTEM.md`'s tables to
+  the code. **Goldens** come from CI: `just goldens-update` (`adr/0048`). `StrobeClock` and its law are in `core_domain`. `package:feature_tuner/testing.dart` has its fakes. Matrix status: §5's table.
 - **Engine core** (`T-002a`): `Engine::prepare` → `(Engine, Processor)` over `rtrb`/`triple_buffer`. **With the tuner** (`T-027`,
   `T-028`): `Engine::prepare_tuner` adds an `Analyzer`, whose `pump()` returns a `Reading`, lock included.
   **On the phone without an install:** `just test-android-device` runs the whole session for a minute (`T-029`).
 - **Pitch** (`T-003a`–`c`, `f`, `T-014`, `T-021`): `Mpm`, `chain::Front` (RT) / `chain::Analysis`
-  (`adr/0028`); octave guard, verifiers (`0029`, `0031`, `0038`); ±0.09 ¢. Needle and lock (`0032`,
-  `Frame::display`, `dsp::lock`), gated on §1's latency rows. Chords (`0033`, `0034`): `Frame::held`.
+  (`adr/0028`); octave guard, verifiers (`0029`, `0031`, `0038`); ±0.09 ¢. Needle (`0032`,
+  `Frame::display`) and lock (`0049`, `dsp::lock`, held to recordings), gated on §1's latency rows. Chords (`0033`, `0034`): `Frame::held`.
   **Recordings** (`adr/0030`, `0037`): `cargo xtask fixtures import|reference|check`, `recorded.rs`.
 
 **Decisions:** `docs/adr/README.md` is the index. Read the ADR before touching its area, and do not
@@ -66,23 +70,24 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 - **The Redmi's thermal status is unreliable:** 3 at 37 °C skin, 0 at 41 °C. Compare builds by alternating them, not across days.
 - **`just capture`'s limits** (`T-026`): silent-take rejection is unproven, as the one attempt was kept near the
   room's level. Zero input xruns prove nothing: the shared path always reports 0, so lost input is invisible (`adr/0041`).
-- **`router.dart` uses plain `GoRoute`s**, not the typed routes `AGENTS.md` §7 requires: `T-016`.
+- **A 7th-fret harmonic often shows no note** (`T-042`): the chain takes it for two strings struck together. The owner's recordings show it.
+- **`too loud` and `too quiet` have no display:** both need more of the engine than its RMS (`T-033b`).
 
 ## Open questions
 
 | Question | Needed by | Notes |
 |---|---|---|
 | Monetisation model | M6 | Must not introduce ads, analytics or network calls (`PRODUCT_SPEC.md` §6) |
-| Font licences confirmed for bundling | M3 | `DESIGN_SYSTEM.md` §1 assumes OFL faces |
 | While two strings ring loud, hold the old note until it decays (> 1.5 s), or show nothing? | M3 | `adr/0033` holds, as `PRODUCT_SPEC.md` §2 says. Real chords differ from the library's (`T-026`): decide it with `T-023` |
 | A second Android OEM before release? | M7 | `adr/0035`: one phone is all the evidence until M7's closed test. A Samsung or a Pixel would show input-preset and latency differences early |
 
 ## Next up (in order)
 
-1. **`T-032`** (a stall on a real string).
-2. **`T-041`:** what runs with nothing to hear, before M4 builds on the same thread. Its plan needs the owner.
-3. **`T-023`** (a real fourth shows a note neither string plays). Host work, on the owner's takes.
-4. **`T-033`** (the strobe display), which also holds `T-016`, `T-002e` and `T-002f`. `T-002d`'s rows
+1. **`T-033a`** and `T-032`: the owner's word on the second version, then the lifecycle rows.
+2. **`T-041`:** what runs with nothing to hear, before M4 builds on the same thread. The owner approved its plan (2026-12-25).
+3. **`T-042`** (a harmonic shows its note). The recordings are there, and its plan needs the owner.
+4. **`T-023`** (a real fourth shows a note neither string plays). Host work, on the owner's takes.
+5. **`T-033b`** and `T-033c` (the rest of the strobe display), with `T-002e` and `T-002f`. `T-002d`'s rows
    whenever the Redmi is attached.
-5. **To close M2:** `T-003h`; and, on a quiet host, the owner's `just bench`, then `just bench-baseline`
+6. **To close M2:** `T-003h`; and, on a quiet host, the owner's `just bench`, then `just bench-baseline`
    (it adopts `chain/smooth`, `chain/chord`, `chain/strum`, `chain/weak`; `T-019`'s hook). `T-004` as slices need it.
