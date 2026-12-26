@@ -153,7 +153,9 @@ input ──▶ │ DC block ──▶ gate                              │ ─
 
 **Pre-processing.** A one-pole high-pass at 20 Hz removes DC and handling rumble
 (`dsp::filter::DcBlock`). An RMS gate (default −50 dBFS, adaptive to the noise floor measured over
-the last 2 s) decides when nothing is being played — a tuner that hunts in silence feels broken.
+the last 2 s) decides when nothing is being played — a tuner that hunts in silence feels broken. It opens
+on one 10 ms block. The floor, and what an open gate must keep up, are the mean level over 100 ms: a
+room's blocks spread over 11 dB, and judged one by one they hold the gate open for good (`adr/0046`).
 Both run in the callback, as `dsp::chain::Front`. The gate's state crosses the ring buffer with
 each block, of at most 256 samples; a full ring drops the newest and counts it, and the chain starts
 again after the gap (`adr/0040`). A late microphone leaves no gap: the silence a short block is padded

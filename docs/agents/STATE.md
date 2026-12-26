@@ -1,4 +1,4 @@
-# STATE — updated 2026-12-25 (T-038: Flutter 3.50)
+# STATE — updated 2026-12-25 (T-039: the gate closes)
 
 > The current truth. Rewritten at the end of every session. Budget: 120 lines.
 > Agents: run `just session-start`, read this, then the active task file. PR and merge state lives
@@ -19,9 +19,8 @@ decision (`adr/0039`), as a share of a core at full speed (`AUDIO_ENGINE.md` §1
 
 ## Active task
 
-**`docs/agents/tasks/T-039-a-hum-is-not-a-note.md`** (todo). The owner approved its plan on 2026-12-25; the task file has it.
-**Waiting on the owner:** `T-031` (in progress). Its code is done, and what is left takes five minutes, a guitar, a tuner to compare with
-and a quiet room.
+**`docs/agents/tasks/T-031-note-on-the-redmi.md`** (in progress). Five minutes with the owner, a guitar and a tuner to compare with. The room no
+longer has to be silent (`T-039`), and `just phone notes` collects what it hears. Without the owner, go on with `T-032`.
 **Waiting on the Redmi and a person:** `T-002d` (L3/L4 need a call, L10 the silenced mic). The owner's takes are in `~/.local/share/diapason/captures/` on their machine, with the archive the
 `phone` fixtures were cut from.
 
@@ -60,7 +59,7 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
   outside its own (`T-035`). Only the `phone` set is judged whole.
 - **Chords:** a real fourth shows a note neither string plays (`T-023`, re-scoped by `T-026`);
   ceilings in `adr/0033` and `0034`, all accepted by the owner.
-- **A room that hums shows as a note,** and keeps the screen on. From about −55 dBFS the gate, once opened, does not close (`T-039`).
+- **A pitched hum that starts under a note stays shown,** as does one over −50 dBFS at launch, and keeps the screen on (`T-039`).
 - **The session wakes 30 times a second with no stream open** (`T-041`).
 - **Latency:** every range is within its target on the ledger, and so are High and Mid with what the phone measured (§1). The input's own
   20 ms is an estimate until `T-002f`. **The host bench baseline predates
@@ -81,7 +80,7 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 
 ## Next up (in order)
 
-1. **`T-039`:** the gate closes when nobody plays. After it, `T-031`'s next part needs a less quiet room.
+1. **`T-031`'s next part:** the cents against a tuner, and the time from the pluck. Needs the owner.
 2. **`T-032`** (a stall on a real string).
 3. **`T-041`:** what runs with nothing to hear, before M4 builds on the same thread. Its plan needs the owner.
 4. **`T-023`** (a real fourth shows a note neither string plays). Host work, on the owner's takes.
