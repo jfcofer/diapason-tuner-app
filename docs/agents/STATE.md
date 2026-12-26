@@ -22,7 +22,7 @@ decision (`adr/0039`), as a share of a core at full speed (`AUDIO_ENGINE.md` §1
 **`docs/agents/tasks/T-033a-string-and-strobe.md`** (in-progress), with `T-032`. The owner played the first version. The second has their
 corrections: a lock that real strings can hold (`adr/0049`), the asymmetric sweep, a smaller note. It is measured on the Redmi, where the phone's own A4 now locks. The
 owner has still to play it: its **Next part** line.
-**Waiting on the Redmi and a person:** `T-002d` (L3/L4 need a call, L10 the silenced mic); `T-039` (a recording of a real hum); `T-042` (recordings of harmonics). The owner's takes are in `~/.local/share/diapason/captures/` on their machine, with the archive the
+**Waiting on the Redmi and a person:** `T-002d` (L3/L4 need a call, L10 the silenced mic); `T-039` (a recording of a real hum). The owner's takes are in `~/.local/share/diapason/captures/` on their machine, with the archive the
 `phone` fixtures were cut from.
 
 ## What exists now
@@ -70,7 +70,7 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 - **The Redmi's thermal status is unreliable:** 3 at 37 °C skin, 0 at 41 °C. Compare builds by alternating them, not across days.
 - **`just capture`'s limits** (`T-026`): silent-take rejection is unproven, as the one attempt was kept near the
   room's level. Zero input xruns prove nothing: the shared path always reports 0, so lost input is invisible (`adr/0041`).
-- **A 7th-fret harmonic showed no note on the phone** (`T-042`): most likely too soft for the room it was played in.
+- **A 7th-fret harmonic often shows no note** (`T-042`): the chain takes it for two strings struck together. The owner's recordings show it.
 - **`too loud` and `too quiet` have no display:** both need more of the engine than its RMS (`T-033b`).
 
 ## Open questions
@@ -85,7 +85,7 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 
 1. **`T-033a`** and `T-032`: the owner's word on the second version, then the lifecycle rows.
 2. **`T-041`:** what runs with nothing to hear, before M4 builds on the same thread. The owner approved its plan (2026-12-25).
-3. **`T-042`** (a harmonic shows its note), as soon as there are recordings of one.
+3. **`T-042`** (a harmonic shows its note). The recordings are there, and its plan needs the owner.
 4. **`T-023`** (a real fourth shows a note neither string plays). Host work, on the owner's takes.
 5. **`T-033b`** and `T-033c` (the rest of the strobe display), with `T-002e` and `T-002f`. `T-002d`'s rows
    whenever the Redmi is attached.

@@ -24,5 +24,6 @@
 - `adr/0047`, a day old, argued from a synthetic tone's wobble. The same habit as in the gate and the lock.
 
 ## Left for next session
-- `T-042`: the owner's 7th-fret harmonic showed nothing. Synthetic ones over their own room noise point at the level, and only a recording can tell.
+- `T-042`: the owner's 7th-fret harmonic showed nothing. Synthetic ones over their own room noise pointed at the level. Their recordings, an hour later, showed a loud and
+  clean partial that the chain withholds as two strings struck together. The fourth time in this task that a synthetic sound misled.
 - The owner's word on the second version, then the lifecycle rows and `just bench-android` with the phone charged. The lock costs 0.18 µs a frame on the host.
