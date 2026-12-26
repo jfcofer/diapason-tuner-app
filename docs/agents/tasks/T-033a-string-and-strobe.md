@@ -7,6 +7,8 @@ owner: claude
 created: 2026-12-25
 ---
 
+**Next part:** on the Redmi, charged: frame times and CPU listening, at rest and paused. Then the owner plays it, and the goldens CI drew are committed.
+
 ## Goal
 
 Replace the tuner's text scaffold with the screen the product is about: the two-band sweep of `T-033`, and a listening state worth
@@ -28,14 +30,15 @@ and §4, `docs/ARCHITECTURE.md` §5.
 ## Acceptance criteria
 
 - [ ] `just verify` passes; all six CI jobs green.
-- [ ] Tokens and two bundled faces in `core_ui`, their OFL texts in the licence page. A test holds `DESIGN_SYSTEM.md`'s token and motion
+- [x] Tokens and two bundled faces in `core_ui`, their OFL texts in the licence page. A test holds `DESIGN_SYSTEM.md`'s token and motion
       tables to the code, and `check-deps` rejects a raw colour or a font name outside `core_ui`.
-- [ ] The string: still when paused, trembling with the microphone's level, coiling on a note, interruptible, uncoiling some seconds after
+- [x] The string: still when paused, trembling with the microphone's level, coiling on a note, interruptible, uncoiling some seconds after
       the last one. With nothing to show and nothing moving, no frame is drawn.
-- [ ] Every state of `PRODUCT_SPEC.md` §2 but `too loud` renders and has a widget test (`too loud` is `T-033b`'s).
-- [ ] The note, its intonation and an attack's blanks do not flicker: each has a test that failed before.
+- [x] Every state of `PRODUCT_SPEC.md` §2 but `too loud` and `too quiet` renders and has a widget test (those two are `T-033b`'s; `too quiet`
+      was added on 2026-12-25: the RMS alone cannot tell a string too soft from a room).
+- [x] The note, its intonation and an attack's blanks do not flicker: each has a test that failed before.
 - [ ] Goldens at 3 widths × 2 themes; contrast and tap-target guidelines; usable at 320 dp, in landscape and at the largest text.
-- [ ] A live region says the note and where it is, throttled. With reduced motion the screen is fully readable and nothing sweeps.
+- [x] A live region says the note and where it is, throttled. With reduced motion the screen is fully readable and nothing sweeps.
 - [ ] On the Redmi, profile build: frame times, and CPU listening, at rest and paused, beside `T-041`'s table.
 - [ ] The owner has played it: the stall, ±1 ¢, and the coil after ten plucks.
 
@@ -45,4 +48,17 @@ and §4, `docs/ARCHITECTURE.md` §5.
 
 ## Implementation notes
 
+Decisions: `adr/0047` (the string, the law, the clock, the shader) and `adr/0048` (goldens).
+
+- **One family, not three faces:** `Instrument Sans` has tabular figures, so no mono cut is needed. No face considered has ♯: `NoteGlyph` draws it.
+- **A package's assets sit under `lib/` and are named by their `packages/` key.** Under the plain key the shader was not found in the
+  package's own tests.
+- **Text looks heavier light-on-dark than dark-on-light in the goldens.** It is the renderer's contrast, not a wrong weight: the images are
+  the same byte for byte in any order.
+- **A listening string never holds still,** so `pumpAndSettle` never returns while the tuner listens: `settle` in the tests.
+- `check-deps` rejected `dart:io` in `core_ui`'s tests as well as its widgets. `AGENTS.md` §5 speaks of widgets, and a test now reads a doc.
+
 ## Verification performed
+
+2026-12-25, Fedora 45. On the code as it was, the three new tests of what flickered fail: the note near 50 ¢, the intonation at 3 ¢, an attack's
+blanks. The screen holds contrast, 48 dp targets and its own space from 320 × 568 at 200 % text to 1024 × 768, in both shapes.

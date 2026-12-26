@@ -1,9 +1,9 @@
 ---
 id: T-032
 title: A bare strobe on the phone, and the first golden
-status: todo
+status: in-progress
 milestone: M3
-owner: unassigned
+owner: claude
 created: 2026-11-01
 ---
 
@@ -36,17 +36,24 @@ Read: `T-033` (the brief), `docs/DESIGN_SYSTEM.md` §3, `docs/ARCHITECTURE.md` �
 ## Acceptance criteria
 
 - [ ] `just verify` passes; all six CI jobs green.
-- [ ] `StrobeClock` has pure-Dart tests: no extrapolation, the freeze, each re-anchor, jitter with a stall.
-- [ ] A painter with no widget rebuild per frame and no per-frame allocation (`DESIGN_SYSTEM.md` §3).
+- [x] `StrobeClock` has pure-Dart tests: no extrapolation, the freeze, each re-anchor, jitter with a stall.
+- [x] A painter with no widget rebuild per frame and no per-frame allocation (`DESIGN_SYSTEM.md` §3).
 - [ ] One golden, tagged, with its regeneration path decided by an ADR, as `T-002e` set out.
 - [ ] On the Redmi: on a real guitar a stall visibly stops, and ±1 ¢ visibly moves on low E and high E.
       Frame times recorded (60 fps). Tested with the two-band options in `T-033`, and the choice recorded.
-- [ ] A new ADR records the law, the integrand and the display direction.
+- [x] A new ADR records the law, the integrand and the display direction.
 
 ## Out of scope
 
 Tokens, fonts, states and layouts (`T-033`). Lock transition and haptics.
 
 ## Implementation notes
+
+Built with `T-033a`, on the real screen, by the owner's decision of 2026-12-25. What each open point came to is in `adr/0047`; the golden's path is
+`adr/0048`.
+
+- **Raw over needle, by reasoning first:** a strobe adds its rate up, so the raw pitch's wobble moves a segment by under a hundredth of a period
+  between two readings, while the needle's lag would keep it turning. The phone has still to confirm it.
+- **The two-band options:** at 2× the outer band would have to run at half the speed to stay under three segments a second.
 
 ## Verification performed
