@@ -19,6 +19,8 @@ set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 REPO="$PWD"
+# shellcheck disable=SC1091
+source tools/versions.env
 REQUESTED=("$@")
 want() { [[ ${#REQUESTED[@]} -eq 0 || " ${REQUESTED[*]} " == *" $1 "* ]]; }
 
@@ -31,6 +33,8 @@ fi
 WORK="$(mktemp -d)"
 trap 'chmod -R u+w "$WORK" 2>/dev/null; rm -r -- "$WORK"' EXIT
 
+GRADLE_FILES=(apps/diapason/android/settings.gradle.kts packages/core_platform/android/build.gradle.kts
+    packages/audio_engine/android/build.gradle apps/diapason/android/gradle/wrapper/gradle-wrapper.properties)
 FAILURES=0
 
 # Run `doctor $1` in a scratch repo mutated by $2, under the environment $3. Prints its output and
@@ -41,6 +45,8 @@ sandboxed_doctor() {
 
     mkdir -p "$sandbox/tools"
     cp "$REPO/tools/doctor.sh" "$REPO/tools/jvm.sh" "$REPO/tools/versions.env" "$sandbox/tools/"
+    # The Gradle files doctor reads the build tools' versions from, at their own paths.
+    ( cd "$REPO" && cp --parents "${GRADLE_FILES[@]}" "$sandbox/" )
     cp "$REPO/.fvmrc" "$REPO/rust-toolchain.toml" "$REPO/pubspec.lock" "$sandbox/"
 
     ( cd "$sandbox" && eval "$mutate" )
@@ -172,6 +178,17 @@ expect_failure repo-tools "ktfmt jar fails its checksum" \
 expect_failure android "wrong Android NDK" \
     'sed -i "s/^ANDROID_NDK_VERSION=.*/ANDROID_NDK_VERSION=1.2.3/" tools/versions.env' \
     'NDK 1\.2\.3.*not installed'
+
+# 7b. A build tool's version drifting in any of the Gradle files that spell it out.
+for file in "${GRADLE_FILES[@]}"; do
+    expect_failure android "drift in ${file#*/}" \
+        "sed -i -E 's/$AGP_VERSION|$GRADLE_VERSION/7.3.0/' $file" \
+        "$file says 7\.3\.0"
+done
+expect_failure android "Kotlin drift in the app" \
+    "sed -i 's/$KOTLIN_VERSION/2.0.0/' ${GRADLE_FILES[0]}" "Kotlin \(app\).*2\.0\.0"
+expect_failure android "Kotlin drift in core_platform" \
+    "sed -i 's/$KOTLIN_VERSION/2.0.0/' ${GRADLE_FILES[1]}" "Kotlin \(core_platform\).*2\.0\.0"
 
 # 8. melos is pinned by the lockfile, not a global binary - a lockfile that drifts is caught.
 expect_failure flutter "melos lockfile drift" \

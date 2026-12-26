@@ -78,14 +78,14 @@ done
 # (owner, 2026-11-01, T-003d).
 impure_imports() {
     { imports_of "$1"; imports_of "$1" lib | sed 's/^dart:io$/dart:io (in lib)/'; } \
-        | grep -E '^(package:flutter/|package:flutter_|dart:ui$|dart:io \(in lib\)$)' | sort -u
+        | grep -E '^(package:flutter/|package:flutter_|package:(material|cupertino)_ui/|dart:ui$|dart:io \(in lib\)$)' | sort -u
 }
 # The exception is narrow, so prove it stays narrow on a planted package, or it could widen unseen.
 planted="$(mktemp -d)"
 mkdir -p "$planted/lib" "$planted/test"
 printf "import 'dart:io';\n" >"$planted/lib/a.dart"
-printf "import 'dart:io';\nimport 'package:flutter/material.dart';\n" >"$planted/test/a.dart"
-if [[ "$(impure_imports "$planted")" != $'dart:io (in lib)\npackage:flutter/material.dart' ]]; then
+printf "import 'dart:io';\nimport 'package:flutter/widgets.dart';\nimport 'package:material_ui/material_ui.dart';\n" >"$planted/test/a.dart"
+if [[ "$(impure_imports "$planted")" != $'dart:io (in lib)\npackage:flutter/widgets.dart\npackage:material_ui/material_ui.dart' ]]; then
     violation "the core_domain purity check no longer tells what ships from its tests" \
         "Fix impure_imports in tools/check-deps.sh."
 fi

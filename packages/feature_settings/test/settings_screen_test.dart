@@ -1,6 +1,6 @@
 import 'package:feature_settings/feature_settings.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('SettingsScreen renders its placeholder', (tester) async {

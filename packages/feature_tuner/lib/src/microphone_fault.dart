@@ -2,8 +2,8 @@ import 'package:audio_engine/audio_engine.dart';
 import 'package:core_domain/core_domain.dart';
 import 'package:core_platform/core_platform.dart';
 import 'package:feature_tuner/src/tuner_controller.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Why the tuner hears nothing although the microphone is allowed, and the way back. Nothing while all
 /// is well; a refused permission is `MicrophonePrompt`'s.

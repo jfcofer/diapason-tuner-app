@@ -40,9 +40,11 @@ install-ktfmt:
 
 # What a fresh checkout needs before Dart can be analysed, tested or built: resolve the workspace
 # and run Dart codegen. Riverpod's *.g.dart are generated, not committed (AGENTS.md §8), so without
-# this the analyzer sees undefined providers. Every CI job that touches Dart starts here.
+# this the analyzer sees undefined providers. Every CI job that touches Dart starts here. It takes the
+# lockfile as it is, or fails: CI once ran green on other packages than the lockfile names (adr/0045).
+# After editing a pubspec, `flutter pub get` first.
 deps:
-    flutter pub get
+    flutter pub get --enforce-lockfile
     just gen-dart
 
 # ── Code generation ───────────────────────────────────────────────────────────
@@ -271,10 +273,12 @@ mic-clients *args:
 patrol *args:
     @tools/patrol.sh {{args}}
 
-# Run after an Android build, which writes the Gradle wrapper and local.properties.
+# Run after an Android build, which writes the Gradle wrapper and local.properties. The JDK is the one Flutter
+# builds with: left alone, gradlew takes the machine's.
 # Compile the patrol test APK's Kotlin, so test code no CI device runs cannot rot (adr/0026).
 build-android-tests:
-    cd apps/diapason/android && ./gradlew --no-daemon :app:compileDevDebugAndroidTestKotlin \
+    . tools/jvm.sh && IFS=$'\t' read -r java _ < <(find_jdk) && cd apps/diapason/android \
+        && JAVA_HOME="${java%/bin/java}" ./gradlew --no-daemon :app:compileDevDebugAndroidTestKotlin \
         -Ptarget=lib/main_dev.dart   # the Kotlin compile waits on the Dart build of this entry point
 
 # No NDK needed: nothing is linked, and rust-toolchain.toml installs the target.

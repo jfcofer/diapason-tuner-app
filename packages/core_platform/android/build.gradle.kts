@@ -1,18 +1,18 @@
-// The Android side of core_platform, from Flutter 3.47's plugin template. SDK levels come from
+// The Android side of core_platform, from Flutter's plugin template. SDK levels come from
 // tools/versions.env, as the app's do, so a bump stays one edit in one file (AGENTS.md §8).
 
 group = "dev.jfcofer.diapason.core_platform"
 version = "1.0-SNAPSHOT"
 
 buildscript {
-    val kotlinVersion = "2.4.0"
+    val kotlinVersion = "2.4.20"
     repositories {
         google()
         mavenCentral()
     }
 
     dependencies {
-        classpath("com.android.tools.build:gradle:9.1.0")
+        classpath("com.android.tools.build:gradle:9.3.1")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
     }
 }

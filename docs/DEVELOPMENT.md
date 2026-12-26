@@ -12,16 +12,17 @@ and CI reads the same file. This table explains *why* each pin is what it is; wh
 
 | Tool | Version | Why this version |
 |---|---|---|
-| Flutter | 3.47.1 stable (Dart 3.13.1) | Stable on 2026-08-19; `T-038` moves it to 3.50. Also the release whose iOS 15 / macOS 12 minimums we match |
+| Flutter | 3.50.4 stable (Dart 3.14.4) | Stable on 2026-12-21 (`adr/0045`). Its Material is the `material_ui` package: `package:flutter/material.dart` is deprecated |
 | Rust | 1.98.0, edition 2024 | Exact pin, not `stable` (`adr/0015`). `rust-toolchain.toml` carries it with the components and all six cross-compile targets |
 | flutter_rust_bridge | 2.13.0 | Codegen binary, Rust crate and Dart package must match **exactly** — see below |
 | Java | **21** (`21.0.12+1.1-tem`) | AGP is validated on 17 / partially 21. Flutter Android builds **fail on JDK 25** ([flutter#187223](https://github.com/flutter/flutter/issues/187223)) |
 | Android NDK | r30 (`30.0.16138531`) | r28+ aligns shared libraries to 16 KB **by default**, so the old manual linker flag is no longer load-bearing |
+| AGP, Gradle, Kotlin | 9.3.1, 9.5.0, 2.4.20 | Flutter 3.50's own template. Each Gradle file spells its versions out, and `doctor` holds them to the pins |
 | Android compile/target SDK | 36 · min 28 | targetSdk 36 required for Play submissions from 2026-08-31. min 28: first API with AAudio input presets (`adr/0019`) |
-| iOS deployment target | 15.0 | Flutter 3.47's own iOS minimum |
+| iOS deployment target | 15.0 | Flutter's own iOS minimum since 3.47 |
 | Xcode | the `macos-26` runner image default (**not pinned**) | `.github/workflows/ci.yml`; iOS is built only on CI (see §2) |
-| Melos | 8.5.0 | Workspace dev_dependency, run as `dart run melos`; `pubspec.lock` is the pin. No `melos.yaml` (`adr/0006`) |
-| patrol + patrol_cli | 4.10.0 + 4.8.0, together | Device tests (`adr/0026`). Dev dependencies of `apps/diapason`; `pubspec.lock` is the pin. Run only through `tools/patrol.sh` |
+| Melos | 8.11.1 | Workspace dev_dependency, run as `dart run melos`; `pubspec.lock` is the pin. No `melos.yaml` (`adr/0006`) |
+| patrol + patrol_cli | 4.12.0 + 4.10.0, together | Device tests (`adr/0026`). Dev dependencies of `apps/diapason`; `pubspec.lock` is the pin. Run only through `tools/patrol.sh` |
 | shellcheck | 0.11.0 | Its checks change between releases, so an unpinned one passed here and failed on CI (`T-036`) |
 | ktfmt | 0.64, pinned by SHA-256 | Kotlin formatter, kotlinlang style (`adr/0023`). A jar in the user cache, run on the JDK above |
 
@@ -114,7 +115,7 @@ just phone notes    # each note the dev flavour heard, shown and saved, also wha
 
 - **On the phone:** Developer options > Wireless debugging, on the same Wi-Fi as the computer. The pairing lasts. The
   switch may not: if `just phone` finds nothing after a restart or a change of network, turn it on again. Android 17
-  reconnects by itself; the Redmi has 16.
+  reconnects by itself; the Redmi has 16. If only the computer lost it, the next recipe finds it at its last address.
 - **Pair, never `adb tcpip`:** that leaves the phone open on port 5555 to whatever network it joins.
 - **With the cable in as well** the phone is listed twice, and the cable is used.
 - **`just run` ends when the phone leaves the network;** the app installed goes on, and `just phone notes` catches up.

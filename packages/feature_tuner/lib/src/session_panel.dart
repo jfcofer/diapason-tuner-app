@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:audio_engine/audio_engine.dart';
 import 'package:core_domain/core_domain.dart';
 import 'package:feature_tuner/src/tuner_controller.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Development diagnostics: the engine's builds, the live session and the test tone. The dev and stg
 /// flavours show it (`docs/CI_RELEASE.md` §6), until the overlay replaces it (`T-002e`).

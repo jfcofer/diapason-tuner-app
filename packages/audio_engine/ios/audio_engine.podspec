@@ -22,7 +22,7 @@ not own (docs/PLATFORM_AUDIO.md §3).
   s.source           = { :path => '.' }
   s.source_files = 'Classes/**/*'
   s.dependency 'Flutter'
-  # Must match IPHONEOS_DEPLOYMENT_TARGET and tools/versions.env. Flutter 3.47's own
+  # Must match IPHONEOS_DEPLOYMENT_TARGET and tools/versions.env. Flutter's own
   # minimum is iOS 15, so anything lower is a fiction that fails at link time.
   s.platform = :ios, '15.0'
 
