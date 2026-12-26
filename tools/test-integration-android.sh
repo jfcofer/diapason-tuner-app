@@ -15,14 +15,11 @@
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# shellcheck source=tools/android-device.sh
+source tools/android-device.sh
 
 [[ -n "${1:-}" ]] && export ANDROID_SERIAL="$1"
-if ! adb get-state >/dev/null 2>&1; then
-    echo "✗ no Android device reachable over adb (pass a serial, or set ANDROID_SERIAL)" >&2
-    exit 1
-fi
-ANDROID_SERIAL="$(adb get-serialno)"
-export ANDROID_SERIAL
+use_android_device || exit 1
 
 # Patrol reports a refused install only as "Gradle test execution failed", so name the cause.
 results=apps/diapason/build/app/outputs/androidTest-results

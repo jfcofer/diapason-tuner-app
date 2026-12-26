@@ -16,13 +16,13 @@
 # Exit:  0 when the app holds no capture client, 3 when it holds one, 1 on error.
 
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# shellcheck source=tools/android-device.sh
+source tools/android-device.sh
 
 package="${1:-dev.jfcofer.diapason.dev}"
 
-if ! adb get-state >/dev/null 2>&1; then
-    echo "✗ no Android device reachable over adb (set ANDROID_SERIAL)" >&2
-    exit 1
-fi
+use_android_device || exit 1
 uid="$(adb shell pm list packages -U "$package" | tr -d '\r' \
     | sed -n "s/^package:${package//./\\.} uid:\([0-9]*\)$/\1/p")"
 if [[ -z "$uid" ]]; then

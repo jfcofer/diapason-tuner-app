@@ -15,10 +15,13 @@
 # is no global install to drift.
 #
 # Usage: tools/patrol.sh <patrol command> [args…]   e.g. tools/patrol.sh test --target …
-#        ANDROID_SERIAL picks the device; without it, the only adb device attached.
+#        The device is the one tools/android-device.sh picks.
 
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/../apps/diapason"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# shellcheck source=tools/android-device.sh
+source tools/android-device.sh
+cd apps/diapason
 
 export PATROL_NO_COMPLETION=1
 export PATROL_ANALYTICS_ENABLED=false
@@ -30,16 +33,8 @@ shift
 
 device=()
 if [[ "$command" == test || "$command" == develop ]]; then
-    serial="${ANDROID_SERIAL:-}"
-    if [[ -z "$serial" ]]; then
-        mapfile -t serials < <(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }')
-        if [[ ${#serials[@]} -ne 1 ]]; then
-            echo "✗ ${#serials[@]} adb devices attached: set ANDROID_SERIAL to choose one" >&2
-            exit 1
-        fi
-        serial="${serials[0]}"
-    fi
-    device=(--device "$serial")
+    use_android_device || exit 1
+    device=(--device "$ANDROID_SERIAL")
 fi
 
 exec dart run patrol_cli:main "$command" "${device[@]}" "$@" </dev/null

@@ -103,6 +103,22 @@ Rust changes require a rebuild of the native library, so hot reload does not pic
 again. Dart-only changes hot reload normally. This asymmetry is the main friction of the stack —
 keep engine iterations in `cargo test` where they are milliseconds, not in the app.
 
+**The phone across the room.** A cable is too short to play an instrument next to, so the phone works over Wi-Fi,
+and every recipe that talks to it takes either (`tools/android-device.sh`):
+
+```bash
+just phone pair     # once per computer: it asks for the code the phone shows
+just phone          # how it is attached, its battery, the flavours installed
+just phone notes    # each note the dev flavour heard, shown and saved, also what it heard out of reach
+```
+
+- **On the phone:** Developer options > Wireless debugging, on the same Wi-Fi as the computer. The pairing lasts. The
+  switch may not: if `just phone` finds nothing after a restart or a change of network, turn it on again. Android 17
+  reconnects by itself; the Redmi has 16.
+- **Pair, never `adb tcpip`:** that leaves the phone open on port 5555 to whatever network it joins.
+- **With the cable in as well** the phone is listed twice, and the cable is used.
+- **`just run` ends when the phone leaves the network;** the app installed goes on, and `just phone notes` catches up.
+
 ## 4. Troubleshooting
 
 | Symptom | Cause | Fix |

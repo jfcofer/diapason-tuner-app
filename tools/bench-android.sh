@@ -17,6 +17,8 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 # shellcheck disable=SC1091
 source tools/versions.env
+# shellcheck source=tools/android-device.sh
+source tools/android-device.sh
 
 BASELINE=rust/crates/dsp/benches/baseline-redmi.json
 REMOTE=/data/local/tmp/diapason-bench
@@ -40,7 +42,7 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 [[ "$runs" =~ ^[1-9][0-9]*$ ]] || cannot "--runs needs a positive number"
-adb get-state >/dev/null 2>&1 || cannot "no Android device reachable over adb (set ANDROID_SERIAL)"
+use_android_device || exit 2
 command -v jq >/dev/null 2>&1 || cannot "jq is not on PATH"
 
 export ANDROID_NDK_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}/ndk/$ANDROID_NDK_VERSION"
@@ -87,7 +89,10 @@ while read -r freq; do
     sets+=("cluster-$freq"); masks+=("$(printf '%x' "$mask")")
 done < <(awk '{ print $2 }' <<<"$freqs" | sort -un)
 little="${sets[1]}"
-echo "── sets: ${sets[*]} (masks ${masks[*]}), $runs run(s) each"
+# Neither changes the code measured, but both change the phone it runs on: a charger heats it, a battery
+# may hold its clocks down, and Wi-Fi debugging keeps a radio awake.
+transport="$(android_transport "$ANDROID_SERIAL")" power="$(android_power)"
+echo "── sets: ${sets[*]} (masks ${masks[*]}), $runs run(s) each, over $transport, on $power"
 
 # shellcheck disable=SC2016 # expanded by the device's shell, not this one
 vitals() {
@@ -186,8 +191,9 @@ if [[ $save -eq 1 ]]; then
         --arg model "$model" \
         --arg soc "$(adb shell getprop ro.soc.model | tr -d '\r')" \
         --arg android "$(adb shell getprop ro.build.version.release | tr -d '\r')" \
+        --arg transport "$transport" --arg power "$power" \
         --arg little "$little" --argjson runs "$runs" --rawfile vitals "$log" \
-        '{device: $model, soc: $soc, android: $android, rustc: $rustc, date: $date,
+        '{device: $model, soc: $soc, android: $android, transport: $transport, power: $power, rustc: $rustc, date: $date,
           unit: "ns (median of runs)", runs: $runs, verdict_set: $little,
           vitals: ($vitals | split("\n") | map(select(length > 0))), benches: $benches}' \
         >"$work/baseline.json" || cannot "could not write the baseline"
