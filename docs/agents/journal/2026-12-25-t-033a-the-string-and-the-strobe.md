@@ -19,4 +19,5 @@
 - `T-039` was in-progress with nothing anyone could do on it: it waits for a recording, so it is blocked.
 
 ## Left for next session
-- The Redmi was at 9 %: frame times, CPU, the lifecycle rows, and the owner's judgement of the stall are all still to do.
+- The Redmi was at 9 %, then in a call: CPU, frame times with a note, the lifecycle rows, and the owner's judgement of the stall are still to do.
+- **Look at what the phone is doing before launching anything on it.** This session opened the app over a call.
