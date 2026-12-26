@@ -111,7 +111,7 @@ The audio callback thread is sacred. Inside it, and anything it calls:
 
 Timing: the **audio clock is the only clock**. Never drive a beat, a countdown, or an animation
 from `Timer`, `Future.delayed`, or a Dart `Ticker` alone — derive it from the sample position the
-engine reports. Details and the drift-free scheduler design → `docs/AUDIO_ENGINE.md`.
+engine reports. Only motion that measures nothing may run on frame time (`adr/0047`). Details and the drift-free scheduler design → `docs/AUDIO_ENGINE.md`.
 
 ## 7. Conventions
 

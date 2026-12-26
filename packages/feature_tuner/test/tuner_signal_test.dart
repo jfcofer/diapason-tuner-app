@@ -114,10 +114,14 @@ void main() {
     expect(signal.heard.value.note, note);
     expect(signal.cents.value, isNotNull);
     await hear(at(1.1, hz: 110));
-    await hear(at(1.1 + blankSeconds + 0.01, playing: true));
+    await hear(at(1 + attackSeconds + 0.01, playing: true));
     expect(signal.heard.value.note, isNull);
-    await hear(at(1.4, hz: 110));
-    await hear(at(1.41));
+    await hear(at(2, hz: 110));
+    await hear(at(2.5, hz: 110));
+    await hear(at(2.51, playing: true));
+    expect(signal.heard.value.note, isNull, reason: 'the next note may be on its way');
+    await hear(at(3, hz: 110));
+    await hear(at(3.01));
     expect(signal.heard.value.note, isNull, reason: 'the gate has closed: nothing is played');
   });
 
