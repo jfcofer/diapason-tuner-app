@@ -1,6 +1,6 @@
 # 0032 — The needle: a median of five, a one-euro filter in cents bounded to the median, and a lock from the caller's cents
 
-**Status:** Accepted · 2026-10-30 (`T-003f`)
+**Status:** Accepted · 2026-10-30 (`T-003f`) · in part superseded by 0033 and 0049
 
 ## Context
 

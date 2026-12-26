@@ -30,7 +30,9 @@ deterministic the test must be.
   a measurement under a regression ceiling and names the task that owns the budget for it. These
   are the tests that decide whether the app is good. Recordings (`dsp/tests/recorded.rs`) are held
   to the harmonic consensus `cargo xtask fixtures reference` measured, which shares no code with the
-  detector. `cargo xtask fixtures check`, in `just verify`, ties each WAV to its source, licence
+  detector. **Whatever judges a note (the gate, the lock, the needle) is tested on recordings too:** steady
+  tones and white noise hid a fault of the gate (`adr/0046`) and one of the lock (`adr/0049`) until a
+  person played. `cargo xtask fixtures check`, in `just verify`, ties each WAV to its source, licence
   and hash (`adr/0030`, `fixtures/audio/README.md`).
 - **No-allocation test**: 10 s of audio through `OfflineBackend` with `assert_no_alloc` armed.
 - **Scheduling test**: 30 minutes of offline audio, 47 tempos, every onset on its exact sample

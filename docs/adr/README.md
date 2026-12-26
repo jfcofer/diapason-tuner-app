@@ -52,7 +52,7 @@ agent from "improving" a deliberate choice.
 | [0029](0029-octave-guard.md) | Octave guard: provisional octaves, verified by the ranges below; supersedes part of 0028 | Accepted, in part superseded by 0031, 0033 and 0038 |
 | [0030](0030-recorded-fixtures.md) | Recorded fixtures: CC0 libraries, cut exactly, held to an independent harmonic consensus | Accepted, in part superseded by 0037 |
 | [0031](0031-verifiers-move-only-to-a-hidden-fundamental.md) | A verifier moves the chain down to a third or a quarter only of a pitch the range cannot see; supersedes part of 0029 | Accepted, in part superseded by 0033 |
-| [0032](0032-display-smoothing-and-lock.md) | The needle: a median of five, a one-euro filter in cents bounded to the median, and a lock from the caller's cents | Accepted, in part superseded by 0033 |
+| [0032](0032-display-smoothing-and-lock.md) | The needle: a median of five, a one-euro filter in cents bounded to the median, and a lock from the caller's cents | Accepted, in part superseded by 0033 and 0049 |
 | [0033](0033-two-strings-ringing.md) | Two strings ringing: a common period has no fundamental, and the needle holds; supersedes part of 0029, 0031 and 0032 | Accepted, in part superseded by 0034 |
 | [0034](0034-fifths-and-strums.md) | Fifths up and strums: a reading must be one string, by the partials it sounds; supersedes part of 0033 | Accepted |
 | [0035](0035-android-only-for-1-0.md) | Android only for 1.0; iOS moves post-1.0, its seams kept | Accepted |
@@ -69,3 +69,4 @@ agent from "improving" a deliberate choice.
 | [0046](0046-the-gate-hears-a-mean.md) | The gate learns and closes on the mean level of 100 ms, and opens on one block | Accepted |
 | [0047](0047-one-string-one-strobe.md) | One string coils into the strobe, which turns by the cents on the audio clock, drawn by one shader | Accepted |
 | [0048](0048-goldens-come-from-ci.md) | Golden images are the ones CI drew, fetched by a recipe; supersedes part of 0016 | Accepted |
+| [0049](0049-the-lock-takes-a-median.md) | The lock judges the median of 250 ms on the note the needle shows; supersedes part of 0032 | Accepted |
