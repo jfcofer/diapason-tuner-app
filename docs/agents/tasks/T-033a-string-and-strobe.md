@@ -55,6 +55,8 @@ note was too large. All three were so:
 - **The lock was at fault, not the player:** `adr/0049`. It is `dsp` work, whose plan the owner approved with the ±3 ¢ kept.
 - **The sweep had been a cropped circle,** its centre at 65 % of the width. In the reference photos it is near 77 %, with a long run over the top and a short one below.
 - **The strobe does not stop for a lock:** the owner's choice, against easing it to rest.
+- **The state in words is in the middle of the height, and the button in the middle of the width** (the owner's suggestion, 2026-12-26). The words had borrowed the line under a
+  note that was not there. A centred button would have had the string through its left end, so the string fades out above it.
 - **The string stood at the edge** and read as a border. It now stands a third of the way in, and moves aside when nobody listens.
 
 

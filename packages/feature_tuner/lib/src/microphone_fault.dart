@@ -35,7 +35,6 @@ class MicrophoneFault extends ConsumerWidget {
     if (fault == null) return const SizedBox.shrink();
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
           switch (fault.fault) {
@@ -46,6 +45,7 @@ class MicrophoneFault extends ConsumerWidget {
             _ => 'The audio stopped and did not come back.',
           },
           key: const Key('tuner.fault'),
+          textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyLarge,
         ),
         const SizedBox(height: 12),

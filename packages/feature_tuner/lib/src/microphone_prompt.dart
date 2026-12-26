@@ -52,11 +52,11 @@ class MicrophonePrompt extends StatelessWidget {
     };
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
           message,
           key: const Key('tuner.micMessage'),
+          textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyLarge,
         ),
         const SizedBox(height: 16),

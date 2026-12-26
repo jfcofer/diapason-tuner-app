@@ -162,20 +162,20 @@ void main() {
     await hear(reading(2880, hz: 82, octaveKnown: false));
     expect(noteOn(tester), 'E', reason: 'the octave is not known yet');
     expect(textOf(tester, 'note.cents'), '−9 cents');
-    expect(textOf(tester, 'tuner.status'), 'Flat: tune up');
+    expect(textOf(tester, 'tuner.advice'), 'Flat: tune up');
     expect(lookOn(tester), StrobeLook.turning);
 
     await hear(reading(3840, hz: 82.4));
     expect(noteOn(tester), 'E2');
-    expect(textOf(tester, 'tuner.status'), 'In tune');
+    expect(textOf(tester, 'tuner.advice'), 'In tune');
 
     await hear(reading(4800, hz: 82.4, locked: true));
-    expect(textOf(tester, 'tuner.status'), 'In tune, steady');
+    expect(textOf(tester, 'tuner.advice'), 'In tune, steady');
     expect(lookOn(tester), StrobeLook.locked);
 
     await hear(reading(5760, hz: 93.2));
     expect(noteOn(tester), 'F#2');
-    expect(textOf(tester, 'tuner.status'), 'Sharp: tune down');
+    expect(textOf(tester, 'tuner.advice'), 'Sharp: tune down');
 
     await tapAndSettle(tester, const Key('tuner.listenToggle'));
     expect(noteOn(tester), '', reason: 'no note outlives the microphone');
@@ -273,6 +273,11 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('tuner.micAction')));
       await tapAndSettle(tester, const Key('tuner.micAction'));
       await check();
+      final button = tester.getRect(find.byKey(const Key('tuner.listenToggle')));
+      expect(button.center.dx, closeTo(size.width / 2, 1));
+      final state = tester.getRect(find.byKey(const Key('tuner.status')));
+      expect(state.center.dy / size.height, closeTo(0.5, 0.08), reason: 'the middle of the screen');
+      expect(state.overlaps(button), isFalse);
       for (final locked in [false, true]) {
         engine.emitReading(reading(locked ? 60000 : 48000, hz: 93.2, locked: locked));
         await check();
@@ -281,7 +286,7 @@ void main() {
         expect((Offset.zero & size).contains(letter.bottomRight), isTrue);
         expect(
           tester
-              .getRect(find.byKey(const Key('tuner.status')))
+              .getRect(find.byKey(const Key('tuner.advice')))
               .overlaps(tester.getRect(find.byKey(const Key('tuner.listenToggle')))),
           isFalse,
         );

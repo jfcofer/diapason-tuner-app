@@ -91,7 +91,7 @@ arrives *on* the beat's timestamp.
 | `StrobeArc` | The string and the strobe, with room inside for the note. It takes a `StrobeLook` and a `StrobeFeed` |
 | `NoteGlyph` | The letter, its accidental and its octave |
 | `CentsReadout` | The cents, whole: a string's pitch wanders by more than a tenth. It changes only once the value is clearly nearer to the next |
-| `Lingering` | Shows what is new at once, and lets what is over fade |
+| `Lingering` | Shows what is new at once, lets what is over fade, and then brings back what stands there otherwise |
 
 To come: `StringSelector` (presets), `TempoDial`, `TapTempoTarget`, `AccentPatternEditor` (M5), `SettingRow`, `SegmentedControl` (M6).
 
@@ -108,11 +108,15 @@ By the shape of the *window*, never the device:
 
 | Window | The tuner |
 |---|---|
-| Taller than wide | The sweep leaves the right edge at the top. The note stands right of the middle, its cents and state under it. At the bottom, beside the string, the microphone's control |
-| Wider than tall | The same sweep at the left, leaving the bottom edge. Beside it the cents, the state and the control |
+| Taller than wide | The sweep leaves the right edge at the top. The note stands right of the middle, its cents and what to do under it |
+| Wider than tall | The same sweep at the left, leaving the bottom edge. The cents and what to do stand beside it |
 
-The string runs from the top edge of the screen to the bottom one. The letter is about half as high as the sweep's radius: the strobe is what is read
-from afar. Where the microphone needs an explanation, that takes the note's place beside the string. Text that outgrows its space scrolls. Usable from 320 dp, at 200 % text, in both shapes.
+- **While there is no note, what the tuner is doing takes its place,** in the middle of the height: "Listening. Play a string."
+- **The microphone's button is at the bottom, in the middle,** where a thumb finds it. Start and pause are one place. What the microphone needs is explained over it.
+- **The string comes from the top edge.** In a tall window it fades out above the button, as it would run through it; in a wide one it goes on to the bottom.
+- **The letter is about half as high as the sweep's radius:** the strobe is what is read from afar.
+
+Text that outgrows its space scrolls. Usable from 320 dp, at 200 % text, in both shapes.
 
 To come: tabs at the bottom, and a rail from 600 dp, once a second screen exists (M5). Two panes from 840 dp, and hinges (M6).
 

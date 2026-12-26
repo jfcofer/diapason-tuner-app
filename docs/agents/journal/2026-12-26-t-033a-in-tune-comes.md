@@ -6,6 +6,7 @@
 - The lock judges the median of 250 ms on the note the needle shows (`adr/0049`). The low E through the phone goes from never locked to 55 % of the time it is shown.
 - The sweep is asymmetric, the note smaller, the string a third of the way in and drawn as a long exposure. A lock sends one wave of light along the sweep.
 - Whole cents, which do not flicker between two.
+- What the tuner is doing stands in the note's place while there is none, and the microphone's button is centred: the owner's suggestions.
 - `tests/recorded.rs` tunes every plucked fixture to its own pitch and holds the lock to floors. `TESTING.md` now asks for recordings wherever something judges a note.
 
 - The screen bridges the needle's blanks of up to 150 ms all through a note.

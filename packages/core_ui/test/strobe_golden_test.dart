@@ -60,6 +60,7 @@ class _Shape extends StatelessWidget {
         look: begun ? look : start,
         feed: feed,
         below: 72,
+        foot: 96,
         child: look.lit
             ? NoteGlyph(
                 letter: 'F',

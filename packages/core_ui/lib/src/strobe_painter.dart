@@ -15,6 +15,7 @@ class StrobePainter extends CustomPainter {
     required this.motion,
     required this.feed,
     required this.colors,
+    required this.foot,
     required super.repaint,
   }) : _shader = program.fragmentShader() {
     _paint.shader = _shader;
@@ -28,6 +29,9 @@ class StrobePainter extends CustomPainter {
 
   /// The theme's colours.
   final DiapasonColors colors;
+
+  /// The height at the bottom that the straight string leaves clear.
+  final double foot;
 
   final ui.FragmentShader _shader;
   final Paint _paint = Paint();
@@ -67,7 +71,7 @@ class StrobePainter extends CustomPainter {
     final geometry = StrobeGeometry.fit(size);
     for (final (name, values) in [
       ('uAnchor', [geometry.anchor.dx, geometry.anchor.dy]),
-      ('uEnds', [size.height - geometry.anchor.dy, geometry.anchor.dy]),
+      ('uEnds', [size.height - foot - geometry.anchor.dy, geometry.anchor.dy]),
       ('uBand', [geometry.string, geometry.band, geometry.gap, geometry.band * 0.3]),
       ('uPeriod', [geometry.period]),
     ]) {
@@ -92,8 +96,9 @@ class StrobePainter extends CustomPainter {
         geometry.anchor.dx + (geometry.rest - geometry.anchor.dx) * motion.place * (1 - coil);
     _standsAt.set(at);
     _curve.set(coil / geometry.radius);
-    _cutDown.set(_cut(geometry.down, size.height - geometry.anchor.dy, coil));
-    _cutUp.set(_cut(geometry.up, geometry.anchor.dy, coil));
+    final below = size.height - foot - geometry.anchor.dy;
+    _cutDown.set(_cut(geometry.down, foot > 0 ? below : below + _fade, coil));
+    _cutUp.set(_cut(geometry.up, geometry.anchor.dy + _fade, coil));
     _open.set(open);
     // Locked, the bands touch, and overlap by a hair so that no line shows between them.
     _gap.set(geometry.gap * (1 - motion.lock) - 0.4 * motion.lock);
@@ -124,12 +129,9 @@ class StrobePainter extends CustomPainter {
     canvas.drawRect(Offset.zero & size, _paint);
   }
 
-  /// Where the string fades out: beyond the [edge] while it is straight, and at the end of the [sweep] once
-  /// it is coiled.
-  static double _cut(double sweep, double edge, double coil) {
-    final straight = math.max(sweep, edge + _fade);
-    return straight + (sweep - straight) * coil;
-  }
+  /// Where the string has faded out: at the end of the [straight] one, or of the [sweep] once it is coiled.
+  static double _cut(double sweep, double straight, double coil) =>
+      straight + (sweep - straight) * coil;
 
   /// The line is brass while somebody listens, and the band it opens into is unlit.
   void _colour(double open) {
