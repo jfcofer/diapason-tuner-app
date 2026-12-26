@@ -1,7 +1,7 @@
 import 'package:feature_tuner/src/heard.dart';
 import 'package:feature_tuner/src/tuner_signal.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The note, its cents and what they mean, as text. Deliberately bare: it proves the path from the
 /// microphone, and the strobe replaces it (`T-032`, `T-033`).

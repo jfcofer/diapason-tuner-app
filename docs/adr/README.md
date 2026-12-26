@@ -46,7 +46,7 @@ agent from "improving" a deliberate choice.
 | [0023](0023-kotlin-formatting.md) | Format Kotlin with a pinned ktfmt, kotlinlang style | Accepted |
 | [0024](0024-platform-channels-and-device-capabilities.md) | Pigeon platform channels; Rust picks the preset; the session is told the permission | Accepted |
 | [0025](0025-stream-tuning.md) | Grow the output buffer as session policy; discard input only at start-up | Accepted |
-| [0026](0026-patrol-device-tests.md) | Device tests run through patrol, pinned with its CLI, never shipped | Accepted |
+| [0026](0026-patrol-device-tests.md) | Device tests run through patrol, pinned with its CLI, never shipped | Accepted, in part superseded by 0045 |
 | [0027](0027-synthetic-fixtures-in-code.md) | Synthetic audio fixtures are generated in code; only recordings are checked in | Accepted |
 | [0028](0028-windows-hops-from-the-latency-ledger.md) | Analysis windows, hops and the decimation crossover come from the latency ledger | Accepted, in part superseded by 0029, 0042 and 0043 |
 | [0029](0029-octave-guard.md) | Octave guard: provisional octaves, verified by the ranges below; supersedes part of 0028 | Accepted, in part superseded by 0031, 0033 and 0038 |
@@ -65,3 +65,4 @@ agent from "improving" a deliberate choice.
 | [0042](0042-reading-stream.md) | Readings reach Dart on a stream of their own, open only while somebody listens; supersedes part of 0028 | Accepted, in part superseded by 0043 |
 | [0043](0043-post-readings-as-they-come.md) | A reading leaves the analysis thread as soon as it is there, at most 120 a second; supersedes part of 0028, 0041 and 0042 | Accepted |
 | [0044](0044-settings-stay-on-the-phone.md) | Settings stay on the phone: stored with shared_preferences, never backed up | Accepted |
+| [0045](0045-flutter-3-50.md) | Flutter 3.50.4: Material from `material_ui`, Android build tools as pins, the lockfile enforced; supersedes part of 0026 | Accepted |

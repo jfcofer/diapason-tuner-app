@@ -1,6 +1,6 @@
 # 0026 — Device tests run through patrol, pinned with its CLI, never shipped
 
-**Status:** Accepted · 2026-10-21
+**Status:** Accepted · 2026-10-21 · in part superseded by 0045
 
 ## Context
 

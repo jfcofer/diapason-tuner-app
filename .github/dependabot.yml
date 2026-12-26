@@ -27,12 +27,6 @@ updates:
     schedule: { interval: weekly }
     ignore:
       - dependency-name: flutter_rust_bridge
-      # 11.1 needs Dart 3.14. Left in, it fails every grouped PR; T-038 moves the pin and drops this.
-      - dependency-name: very_good_analysis
-        versions: [">=11.1.0"]
-      # From 2.16.2 it needs analyzer 14, which Flutter 3.47's flutter_test rules out. T-038 drops this.
-      - dependency-name: build_runner
-        versions: [">=2.16.2"]
       # Pinned in tools/versions.env; a bump is its own task (AGENTS.md §8).
       - dependency-name: melos
       # Pinned with their CLI in tools/versions.env; they only move together (docs/adr/0026).

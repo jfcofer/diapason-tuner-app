@@ -1,4 +1,5 @@
-// The Android Gradle Plugin builds the native code with the Android NDK.
+// The Android side of the FFI plugin: cargokit builds the Rust engine with the NDK. SDK levels come from
+// tools/versions.env, as the app's and core_platform's do (AGENTS.md §8).
 
 group 'com.flutter_rust_bridge.audio_engine'
 version '1.0'
@@ -11,7 +12,7 @@ buildscript {
 
     dependencies {
         // The Android Gradle Plugin knows how to build native code with the NDK.
-        classpath 'com.android.tools.build:gradle:7.3.0'
+        classpath 'com.android.tools.build:gradle:9.3.1'
     }
 }
 
@@ -24,14 +25,13 @@ rootProject.allprojects {
 
 apply plugin: 'com.android.library'
 
-android {
-    if (project.android.hasProperty("namespace")) {
-        namespace 'com.flutter_rust_bridge.audio_engine'
-    }
+def pinned = new Properties()
+file("../../../tools/versions.env").withReader { pinned.load(it) }
 
-    // Bumping the plugin compileSdkVersion requires all clients of this plugin
-    // to bump the version in their app.
-    compileSdkVersion 36
+android {
+    namespace = 'com.flutter_rust_bridge.audio_engine'
+
+    compileSdk = pinned.getProperty("ANDROID_COMPILE_SDK").toInteger()
 
     // Use the NDK version
     // declared in /android/app/build.gradle file of the Flutter project.
@@ -40,12 +40,12 @@ android {
     ndkVersion android.ndkVersion
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
-        minSdkVersion 19
+        minSdk = pinned.getProperty("ANDROID_MIN_SDK").toInteger()
     }
 }
 

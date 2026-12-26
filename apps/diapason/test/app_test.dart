@@ -8,6 +8,7 @@ import 'package:feature_tuner/testing.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show MaterialLocalizations, MaterialPage;
 
 void main() {
   testWidgets('starts on the tuner with the engine value rendered', (tester) async {
@@ -29,6 +30,32 @@ void main() {
     // The router's initial location is the tuner, and the value it shows came from the engine.
     expect(find.byType(TunerScreen), findsOneWidget);
     expect(find.text('diapason_dsp 0.1.0'), findsOneWidget);
+  });
+
+  // go_router asks whether the app is a `MaterialApp`, and gives its pages no transition if not. The SDK's
+  // class of that name and `material_ui`'s are two classes, so a mix of them passed unnoticed (T-038).
+  testWidgets('the router builds Material pages', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(overrides: TunerFakes().overrides, child: const DiapasonApp()),
+    );
+    await tester.pump();
+
+    final page = ModalRoute.of(tester.element(find.byType(TunerScreen)))?.settings;
+    expect(page, isA<MaterialPage<void>>());
+  });
+
+  testWidgets("Material's own strings come in both launch languages", (tester) async {
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    for (final (language, cancel) in [('en', 'Cancel'), ('es', 'Cancelar')]) {
+      tester.platformDispatcher.localesTestValue = [Locale(language)];
+      await tester.pumpWidget(
+        ProviderScope(overrides: TunerFakes().overrides, child: const DiapasonApp()),
+      );
+      await tester.pump();
+
+      final context = tester.element(find.byType(TunerScreen));
+      expect(MaterialLocalizations.of(context).cancelButtonLabel, cancel);
+    }
   });
 
   testWidgets('leaving the tuner by the router and coming back listens again (L11)', (

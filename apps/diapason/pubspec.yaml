@@ -5,8 +5,8 @@ publish_to: none
 resolution: workspace
 
 environment:
-  sdk: ^3.13.1
-  flutter: ">=3.47.0"
+  sdk: ^3.14.4
+  flutter: ">=3.50.4"
 
 dependencies:
   audio_engine: ^0.1.0
@@ -18,11 +18,9 @@ dependencies:
   feature_tuner: ^0.1.0
   flutter:
     sdk: flutter
-  flutter_localizations:
-    sdk: flutter
-  flutter_riverpod: ^3.4.3
-  go_router: ^18.1.2
-  intl: any
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.2.1
+  material_ui: ^1.14.0
 
 dev_dependencies:
   flutter_test:
@@ -30,8 +28,8 @@ dev_dependencies:
   # Exact, and only together: PATROL_VERSION and PATROL_CLI_VERSION in tools/versions.env are the
   # pins, and doctor checks pubspec.lock against them (docs/adr/0026). The CLI runs from here as
   # `dart run patrol_cli:main`, like melos, so the lockfile is its install.
-  patrol: 4.10.0
-  patrol_cli: 4.8.0
+  patrol: 4.12.0
+  patrol_cli: 4.10.0
 
 flutter:
   uses-material-design: true

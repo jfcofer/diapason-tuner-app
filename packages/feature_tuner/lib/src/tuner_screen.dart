@@ -5,8 +5,8 @@ import 'package:feature_tuner/src/platform_providers.dart';
 import 'package:feature_tuner/src/session_panel.dart';
 import 'package:feature_tuner/src/tuner_controller.dart';
 import 'package:feature_tuner/src/tuner_visibility.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The tuner screen: the note it hears as text, the microphone's controls and, in dev and stg, the
 /// engine's diagnostics. Its looks are temporary until the strobe (`T-033`).

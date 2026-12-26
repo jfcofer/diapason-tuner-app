@@ -9,7 +9,7 @@ description: Instrument tuner and metronome. Workspace root.
 publish_to: none
 
 environment:
-  sdk: ^3.13.1
+  sdk: ^3.14.4
 
 workspace:
   - apps/diapason
@@ -27,9 +27,9 @@ melos:
 
 dev_dependencies:
   # Exact: MELOS_VERSION in tools/versions.env is the pin, and doctor checks pubspec.lock against it.
-  melos: 8.5.0
+  melos: 8.11.1
   # A first-party analyzer plugin, NOT a custom_lint plugin - see docs/adr/0014. Enabled by the
   # top-level `plugins:` key in analysis_options.yaml and reported by `dart analyze`.
-  riverpod_lint: ^3.1.8
+  riverpod_lint: ^3.2.0
   # Provides the ruleset analysis_options.yaml includes.
-  very_good_analysis: ^11.0.0
+  very_good_analysis: ^11.1.0

@@ -11,7 +11,7 @@ formatter:
 # First-party analyzer plugins (docs/adr/0014). Top-level key, not `analyzer.plugins` - that was
 # the custom_lint mechanism, which this repo no longer uses. Findings surface in `dart analyze`.
 plugins:
-  riverpod_lint: ^3.1.8
+  riverpod_lint: ^3.2.0
 
 analyzer:
   language:

@@ -1,6 +1,6 @@
 import 'package:core_platform/core_platform.dart';
 import 'package:feature_tuner/src/tuner_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The microphone, from the user's side: why the tuner wants it, how to recover a refusal, and, once
 /// both are settled, the control that pauses and resumes listening (`docs/adr/0036`).

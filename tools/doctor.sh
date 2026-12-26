@@ -257,6 +257,27 @@ fi
 
 fi
 
+# ── Android build tools, written in four Gradle files ─────────────────────────
+if want android; then
+# Gradle resolves its plugins before it can read a file of ours, so the versions are written out in each.
+gradle_pin() { # LABEL PINNED FILE PATTERN
+    local have
+    have="$(grep -oP "$4" "$3" 2>/dev/null | paste -sd' ')"
+    if [[ "$have" == "$2" ]]; then
+        pass "$1" "$have"
+    else
+        fail "$1" "$3 says ${have:-nothing}, pinned $2" "set it to $2 there; tools/versions.env is the source of truth"
+    fi
+}
+app=apps/diapason/android
+gradle_pin "AGP (app)" "$AGP_VERSION" $app/settings.gradle.kts '"com\.android\.application"\) version "\K[^"]+'
+gradle_pin "Kotlin (app)" "$KOTLIN_VERSION" $app/settings.gradle.kts '"org\.jetbrains\.kotlin\.android"\) version "\K[^"]+'
+gradle_pin "Gradle wrapper" "$GRADLE_VERSION" $app/gradle/wrapper/gradle-wrapper.properties 'gradle-\K[0-9.]+(?=-)'
+gradle_pin "AGP (core_platform)" "$AGP_VERSION" packages/core_platform/android/build.gradle.kts 'build:gradle:\K[^"]+'
+gradle_pin "Kotlin (core_platform)" "$KOTLIN_VERSION" packages/core_platform/android/build.gradle.kts 'kotlinVersion = "\K[^"]+'
+gradle_pin "AGP (audio_engine)" "$AGP_VERSION" packages/audio_engine/android/build.gradle "build:gradle:\\K[^']+"
+fi
+
 # ── Tools the repo's own checks need ──────────────────────────────────────────
 if want repo-tools; then
 section "Repo check tools"

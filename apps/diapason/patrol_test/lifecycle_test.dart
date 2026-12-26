@@ -9,9 +9,11 @@
 import 'package:audio_engine/audio_engine.dart';
 import 'package:core_domain/core_domain.dart';
 import 'package:core_platform/core_platform.dart';
+import 'package:diapason/app.dart';
 import 'package:diapason/bootstrap.dart';
 import 'package:diapason/router.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 
@@ -73,7 +75,12 @@ void main() {
       // A new launch: the same phone, and what the app stored on it. The engine is the first one's, as
       // a process has only one.
       await $.pumpWidget(const SizedBox());
-      await $.pumpWidget(await diapasonRoot(engine: engine));
+      await $.pumpWidget(
+        ProviderScope(
+          overrides: await diapasonOverrides(engine: engine),
+          child: const DiapasonApp(),
+        ),
+      );
       await _until(engine, 'a new launch listens with no tap', (s) => s.inputActive);
       expect($(const Key('tuner.micAction')), findsNothing);
     },
@@ -96,7 +103,12 @@ Future<void> _staysSilent(AudioEngine engine) async {
 /// The app as it ships, listening, with the microphone allowed through the real dialog.
 Future<AudioEngine> _listening(PatrolIntegrationTester $) async {
   final engine = AudioEngine(capabilities: await PlatformAudioCapabilities().read());
-  await $.pumpWidget(await diapasonRoot(engine: engine));
+  await $.pumpWidget(
+    ProviderScope(
+      overrides: await diapasonOverrides(engine: engine),
+      child: const DiapasonApp(),
+    ),
+  );
   await $(const Key('tuner.micAction')).tap();
   expect(
     await $.platform.mobile.isPermissionDialogVisible(timeout: _deadline),

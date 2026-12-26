@@ -6,9 +6,9 @@ import 'package:core_platform/core_platform.dart';
 import 'package:feature_tuner/feature_tuner.dart';
 import 'package:feature_tuner/src/note_readout.dart';
 import 'package:feature_tuner/testing.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The screen over [fakes]: no native library, no platform channel.
 Future<void> pumpScreen(WidgetTester tester, TunerFakes fakes) async {
@@ -312,11 +312,9 @@ void main() {
     final engine = await pumpTuner(tester, permission: FakeMicrophonePermission());
     await tapAndSettle(tester, const Key('tuner.micAction'));
 
-    unawaited(
-      showModalBottomSheet<void>(
-        context: tester.element(find.byType(TunerScreen)),
-        builder: (_) => const Text('controls'),
-      ),
+    showModalBottomSheet<void>(
+      context: tester.element(find.byType(TunerScreen)),
+      builder: (_) => const Text('controls'),
     );
     await tester.pumpAndSettle();
     expect(engine.current.inputActive, isTrue);

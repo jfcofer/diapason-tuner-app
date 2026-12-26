@@ -1,8 +1,7 @@
 import 'package:core_ui/core_ui.dart';
 import 'package:diapason/flavor.dart';
 import 'package:diapason/router.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The application shell: theme wiring, localisation delegates and the router.
 ///
@@ -19,11 +18,7 @@ class DiapasonApp extends StatelessWidget {
     theme: DiapasonTheme.light(),
     darkTheme: DiapasonTheme.dark(),
     routerConfig: appRouter,
-    localizationsDelegates: const <LocalizationsDelegate<Object>>[
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     // English and Spanish from the start: the app is named in Spanish and the store listing is
     // bilingual (docs/CI_RELEASE.md §5). Content strings arrive with the UI; T-001 ships the
     // plumbing only, because the locale-aware app *label* depends on it.
