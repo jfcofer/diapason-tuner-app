@@ -70,8 +70,12 @@ to 2.9 s each). From the callback that delivered a reading's newest sample to th
   than one vsync. With the measured 99th percentiles in place of those lines, High comes to 78 ms and Mid to 107 ms, both within
   their targets. Low was not played.
 - **A frame now and then takes 40 to 45 ms,** in the dev flavour, whose panel rebuilds 30 times a second. `T-032` measures frame times.
-- **Not measured on the phone:** the input's own latency (`T-002f`), and the chain line, because a hum in the room kept the gate open
-  (`T-039`). The chain line is the tests' above.
+- **The chain, on real plucks** (`T-031`, 2026-12-25): the owner's takes through the Redmi's microphone, replayed on the host, 20 plucks. The
+  pluck is where the level rises 12 dB, to 5 ms. The needle first shows the right letter after 20 to 48 ms: low E 25–40, A2 25, D3 20, G3 22,
+  B3 48, E4 25. It can blank for a frame or a few after that, in the first 0.1 s. A low E's octave is known after 145 to 250 ms, where it is.
+- **With the input's 20 ms and the 99th percentiles above** that is at most 93 ms for low E, within its 110. B3 comes to 101 ms: over its
+  target of 85, under its fail line of 120, on one pluck.
+- **Not measured on the phone:** the input's own latency (`T-002f`).
 
 The latency budgets were moved on 2026-10-23, by the owner's decision (`adr/0028`). The first
 ledger, with 30 Hz snapshots, showed I/O, snapshot and display alone summing to 70 ms, more than
