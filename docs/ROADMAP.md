@@ -42,7 +42,7 @@ tests pass on pinch harmonics and low-B fixtures · criterion baselines committe
 reproducible · `core_domain` note/temperament math agrees with `dsp` on the shared table.
 
 ## M3 — Tuner MVP
-The strobe ring, the note glyph, the cents readout, chromatic mode. Real detection driving real UI.
+The string and the strobe it becomes, the note, the cents, chromatic mode. Real detection driving real UI.
 
 **Exit:** end-to-end latency budget met on device · strobe stalls at pitch and the stall is visible
 to a naive user without instruction · every tuner state from `PRODUCT_SPEC.md` §2 renders · goldens
@@ -59,7 +59,7 @@ preserve phase · background playback works with lock-screen controls · voice p
 never allocates.
 
 ## M5 — Metronome UI and sync
-Beat ring, tempo dial, tap tempo, accent editor, haptics, visual sync via audio timestamps.
+The beat on the strobe's arc, tempo dial, tap tempo, accent editor, haptics, visual sync via audio timestamps.
 
 **Exit:** the pulse lands on the beat, verified by high-frame-rate video against the audible click ·
 haptics locked to the audio clock, never to a Ticker · latency calibration flow works over

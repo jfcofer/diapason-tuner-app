@@ -10,7 +10,7 @@ This document owns **everything between a commit and a user**.
 |---|---|---|---|
 | `rust` | ubuntu-24.04 | `fmt-check-rust`, `lint-rust` (clippy `-D warnings`), `test-rust` (nextest + doctests), `fixtures-check`, `deny`, `doc-rust` | Yes |
 | `dart` | ubuntu-24.04 | `fmt-check-dart`, `lint-dart` (analyze incl. riverpod_lint, `adr/0014`), `test-dart` | Yes |
-| `goldens` | ubuntu-24.04 | `goldens` (`adr/0016`) | Yes |
+| `goldens` | ubuntu-24.04 | `goldens`; on a failure it uploads the images it drew (`adr/0016`, `adr/0048`) | Yes |
 | `checks` | ubuntu-24.04 | `doctor-selftest`, `fmt-check-kotlin`, `check-drift`, `ios-project-check`, `check-deps`, `docs-check`, `pr-check-selftest`, `android-device-selftest`, `pr-check` (pull requests), `lint-ci` | Yes |
 | `build-android` | ubuntu-24.04 | `build-android prod`, `check-android-release` (targetSdk, 16 KB alignment, size, no patrol code or INTERNET, no backup), `build-android-tests` (`adr/0026`) | Yes |
 | `build-ios` | macos-26 | `build-ios-unsigned prod`, `check-ios-release` (privacy manifest *in the .app*, mic string, MinimumOSVersion, Rust linked). Kept until it would need iOS-only work (`adr/0035`) | Yes |

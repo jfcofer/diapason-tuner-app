@@ -1,6 +1,6 @@
 # 0016 — Goldens run on the pinned Ubuntu runner, not a third-party container
 
-**Status:** Accepted · 2026-10-04
+**Status:** Accepted · 2026-10-04 · in part superseded by 0048
 
 ## Context
 

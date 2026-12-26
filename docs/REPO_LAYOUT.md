@@ -44,8 +44,8 @@ diapason/
 │   │
 │   ├── core_domain/             Pure Dart. No Flutter import. Notes, tunings,
 │   │                            temperaments, cents math, settings model
-│   ├── core_ui/                 Design system: tokens, theme, primitives, painters,
-│   │                            motion constants, widgetbook. No Riverpod, no plugins
+│   ├── core_ui/                 Design system: tokens, theme, faces, the strobe's shader and
+│   │                            widgets, test assets (testing.dart). No Riverpod, no plugins
 │   ├── core_platform/           Interfaces + impls for permissions, audio capabilities,
 │   │                            keep-awake, settings, lifecycle. Every impl has a fake.
 │   │                            A plugin: Kotlin in android/, Pigeon schemas in pigeons/
