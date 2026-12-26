@@ -107,21 +107,25 @@ void main() {
     expect(signal.heard.value.note?.intonation, Intonation.inTune);
   });
 
-  test('the blank frames of an attack are not shown, and a note that is over is', () async {
-    await hear(at(1, hz: 110));
+  test('a ringing note that blanks for a moment is not cut, and one that is over is', () async {
+    await hear(at(1, hz: 110, locked: true));
     final note = signal.heard.value.note;
-    await hear(at(1.05, playing: true));
-    expect(signal.heard.value.note, note);
+    var changes = 0;
+    signal.heard.addListener(() => changes++);
+    // As a real string does: blank for some hundredths of a second, all through the note.
+    for (var i = 1; i < 30; i++) {
+      await hear(at(1 + i * 0.1, playing: true));
+      await hear(at(1.05 + i * 0.1, hz: 110, locked: true));
+    }
+    expect((signal.heard.value.note, changes), (note, 0));
     expect(signal.cents.value, isNotNull);
-    await hear(at(1.1, hz: 110));
-    await hear(at(1 + attackSeconds + 0.01, playing: true));
+
+    await hear(at(3.95 + blankSeconds + 0.01, playing: true));
     expect(signal.heard.value.note, isNull);
-    await hear(at(2, hz: 110));
-    await hear(at(2.5, hz: 110));
-    await hear(at(2.51, playing: true));
-    expect(signal.heard.value.note, isNull, reason: 'the next note may be on its way');
-    await hear(at(3, hz: 110));
-    await hear(at(3.01));
+    await hear(at(5, hz: 110));
+    await hear(at(5.05, hz: 196));
+    expect(signal.heard.value.note?.name, 'G', reason: 'another note is shown at once');
+    await hear(at(5.06));
     expect(signal.heard.value.note, isNull, reason: 'the gate has closed: nothing is played');
   });
 
