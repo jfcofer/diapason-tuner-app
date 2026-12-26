@@ -25,10 +25,13 @@ Read: `docs/adr/0011`, `docs/adr/0035` (what happens if a Flutter bump forces Sw
 - **3.50 deprecates the bundled Material and Cupertino** in favour of `material_ui` and `cupertino_ui`, so this goes before `T-032`'s first
   painted widget. Also newer than their pins on 2026-12-24: patrol 4.12.0 with its CLI 4.10.0, melos 8.11.1 and Rust 1.101.0. Each is
   still its own decision.
-- **Checked 2026-12-24 against the 3.50.0 release notes:** AGP must be at least 9.1.1, and `settings.gradle.kts` has 9.1.0.
-  Material and Cupertino move to the `material_ui` and `cupertino_ui` packages, with a `dart fix`
-  (`--code=migrate_design_widgets`). *Unverified:* whether the old imports now raise a diagnostic, which `lint-dart`'s
-  `--fatal-infos` would fail on, and the minimum Gradle, Kotlin and iOS versions.
+- **Checked 2026-12-25 in Flutter's source at 3.50.4:** it refuses AGP under 9.1.1, Gradle under 9.3.1 and Kotlin under 2.4.10, and
+  warns under 9.3.1, 9.5.0 and 2.4.20, its own template's versions. We have 9.1.0, 9.3.1 and 2.4.0. Its compile and target SDK stay 36.
+- **The old Material import is `@Deprecated`,** so `lint-dart`'s `--fatal-infos` fails until the app moves to `material_ui`
+  (`dart fix --apply --code=migrate_design_widgets`). go_router 18 has moved already, so today it does not recognise our `MaterialApp`.
+- **The plan the owner approved on 2026-12-25:** AGP, Gradle and Kotlin become pins that `doctor` checks. `audio_engine`'s Gradle file reads
+  its SDK levels from `versions.env`. A test proves the router builds Material pages. The `dart-minor` updates come in here. patrol and
+  melos in commits of their own.
 - **Two Dependabot ignores wait on this:** `very_good_analysis` from 11.1, and `build_runner` from 2.16.2, which needs
   analyzer 14 while 3.47's `flutter_test` holds `test` to an older one. *Unverified:* that 3.50's `flutter_test` allows it.
 
