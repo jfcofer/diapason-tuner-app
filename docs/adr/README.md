@@ -66,3 +66,4 @@ agent from "improving" a deliberate choice.
 | [0043](0043-post-readings-as-they-come.md) | A reading leaves the analysis thread as soon as it is there, at most 120 a second; supersedes part of 0028, 0041 and 0042 | Accepted |
 | [0044](0044-settings-stay-on-the-phone.md) | Settings stay on the phone: stored with shared_preferences, never backed up | Accepted |
 | [0045](0045-flutter-3-50.md) | Flutter 3.50.4: Material from `material_ui`, Android build tools as pins, the lockfile enforced; supersedes part of 0026 | Accepted |
+| [0046](0046-the-gate-hears-a-mean.md) | The gate learns and closes on the mean level of 100 ms, and opens on one block | Accepted |

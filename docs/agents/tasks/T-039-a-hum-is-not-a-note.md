@@ -1,11 +1,14 @@
 ---
 id: T-039
 title: A room that hums is not a note
-status: todo
+status: in-progress
 milestone: M3
-owner: unassigned
+owner: claude
 created: 2026-12-24
 ---
+
+**Next part:** a *pitched* hum that starts while the gate is open, or one over −50 dBFS as the app starts. It needs a recording of a real
+one under `adr/0037`, and a rule that tells it from a bowed note, whose plan the owner approves.
 
 ## Goal
 
@@ -33,12 +36,15 @@ so its plan needs the owner's approval first.
 
 ## Acceptance criteria
 
-- [ ] `just verify` passes; all six CI jobs green.
-- [ ] A recording of a real hum under `adr/0037`, and synthetic hums at 50, 60 and 64 Hz with harmonics, show no note after a few seconds,
-      from a closed gate and after a string has opened it.
-- [ ] A string plucked over the hum still reads within the latency rows of §1, and its decay is shown as long as it is today.
-- [ ] A steady bowed or blown note of 30 s stays shown.
-- [ ] Every figure of the recorded fixtures is unchanged, or the change is recorded.
+The tails' criterion was reworded on 2026-12-25 to the owner's decision. It asked for no change at all.
+
+- [x] `just verify` passes; all six CI jobs green.
+- [x] A room that spreads as a real one, from −62 to −40 dBFS, and hums at 50, 60 and 64 Hz with harmonics in one at −55 dBFS: the gate
+      closes after each note, does not open by itself, and nothing is shown while nobody plays.
+- [ ] A recording of a real hum under `adr/0037`, and a hum that starts under a note: no note after a few seconds.
+- [x] A string plucked over the hum reads within the latency rows of §1. No tail of the owner's takes ends more than 0.9 s sooner.
+- [x] A steady note of 30 s stays shown.
+- [x] Every figure of the recorded fixtures is unchanged, or the change is recorded.
 
 ## Out of scope
 
@@ -46,4 +52,16 @@ Removing the hum from the signal (a notch or a comb): it would eat the strings t
 
 ## Implementation notes
 
+Decision: `adr/0046`.
+
+- **100 ms, not the 50 ms of the plan.** The first model forced the gate open at one moment only. Over 18 of them, 50 ms took up to 1 s to
+  close, and 100 ms never more than the hold.
+- **The tests were blind because of their noise.** `synth::room_noise` replaces it where a room is meant.
+
 ## Verification performed
+
+2026-12-25, Fedora 45, and the owner's takes of 2026-11-02 through `examples/replay`, old gate against new.
+
+- **On the old gate** the four new tests fail: a room, a hum, a loud room told it is unpitched, and the whole chain in a humming room.
+- **The takes:** the same first needle in all twelve. The last needle on the right note is the same frame in eight; D3 and the fifth lose
+  0.7 s and E4 0.3 s. In the repeated E2, 47 frames fewer show another octave.
