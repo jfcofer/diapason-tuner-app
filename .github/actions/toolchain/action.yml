@@ -108,11 +108,11 @@ runs:
       env:
         VERSION: ${{ steps.pins.outputs.actionlint }}
       # Downloaded to a file first: with `bash <(curl ...)` a failed download is an empty script
-      # and the step passes.
+      # and the step passes. Retried, because one 503 there failed a green PR (T-039).
       run: |
         mkdir -p "$HOME/.local/bin"
         script="$RUNNER_TEMP/download-actionlint.bash"
-        curl -sSfL -o "$script" "https://raw.githubusercontent.com/rhysd/actionlint/v$VERSION/scripts/download-actionlint.bash"
+        curl -sSfL --retry 5 --retry-all-errors -o "$script" "https://raw.githubusercontent.com/rhysd/actionlint/v$VERSION/scripts/download-actionlint.bash"
         bash "$script" "$VERSION" "$HOME/.local/bin"
         "$HOME/.local/bin/actionlint" --version
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"
