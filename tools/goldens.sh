@@ -71,7 +71,7 @@ update() {
         replace_images "$package" "$tmp/${package##*/}"
     done
     rm -r -- "$tmp"
-    git status --short -- 'packages/*/test/goldens'
+    git status --short -- packages/*/test/goldens
     echo "Look at every one before you commit it."
 }
 
