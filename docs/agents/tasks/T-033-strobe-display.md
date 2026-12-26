@@ -1,7 +1,7 @@
 ---
 id: T-033
 title: The strobe display: the owner's direction, translated into our own design
-status: todo
+status: in-progress
 milestone: M3
 owner: unassigned
 created: 2026-11-01
@@ -11,7 +11,13 @@ created: 2026-11-01
 
 Turn the tuner scaffold into the product screen, in the direction the owner chose on 2026-11-01: the
 asymmetric sweep of Peterson's hardware (option C of three), built as Diapasón's own design. Starts
-after `T-032` proves a stall looks dead. Split it into slices when started.
+after `T-032` proves a stall looks dead. By the owner's decision of 2026-12-25 the first slice is built with `T-032`, and judged with it.
+
+| Slice | What | State |
+|---|---|---|
+| `T-033a` | The string, the sweep and the note on the real screen; tokens, faces, reduced motion, screen reader | in-progress |
+| `T-033b` | `too loud`, which needs a peak from the engine; the route-change indicator; the 20 Hz low-power rate (L9) | todo |
+| `T-033c` | About five guitarists who have not used a strobe | todo |
 
 ## Context
 
