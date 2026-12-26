@@ -21,6 +21,12 @@ so its plan needs the owner's approval first.
   opened the gate at −50 dBFS, and its close threshold of −56 dBFS sits under the hum, so it never closed again.
 - **Why:** the floor learns while the gate is closed, or open and *unpitched*. A pitched sound is never learned, or a held note would close
   the gate on the player.
+- **It is not only the hum** (2026-12-25, a model of the gate over the owner's `silence` take, scaled). 10 ms blocks of a real room spread
+  over 11 dB. The floor is the quietest of them, so the close threshold lands inside the room's own level, and any loud block restarts
+  the hold. At −55 dBFS and above the gate never closes again, told it is unpitched or not. White noise, which the tests use, barely
+  spreads. With the floor and the closing test on the mean power of 50 ms, it closes in 0.26 s.
+- **The plan the owner approved on 2026-12-25:** that change, opening still on one 10 ms block. Single notes then leave the screen up to
+  0.9 s sooner at the end of their decay, which the owner accepts. A *pitched* hum that starts under a note stays open.
 - **What it costs since the tuner listens by itself:** the screen never sleeps, as a hum counts as a note (`PLATFORM_AUDIO.md` §6).
 - **Leads, not decisions:** a string decays and a hum does not; a hum sits a few dB over the floor learned just before; a hum keeps its
   level over seconds. A bowed string and a held wind note do not decay either.

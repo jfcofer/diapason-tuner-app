@@ -1,7 +1,7 @@
 ---
 id: T-040
 title: Work with the phone from across the room
-status: in-progress
+status: done
 milestone: M3
 owner: claude
 created: 2026-12-25
@@ -22,10 +22,10 @@ Read: `docs/DEVELOPMENT.md` §3 and §6, `tools/README.md`, `tools/session-start
 
 ## Acceptance criteria
 
-- [ ] `just verify` passes; all six CI jobs green.
+- [x] `just verify` passes; all six CI jobs green.
 - [x] One place picks the device. Its rules are proven in `just verify` and CI on a stub `adb`: one phone twice, two phones, none,
       unauthorised, offline, `ANDROID_SERIAL`.
-- [ ] On the Redmi with no cable: `just phone`, `just mic-clients`, `just test-android-device`, `just test-integration-android` and
+- [x] On the Redmi with no cable: `just phone`, `just mic-clients`, `just test-android-device`, `just test-integration-android` and
       `just run` work, and `just phone notes` goes on after the connection drops.
 - [x] `DEVELOPMENT.md` says how to set it up, once.
 - [x] `docs-check` reads the agent files, and fails on a fake that does not exist.
@@ -42,3 +42,13 @@ Read: `docs/DEVELOPMENT.md` §3 and §6, `tools/README.md`, `tools/session-start
 - **`bench-android.sh` records the transport and the power source,** since the baseline was taken on USB power.
 
 ## Verification performed
+
+2026-12-25, Redmi 23117RA68G, Android 16 (HyperOS), on a charger, no data cable, platform-tools 37.0.1.
+
+- **`just test-android-device`:** conformance 7 of 7, a minute of listening with 0 blocks dropped, its own A4 locked in 802 of 802
+  readings, and the canary aborted. **`just test-integration-android`:** 5 of 5. **`just mic-clients`:** no capture client.
+- **`just run android dev --profile`,** then `just phone notes`: an A4 of its own logged at once. A second one, played while this
+  computer was disconnected, was collected on the way back, and the app went on although `flutter run` had ended.
+- **The drop was `adb disconnect`,** not the phone leaving the Wi-Fi: whether Android 16 turns the switch off then was not tried.
+- **`docs-check`** fails with `FakeEngine` planted back.
+- `just phone pair` was not run: this phone was paired already. `just bench-android` was not run either: it changes nothing it times.

@@ -22,7 +22,16 @@ whether or not a stream is open"), so the owner approves its plan first.
 - **What leans on the repeats:** `verifyEngineContract` and the patrol test for L1 count snapshots while stopped, to prove that nothing
   else comes. `TunerSignal` counts them to notice a stalled microphone, but only while one is open.
 - **A lead, not a decision:** while stopped, publish what changed, then sleep until the next request.
-- **Not measured yet.** Android freezes most cached apps soon after they leave the screen, so the cost may be mostly the paused tuner's.
+- **Measured on the Redmi** (2026-12-25, profile build, dev flavour, over 8 s each, share of one core as `/proc` counts it):
+
+| | Session thread | Dart | Together |
+|---|---|---|---|
+| Paused, on screen | 1.4 %, 54 wakes/s | 5.0 %, 54 wakes/s | about 6 % |
+| In the background, 2 s after leaving | 1.2 %, 53 wakes/s | 4.9 %, 53 wakes/s | about 6 % |
+| In the background, 22 s after | 1.4 %, 54 wakes/s | 4.8 %, 54 wakes/s | about 6 %, and Android had not frozen it |
+
+- **Listening,** the same build spends 40 % in Dart and 15 % in the raster thread, against 18 % in the analysis: the dev panel redraws at
+  30 Hz. `T-032` measures the screen that ships.
 
 ## Acceptance criteria
 
