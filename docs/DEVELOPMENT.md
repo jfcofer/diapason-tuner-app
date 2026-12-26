@@ -150,7 +150,7 @@ them and `lefthook` scans for them, but the check is a safety net, not permissio
 - **`cargo fmt` reformats FRB's generated file**, so `just gen` formats (cargokit is not ours).
   **A `clippy.toml` edit keeps clippy's cache:** `touch` a source file. **Compiling a crate is not
   linking it:** verify on the shipped binary.
-- **HyperOS (the Redmi) wants a tap on every USB install**, even with "USB debugging (Security
+- **HyperOS (the Redmi) wants a tap on every install, over USB or Wi-Fi**, even with "USB debugging (Security
   settings)" on (it is). Unanswered: `INSTALL_FAILED_USER_RESTRICTED`, which the runner names.
 - **Run patrol only through `tools/patrol.sh`:** bare, it edits `~/.bashrc`, hangs on Chrome,
   sends Google Analytics, and fails offline on a pub.dev update check.

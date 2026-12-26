@@ -73,3 +73,5 @@ Decisions: `adr/0045`.
 - **On the old imports** the router test fails, and passes after the move. Material's strings load in English and Spanish.
 - **A `test_api` planted in the lockfile** makes `--enforce-lockfile` fail. `doctor-selftest` breaks each Gradle file in turn.
 - **`just build-android prod`, `check-android-release`, `build-android-tests`:** pass. 50 of 60 MB, 16 KB-aligned, compile and target SDK 36.
+- **`just test-integration-android`:** 5 of 5. HyperOS asks for the install tap over Wi-Fi as it does over USB: unanswered, one run failed
+  with `INSTALL_FAILED_USER_RESTRICTED`, and the runner said so.
