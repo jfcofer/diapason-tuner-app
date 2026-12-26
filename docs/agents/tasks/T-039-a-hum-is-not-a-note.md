@@ -65,3 +65,7 @@ Decision: `adr/0046`.
 - **On the old gate** the four new tests fail: a room, a hum, a loud room told it is unpitched, and the whole chain in a humming room.
 - **The takes:** the same first needle in all twelve. The last needle on the right note is the same frame in eight; D3 and the fifth lose
   0.7 s and E4 0.3 s. In the repeated E2, 47 frames fewer show another octave.
+- **On the Redmi,** over Wi-Fi: `just test-android-device --release` passes, with 0 blocks dropped. The phone's own A4, six runs of 10 s each,
+  alternating: locked in 80 to 100 % of readings with the new gate (100 % in five), and 96 to 100 % with the old (100 % in three).
+- **`just bench-android --runs 1`:** `chain/front`, the gate's place in the callback, 0.11 % of a block (0.13 % before). Not saved.
+- **Not tried on the phone:** a room loud enough to have held the old gate open. Tonight's was at −63 dBFS.
