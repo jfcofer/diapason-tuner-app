@@ -5,7 +5,6 @@ import 'package:core_platform/core_platform.dart';
 import 'package:diapason/app.dart';
 import 'package:diapason/flavor.dart';
 import 'package:feature_tuner/feature_tuner.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,15 +17,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// session thread; opening a stream and asking for the permission are the tuner's (`docs/adr/0036`).
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  FlutterError.onError = (details) {
-    FlutterError.presentError(details);
-    if (kReleaseMode) {
-      // No telemetry (docs/adr/0010). In release the error is presented and nothing leaves the
-      // device; opt-in crash reporting, if it ever ships, hooks in here and nowhere else.
-    }
-  };
-
   runApp(await diapasonRoot());
 }
 
