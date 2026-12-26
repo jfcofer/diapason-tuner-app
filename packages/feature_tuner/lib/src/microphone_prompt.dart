@@ -14,13 +14,18 @@ class MicrophonePrompt extends StatelessWidget {
   /// Where the user's choices go.
   final TunerController controller;
 
+  /// Whether, in [state], there is something to explain rather than only a control.
+  static bool explains(TunerState state) =>
+      !state.listening.consented ||
+      !state.launching && state.permission != MicrophonePermissionStatus.granted;
+
   @override
   Widget build(BuildContext context) {
     final listening = state.listening;
     // Agreed to before, and the permission not read yet: a moment, with nothing to explain in it. Once
     // the user has been asked there is always a way on, even if the system never answers.
     if (listening.consented && state.launching) return const SizedBox.shrink();
-    if (listening.consented && state.permission == MicrophonePermissionStatus.granted) {
+    if (!explains(state)) {
       return FilledButton.tonal(
         key: const Key('tuner.listenToggle'),
         onPressed: listening.wanted ? controller.pause : controller.listen,
@@ -47,14 +52,14 @@ class MicrophonePrompt extends StatelessWidget {
     };
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
           message,
           key: const Key('tuner.micMessage'),
-          textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyLarge,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         FilledButton(key: const Key('tuner.micAction'), onPressed: onPressed, child: Text(action)),
       ],
     );

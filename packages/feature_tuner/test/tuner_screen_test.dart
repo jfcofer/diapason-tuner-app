@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:audio_engine/audio_engine.dart';
 import 'package:core_domain/core_domain.dart';
 import 'package:core_platform/core_platform.dart';
+import 'package:core_ui/core_ui.dart';
 import 'package:feature_tuner/feature_tuner.dart';
-import 'package:feature_tuner/src/note_readout.dart';
+import 'package:feature_tuner/src/note_block.dart';
 import 'package:feature_tuner/testing.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,12 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// The screen over [fakes]: no native library, no platform channel.
 Future<void> pumpScreen(WidgetTester tester, TunerFakes fakes) async {
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: fakes.overrides,
-      child: const MaterialApp(home: TunerScreen()),
-    ),
-  );
+  await tester.pumpWidget(ProviderScope(overrides: fakes.overrides, child: const _App()));
   await tester.pump();
 }
 
@@ -39,6 +35,43 @@ Future<FakeAudioEngine> pumpTuner(
   );
   await pumpScreen(tester, fakes);
   return fakes.engine;
+}
+
+/// The app around the screen, in the app's theme.
+class _App extends StatelessWidget {
+  const new({this.child = const TunerScreen()});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(theme: DiapasonTheme.dark(), home: child);
+}
+
+/// Lets every transition end. A listening string never holds still, so `pumpAndSettle` would not return.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+/// Opens the engine's panel, as the dev flavour has it.
+Future<void> openPanel(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('tuner.diagnostics')));
+  await settle(tester);
+}
+
+StrobeLook lookOn(WidgetTester tester) => tester.widget<StrobeArc>(find.byType(StrobeArc)).look;
+
+/// The note on the screen, such as F#2. Empty while none is shown.
+String noteOn(WidgetTester tester) {
+  final glyph = tester.widgetList<NoteGlyph>(find.byKey(const Key('tuner.note'))).firstOrNull;
+  final shown = tester
+      .widgetList<AnimatedOpacity>(
+        find.ancestor(of: find.byType(NoteGlyph), matching: find.byType(AnimatedOpacity)),
+      )
+      .firstOrNull;
+  if (glyph == null || shown?.opacity == 0) return '';
+  return '${glyph.letter}${glyph.sharp ? '#' : ''}${glyph.octave ?? ''}';
 }
 
 Future<void> tapAndSettle(WidgetTester tester, Key key) async {
@@ -76,6 +109,7 @@ void main() {
         ),
       ),
     );
+    await openPanel(tester);
     expect(find.byKey(const Key('tuner.dspBuild')), findsOneWidget);
     expect(find.text('diapason_dsp 9.9.9'), findsOneWidget);
   });
@@ -98,12 +132,16 @@ void main() {
     expect(engine.current.state, SessionState.running);
     expect(engine.current.inputActive, isTrue);
     expect(find.byKey(const Key('tuner.micMessage')), findsNothing);
+    await openPanel(tester);
     expect(find.textContaining('Microphone: silence'), findsOneWidget);
   });
 
-  testWidgets('a note shows with its cents and what they mean', (tester) async {
+  testWidgets('a note shows in the frame that has it, with its cents and what to do', (
+    tester,
+  ) async {
     final engine = await pumpTuner(tester, permission: FakeMicrophonePermission());
-    expect(textOf(tester, 'tuner.status'), 'Not listening');
+    expect(lookOn(tester), StrobeLook.off);
+    expect(find.byKey(const Key('tuner.status')), findsNothing, reason: 'the prompt is there');
     await tapAndSettle(tester, const Key('tuner.micAction'));
 
     Future<void> hear(TunerReading reading) async {
@@ -114,23 +152,143 @@ void main() {
 
     await hear(reading(960));
     expect(textOf(tester, 'tuner.status'), 'Listening. Play a string.');
-    expect(textOf(tester, 'tuner.cents'), '');
+    expect(noteOn(tester), '');
+    expect(lookOn(tester), StrobeLook.listening);
 
-    await hear(reading(1920, hz: 82, octaveKnown: false));
-    expect(textOf(tester, 'tuner.note'), 'E', reason: 'the octave is not known yet');
-    expect(textOf(tester, 'tuner.cents'), '−8.6 cents');
-    expect(textOf(tester, 'tuner.status'), 'Flat');
+    await hear(const TunerReading(epoch: 1, end: 1920, sampleRate: 48000, playing: true));
+    expect(textOf(tester, 'tuner.status'), 'Finding the note…');
+    expect(lookOn(tester), StrobeLook.struck);
 
-    await hear(reading(2880, hz: 82.4));
-    expect(textOf(tester, 'tuner.note'), 'E2');
+    await hear(reading(2880, hz: 82, octaveKnown: false));
+    expect(noteOn(tester), 'E', reason: 'the octave is not known yet');
+    expect(textOf(tester, 'note.cents'), '−8.6 cents');
+    expect(textOf(tester, 'tuner.status'), 'Flat: tune up');
+    expect(lookOn(tester), StrobeLook.turning);
+
+    await hear(reading(3840, hz: 82.4));
+    expect(noteOn(tester), 'E2');
     expect(textOf(tester, 'tuner.status'), 'In tune');
 
-    await hear(reading(3840, hz: 82.4, locked: true));
+    await hear(reading(4800, hz: 82.4, locked: true));
     expect(textOf(tester, 'tuner.status'), 'In tune, steady');
+    expect(lookOn(tester), StrobeLook.locked);
+
+    await hear(reading(5760, hz: 93.2));
+    expect(noteOn(tester), 'F#2');
+    expect(textOf(tester, 'tuner.status'), 'Sharp: tune down');
 
     await tapAndSettle(tester, const Key('tuner.listenToggle'));
-    expect(textOf(tester, 'tuner.note'), '–', reason: 'no note outlives the microphone');
+    expect(noteOn(tester), '', reason: 'no note outlives the microphone');
+    expect(textOf(tester, 'tuner.status'), 'Not listening');
+    expect(lookOn(tester), StrobeLook.off);
   });
+
+  testWidgets('after a note the strobe waits for another, then the string comes back and rests', (
+    tester,
+  ) async {
+    final engine = await pumpTuner(tester, permission: FakeMicrophonePermission());
+    await tapAndSettle(tester, const Key('tuner.micAction'));
+    Future<StrobeLook> lookAt(double seconds, {double? hz}) async {
+      engine.emitReading(reading((seconds * 48000).round(), hz: hz));
+      await tester.pump();
+      await tester.pump();
+      return lookOn(tester);
+    }
+
+    expect(await lookAt(1, hz: 110), StrobeLook.turning);
+    expect(await lookAt(1.5), StrobeLook.waiting);
+    expect(await lookAt(3.9), StrobeLook.waiting);
+    expect(await lookAt(4.1), StrobeLook.listening);
+    expect(await lookAt(61.5), StrobeLook.resting);
+    await settle(tester);
+    await settle(tester);
+    expect(tester.hasRunningAnimations, isFalse, reason: 'nobody plays: no frame is drawn');
+    expect(await lookAt(62, hz: 110), StrobeLook.turning);
+  });
+
+  testWidgets('a paused tuner draws no frame', (tester) async {
+    await pumpTuner(tester, permission: FakeMicrophonePermission());
+    await tapAndSettle(tester, const Key('tuner.micAction'));
+    await settle(tester);
+    expect(tester.hasRunningAnimations, isTrue);
+    await tapAndSettle(tester, const Key('tuner.listenToggle'));
+    await settle(tester);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('a screen reader hears the note once it has settled, and seldom', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final engine = await pumpTuner(tester, permission: FakeMicrophonePermission());
+    await tapAndSettle(tester, const Key('tuner.micAction'));
+    Future<String> saidAt(double seconds, {double? hz, bool locked = false}) async {
+      engine.emitReading(reading((seconds * 48000).round(), hz: hz, locked: locked));
+      await tester.pump();
+      await tester.pump();
+      final node = tester.getSemantics(find.byKey(const Key('tuner.said')));
+      expect(node, isSemantics(isLiveRegion: true));
+      return node.label;
+    }
+
+    expect(await saidAt(1), 'Listening. Play a string.');
+    expect(await saidAt(1.1, hz: 82), '', reason: 'an attack is still moving');
+    expect(await saidAt(1.6, hz: 82), 'E 2, 9 cents flat');
+    expect(await saidAt(1.8, hz: 82.2), 'E 2, 9 cents flat', reason: 'not a stream of numbers');
+    expect(await saidAt(3.7, hz: 82.2), 'E 2, 4 cents flat');
+    expect(await saidAt(6, hz: 82.41, locked: true), 'E 2, in tune');
+    expect(await saidAt(7), 'Listening. Play a string.');
+    expect(await saidAt(8, hz: 93.2), '');
+    expect(await saidAt(8.5, hz: 93.2), 'F sharp 2, 13 cents sharp');
+    semantics.dispose();
+  });
+
+  for (final (name, size, scale) in const [
+    ('a small phone', Size(320, 568), 1.0),
+    ('a small phone with the largest text', Size(320, 568), 2.0),
+    ('a phone', Size(393, 851), 1.0),
+    ('a phone on its side', Size(851, 393), 1.0),
+    ('a small phone on its side, with the largest text', Size(568, 320), 2.0),
+    ('a tablet', Size(1024, 768), 1.0),
+  ]) {
+    testWidgets('it fits, reads and can be tapped on $name', (tester) async {
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final semantics = tester.ensureSemantics();
+      final engine = await pumpTuner(
+        tester,
+        permission: FakeMicrophonePermission(),
+        diagnostics: false,
+      );
+      Future<void> check() async {
+        await settle(tester);
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      }
+
+      await check();
+      await tester.ensureVisible(find.byKey(const Key('tuner.micAction')));
+      await tapAndSettle(tester, const Key('tuner.micAction'));
+      await check();
+      for (final locked in [false, true]) {
+        engine.emitReading(reading(locked ? 60000 : 48000, hz: 93.2, locked: locked));
+        await check();
+        final letter = tester.getRect(find.byKey(const Key('note.letter')));
+        expect(letter.height, greaterThan(40));
+        expect((Offset.zero & size).contains(letter.bottomRight), isTrue);
+        expect(
+          tester
+              .getRect(find.byKey(const Key('tuner.status')))
+              .overlaps(tester.getRect(find.byKey(const Key('tuner.listenToggle')))),
+          isFalse,
+        );
+      }
+      semantics.dispose();
+    });
+  }
 
   testWidgets('a refusal opens no stream and offers to ask again', (tester) async {
     final permission = FakeMicrophonePermission(onRequest: MicrophonePermissionStatus.denied);
@@ -158,6 +316,7 @@ void main() {
   testWidgets('with diagnostics on, the preset requested and obtained are shown', (tester) async {
     await pumpTuner(tester, permission: FakeMicrophonePermission());
     await tapAndSettle(tester, const Key('tuner.micAction'));
+    await openPanel(tester);
     expect(
       find.text('Preset: voiceRecognition requested, voiceRecognition obtained'),
       findsOneWidget,
@@ -166,6 +325,7 @@ void main() {
 
   testWidgets('with diagnostics on, the callback budget and the buffer are shown', (tester) async {
     final engine = await pumpTuner(tester, permission: FakeMicrophonePermission());
+    await openPanel(tester);
     engine.emit(
       const SessionSnapshot(
         state: SessionState.running,
@@ -180,7 +340,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
+    await settle(tester);
     expect(find.text('Callback: worst 3000 µs, 15.0 % of a burst'), findsOneWidget);
     expect(find.text('Buffer: 1920 of 7680 frames, 512 input frames shed'), findsOneWidget);
   });
@@ -188,10 +348,11 @@ void main() {
   testWidgets('with diagnostics on, what the analysis missed is shown', (tester) async {
     final engine = await pumpTuner(tester, permission: FakeMicrophonePermission());
     await tapAndSettle(tester, const Key('tuner.micAction'));
+    await openPanel(tester);
     expect(find.text('Analysis: running, 0 blocks dropped'), findsOneWidget);
 
     engine.emit(engine.current.copyWith(diagnostics: const StreamDiagnostics(backend: 'fake')));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Analysis: not at this sample rate'), findsOneWidget);
   });
 
@@ -199,10 +360,7 @@ void main() {
     await pumpTuner(tester, permission: FakeMicrophonePermission(), diagnostics: false);
     await tapAndSettle(tester, const Key('tuner.micAction'));
     final shown = tester.widgetList<Text>(find.byType(Text)).map((t) => t.data);
-    expect(
-      shown,
-      unorderedEquals(['Diapason', '–', '', 'Listening. Play a string.', 'Pause listening']),
-    );
+    expect(shown, unorderedEquals(['Listening. Play a string.', 'Pause listening']));
   });
 
   testWidgets('a permanent refusal sends the user to Settings at once, without prompting', (
@@ -246,12 +404,7 @@ void main() {
     final permission = FakeMicrophonePermission(initial: MicrophonePermissionStatus.granted);
     final fakes = TunerFakes(permission: permission, settings: FakeSettingsStore(consent: true));
     // The very first frame, before the permission has been read.
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: fakes.overrides,
-        child: const MaterialApp(home: TunerScreen()),
-      ),
-    );
+    await tester.pumpWidget(ProviderScope(overrides: fakes.overrides, child: const _App()));
     expect(find.byKey(const Key('tuner.micMessage')), findsNothing);
     await tester.pump();
     expect(fakes.engine.current.inputActive, isTrue);
@@ -277,12 +430,12 @@ void main() {
 
     final navigator = tester.state<NavigatorState>(find.byType(Navigator))
       ..push(MaterialPageRoute<void>(builder: (_) => const Text('elsewhere')));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(fakes.engine.current.state, SessionState.stopped);
     expect(fakes.keepAwake.on, isFalse, reason: 'the screen may sleep under another one');
 
     navigator.pop();
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(fakes.engine.current.inputActive, isTrue);
   });
 
@@ -316,11 +469,11 @@ void main() {
       context: tester.element(find.byType(TunerScreen)),
       builder: (_) => const Text('controls'),
     );
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(engine.current.inputActive, isTrue);
 
     Navigator.of(tester.element(find.text('controls'))).pop();
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(engine.current.inputActive, isTrue);
   });
 
@@ -334,8 +487,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: fakes.overrides,
-        child: MaterialApp(
-          home: ValueListenableBuilder<bool>(
+        child: _App(
+          child: ValueListenableBuilder<bool>(
             valueListenable: ticking,
             builder: (_, enabled, child) => TickerMode(enabled: enabled, child: child!),
             child: const TunerScreen(),
@@ -361,6 +514,7 @@ void main() {
   testWidgets('leaving the tuner stops the stream and the tone', (tester) async {
     final engine = await pumpTuner(tester, permission: FakeMicrophonePermission());
     await tapAndSettle(tester, const Key('tuner.micAction'));
+    await openPanel(tester);
     await tapAndSettle(tester, const Key('tuner.testTone'));
     expect(engine.current.toneHz, 440);
 
@@ -402,6 +556,7 @@ void main() {
     final engine = await pumpTuner(tester, permission: permission);
     await tapAndSettle(tester, const Key('tuner.micAction'));
 
+    await openPanel(tester);
     await tapAndSettle(tester, const Key('tuner.testTone'));
     expect(engine.current.state, SessionState.running);
     expect(engine.current.inputActive, isFalse);
@@ -414,6 +569,7 @@ void main() {
 
   testWidgets('faults and route changes are shown, not swallowed', (tester) async {
     final engine = await pumpTuner(tester, permission: FakeMicrophonePermission());
+    await openPanel(tester);
     engine.emit(
       const SessionSnapshot(
         state: SessionState.running,
@@ -423,7 +579,7 @@ void main() {
         diagnostics: StreamDiagnostics(backend: 'fake'),
       ),
     );
-    await tester.pump();
+    await settle(tester);
     expect(find.text('Microphone unavailable: deviceUnavailable'), findsOneWidget);
     expect(find.text('Audio route changed 2×'), findsOneWidget);
   });
@@ -485,12 +641,10 @@ void main() {
     expect(find.byKey(const Key('tuner.retryMic')), findsNothing);
   });
 
-  test('cents carry their sign, and zero has none', () {
-    expect(centsText(null), '');
-    expect(centsText(4.25), '+4.3 cents');
-    expect(centsText(-4.25), '−4.3 cents');
-    expect(centsText(-0.04), '0.0 cents');
-    expect(centsText(49.96), '+50.0 cents');
+  test('the state in words has something for each one', () {
+    expect(stateText(const Heard()), 'Not listening');
+    expect(stateText(const Heard(microphone: Microphone.reopening)), contains('Reconnecting'));
+    expect(stateText(const Heard(microphone: Microphone.unusable)), contains('cannot use'));
   });
 }
 

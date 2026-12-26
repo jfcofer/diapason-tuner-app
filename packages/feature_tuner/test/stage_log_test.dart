@@ -73,4 +73,11 @@ void main() {
     log.frames([frame(100)]);
     expect(lines, isEmpty);
   });
+
+  test('frames are counted by what each thread took, notes or not', () {
+    log.frames([for (var i = 0; i < StageLog.framesPerLine; i++) frame(i * 16)]);
+    expect(lines, ['frames: build 1.0 / 1.0 / 1.0 ms (600); raster 2.0 / 2.0 / 2.0 ms (600)']);
+    log.frames([frame(0)]);
+    expect(lines, hasLength(1));
+  });
 }

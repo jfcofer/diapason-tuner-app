@@ -29,6 +29,8 @@ void main() {
 
     // The router's initial location is the tuner, and the value it shows came from the engine.
     expect(find.byType(TunerScreen), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tuner.diagnostics')));
+    await tester.pumpAndSettle();
     expect(find.text('diapason_dsp 0.1.0'), findsOneWidget);
   });
 
