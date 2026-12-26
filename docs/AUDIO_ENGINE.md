@@ -69,7 +69,7 @@ to 2.9 s each). From the callback that delivered a reading's newest sample to th
 - **The ledger is short by up to 5 ms here at the 99th percentile:** it has no line for the analysis's own time, and a frame takes longer
   than one vsync. With the measured 99th percentiles in place of those lines, High comes to 78 ms and Mid to 107 ms, both within
   their targets. Low was not played.
-- **A frame now and then takes 40 to 45 ms,** in the dev flavour, whose panel rebuilds 30 times a second. `T-032` measures frame times.
+- **On the real screen** (`T-033a`, 2026-12-25, the panel at 120 Hz) the second row is 8.8–9.6 / 14.0–15.2 / 15.2–17.0 ms, on five notes.
 - **The chain, on real plucks** (`T-031`, 2026-12-25): the owner's takes through the Redmi's microphone, replayed on the host, 20 plucks. The
   pluck is where the level rises 12 dB, to 5 ms. The needle first shows the right letter after 20 to 48 ms: low E 25–40, A2 25, D3 20, G3 22,
   B3 48, E4 25. It can blank for a frame or a few after that, in the first 0.1 s. A low E's octave is known after 145 to 250 ms, where it is.

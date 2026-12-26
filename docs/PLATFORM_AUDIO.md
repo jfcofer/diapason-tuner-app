@@ -178,8 +178,8 @@ its shell branch goes offstage; a dialog, a menu or a bottom sheet over it does 
 
 | ID | Event | Tuner | Metronome | Tuner verified by |
 |---|---|---|---|---|
-| L1 | App backgrounded | Stop, release mic | Continue (FGS / background audio) | patrol: Redmi 23117RA68G, Android 16 (HyperOS), 2026-12-24 |
-| L2 | App foregrounded | Listen again, unless paused in this run | Continue | patrol: Redmi 23117RA68G, Android 16 (HyperOS), 2026-12-24 |
+| L1 | App backgrounded | Stop, release mic | Continue (FGS / background audio) | patrol: Redmi 23117RA68G, Android 16 (HyperOS), 2026-12-25 |
+| L2 | App foregrounded | Listen again, unless paused in this run | Continue | patrol: Redmi 23117RA68G, Android 16 (HyperOS), 2026-12-25 |
 | L3 | Phone call begins | Stop | Pause, remember | open: T-002d |
 | L4 | Call ends | Resume if it was active | Resume if it was playing | open: T-002d |
 | L5 | Headphones unplugged | Continue (route change) | Pause | manual: Redmi 23117RA68G, Android 16 (HyperOS), 2026-10-22 |
@@ -188,7 +188,7 @@ its shell branch goes offstage; a dialog, a menu or a bottom sheet over it does 
 | L8 | Screen locked | Stop | Continue, show lock-screen controls | manual: Redmi 23117RA68G, Android 16 (HyperOS), 2026-12-24 |
 | L9 | Low-power mode | Reduce update rate to 20 Hz | Unaffected | deferred: M3 |
 | L10 | Another app takes exclusive audio | Stop with a clear message | Pause | open: T-002d |
-| L11 | User leaves the screen | Stop; returning listens again, unless paused in this run (`adr/0036`) | Decided in M4 | patrol: Redmi 23117RA68G, Android 16 (HyperOS), 2026-12-24 |
+| L11 | User leaves the screen | Stop; returning listens again, unless paused in this run (`adr/0036`) | Decided in M4 | patrol: Redmi 23117RA68G, Android 16 (HyperOS), 2026-12-25 |
 
 ## 6. Battery and thermals
 
