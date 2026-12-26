@@ -9,6 +9,10 @@ const int a4Note = 69;
 /// (`docs/PRODUCT_SPEC.md` §2). The engine's lock starts from the same.
 const double defaultToleranceCents = 3;
 
+/// How far past the middle between two notes a string must go before a display changes from one to the
+/// other, in cents. Without it, a string left there would show both in turn.
+const double noteMarginCents = 8;
+
 /// How far below a tie, in semitones, a frequency still goes to the upper note.
 ///
 /// Exactly between two semitones, the logarithms of Dart and Rust can differ in their last bit and
@@ -42,7 +46,8 @@ final class NearestNote {
   /// The note shown, on the MIDI scale: the sounding note plus the transposition.
   final int number;
 
-  /// How far the frequency is from the sounding note, from -50 up to, but not including, +50.
+  /// How far the frequency is from the sounding note, from -50 up to, but not including, +50, or up to
+  /// [noteMarginCents] past either for a note that was kept.
   ///
   /// Sharp is positive. A transposition does not change it.
   final double cents;
@@ -69,13 +74,27 @@ final class NearestNote {
 /// The note [frequencyHz] is nearest under a reference [a4Hz], shown with [transposition] semitones
 /// added.
 ///
-/// A tie goes to the upper note. Null unless both frequencies are positive and finite, as there is
+/// A tie goes to the upper note. A display passes the [NearestNote.number] it shows as [keep], and gets
+/// that note back until the frequency is [noteMarginCents] nearer to another. Null unless both frequencies are positive and finite, as there is
 /// no note to name.
-NearestNote? nearestNote(double frequencyHz, {double a4Hz = 440, int transposition = 0}) {
+NearestNote? nearestNote(
+  double frequencyHz, {
+  double a4Hz = 440,
+  int transposition = 0,
+  int? keep,
+}) {
   if (!frequencyHz.isFinite || !a4Hz.isFinite || frequencyHz <= 0 || a4Hz <= 0) {
     return null;
   }
   final semitones = a4Note + 12 * (math.log(frequencyHz / a4Hz) / math.ln2);
-  final sounding = (semitones + 0.5 + _tieSemitones).floor();
+  final kept = keep == null ? null : keep - transposition;
+  final sounding = kept != null && 100 * (semitones - kept).abs() < 50 + noteMarginCents
+      ? kept
+      : (semitones + 0.5 + _tieSemitones).floor();
   return NearestNote(number: sounding + transposition, cents: 100 * (semitones - sounding));
 }
+
+/// The frequency of the note [number], shown with [transposition] semitones added, under a reference
+/// [a4Hz]: what a string is tuned to.
+double noteHz(int number, {double a4Hz = 440, int transposition = 0}) =>
+    a4Hz * math.pow(2, (number - transposition - a4Note) / 12);
