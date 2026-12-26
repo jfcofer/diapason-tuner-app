@@ -142,7 +142,7 @@ impl GateState {
 /// buffer is allocated by [`NoiseGate::new`]; processing is allocation-free and panic-free.
 ///
 /// A room louder than the minimum threshold opens the gate, and on its own the gate cannot tell
-/// that room from a note. The analysis side can: when it has found no clear pitch
+/// that room from a note. The analysis side can: when it has shown no pitch
 /// for [`crate::chain::UNPITCHED_SECONDS`] it says so ([`NoiseGate::set_unpitched`]), and the
 /// floor then learns while the gate is open, so the threshold rises over the room and the gate
 /// closes (`docs/PRODUCT_SPEC.md` §2: ambient noise raises the gate). A held note keeps a clear
@@ -274,7 +274,7 @@ impl NoiseGate {
         to_f32(self.open_threshold())
     }
 
-    /// Whether the analysis has found no clear pitch for a while with the gate open: if so, the
+    /// Whether the analysis has shown no pitch for a while with the gate open: if so, the
     /// open gate is taken to be noise, and the floor learns from it too.
     pub fn set_unpitched(&mut self, unpitched: bool) {
         self.unpitched = unpitched;

@@ -33,7 +33,7 @@ use crate::range::{
 };
 use crate::smooth::Needle;
 
-/// Seconds the gate may stay open without a clear pitch before the analysis calls it noise and
+/// Seconds the gate may stay open with no pitch shown before the analysis calls it noise and
 /// the gate's floor learns from it ([`NoiseGate::set_unpitched`]). Long enough that a note's
 /// attack, or a scan through the ranges (at most 150 ms per range), never counts; as long as the
 /// floor's own memory, so the room is learned on the same time scale it is forgotten.
@@ -290,7 +290,7 @@ pub struct Analysis {
     /// The end of the block the gate last opened in, from closed or from its hold: no earlier than
     /// an onset ([`GateState::Holding`] takes nothing new to be played).
     opened_at: u64,
-    /// The position of the latest clear estimate, or of the latest closed-gate block.
+    /// The position of the latest frame that showed a pitch, or of the latest closed-gate block.
     pitched_at: u64,
     unpitched_after: u64,
 }
@@ -385,7 +385,7 @@ impl Analysis {
         self.position
     }
 
-    /// Whether the gate has been open for [`UNPITCHED_SECONDS`] with no clear estimate: the open
+    /// Whether the gate has been open for [`UNPITCHED_SECONDS`] with no pitch shown: the open
     /// gate is hearing noise. The engine hands this to [`Front::set_unpitched`].
     #[must_use]
     pub fn unpitched(&self) -> bool {
@@ -433,7 +433,6 @@ impl Analysis {
         let index = slot(range);
         let window = self.frames.get(index)?.window();
         let pick = self.detectors.get_mut(index)?.analyze(window, rate)?;
-        self.pitched_at = self.position;
         Some(self.fundamental(range, pick))
     }
 
@@ -570,6 +569,11 @@ impl Analysis {
                 && self.guard.is_anchor_note(e.frequency_hz)
             {
                 self.confident = Some(shown);
+            }
+            // Only what is shown is a pitch. `Mpm` finds one in noise now and then, and so does the chord
+            // test: counted, either would keep a room from ever being unpitched (`docs/adr/0046`).
+            if display.is_some() {
+                self.pitched_at = self.position;
             }
             // While two strings ring the octave is not decided: a held frame shows the letter and the
             // cents of the note held, not its octave (a low E under the E4 it is a quarter of).
