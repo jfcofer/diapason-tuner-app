@@ -17,3 +17,18 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+
+flutter:
+  shaders:
+    - packages/core_ui/shaders/strobe.frag
+  # Bundled, never fetched: the app makes no network request (docs/adr/0010). Both are OFL.
+  fonts:
+    - family: InstrumentSerif
+      fonts:
+        - asset: packages/core_ui/fonts/instrument_serif/InstrumentSerif-Regular.ttf
+    - family: InstrumentSans
+      fonts:
+        - asset: packages/core_ui/fonts/instrument_sans/InstrumentSans-Variable.ttf
+  assets:
+    - packages/core_ui/fonts/instrument_serif/OFL.txt
+    - packages/core_ui/fonts/instrument_sans/OFL.txt

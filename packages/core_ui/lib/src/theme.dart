@@ -1,23 +1,46 @@
+import 'package:core_ui/src/tokens.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Diapason's Material theme.
-///
-/// Deliberately thin in `T-001`: the scaffold task explicitly ships no design tokens, so this is
-/// stock Material 3 with a seed colour and nothing else. Replacing it with the real token set is
-/// milestone M3's job (`T-033`), and doing it early would mean rebuilding it around whatever the
-/// engine turns out to be able to provide.
+/// Diapason's theme: Material 3, coloured and set in the app's own tokens.
 abstract final class DiapasonTheme {
-  /// Seed colour for both brightness variants until real tokens exist.
-  static const Color _seed = Color(0xFF2E7D6F);
-
   /// The light theme.
   static ThemeData light() => _build(Brightness.light);
 
   /// The dark theme.
   static ThemeData dark() => _build(Brightness.dark);
 
-  static ThemeData _build(Brightness brightness) => ThemeData(
-    colorScheme: ColorScheme.fromSeed(seedColor: _seed, brightness: brightness),
-    useMaterial3: true,
-  );
+  static ThemeData _build(Brightness brightness) {
+    final colors = DiapasonColors.of(brightness);
+    final scheme = ColorScheme.fromSeed(seedColor: colors.brass, brightness: brightness).copyWith(
+      surface: colors.surface,
+      onSurface: colors.ink,
+      onSurfaceVariant: colors.inkMuted,
+      surfaceContainerLow: colors.surfaceRaised,
+      primary: colors.brass,
+      onPrimary: colors.surface,
+      secondaryContainer: colors.track,
+      onSecondaryContainer: colors.ink,
+      outlineVariant: colors.track,
+    );
+    return ThemeData(
+      colorScheme: scheme,
+      scaffoldBackgroundColor: colors.surface,
+      fontFamily: DiapasonFonts.text,
+      package: DiapasonFonts.package,
+      extensions: [colors],
+    );
+  }
 }
+
+/// Puts the bundled faces' licences in the app's licence page, as the OFL asks. Call it once, at start.
+void addFontLicenses() => LicenseRegistry.addLicense(() async* {
+  for (final (name, folder) in const [
+    ('Instrument Serif', 'instrument_serif'),
+    ('Instrument Sans', 'instrument_sans'),
+  ]) {
+    final text = await rootBundle.loadString('packages/core_ui/fonts/$folder/OFL.txt');
+    yield LicenseEntryWithLineBreaks([name], text);
+  }
+});
