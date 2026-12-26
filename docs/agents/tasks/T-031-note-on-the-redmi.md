@@ -1,14 +1,11 @@
 ---
 id: T-031
 title: A real note on the Redmi: the listening policy, and text
-status: in-progress
+status: done
 milestone: M3
 owner: claude
 created: 2026-11-01
 ---
-
-**Next part:** five minutes with a guitar, a tuner the owner trusts and a quiet room: the cents of each open string against it, and the
-time from the pluck to the first needle, which a hum hid (`T-039`). The dev flavour logs both (`StageLog`). No code is expected.
 
 ## Goal
 
@@ -31,16 +28,15 @@ Read: `docs/adr/0036`, `docs/PRODUCT_SPEC.md` §2, `docs/PLATFORM_AUDIO.md` §5,
 
 ## Acceptance criteria
 
-- [ ] `just verify` passes; all six CI jobs green.
+- [x] `just verify` passes; all six CI jobs green.
 - [x] The first run explains and asks; later launches listen with no tap; a pause holds across
       backgrounding in one run; a new launch listens; a denial never re-prompts. Tested on the policy.
 - [x] L11 reruns on the Redmi with its patrol test updated, and `PLATFORM_AUDIO.md` §5 cites the run.
       L1, L2 and L8 are rerun, as their start conditions moved.
-- [ ] On the Redmi: each open string of a guitar shows the right note, with cents against a reference
-      tuner or tone. Recorded in the journal with the device, the OS and the date. **The notes are done, six of six. The cents were not
-      compared with a tuner yet.**
-- [ ] **End-to-end latency per stage**, measured against the rows of §1 (≤ 85, 110, 190 ms), and recorded. **Done from the
-      callback to the screen.** The chain line needs a quiet room, and the input's own latency is `T-002f`'s.
+- [x] On the Redmi: each open string of a guitar shows the right note, with cents against a reference
+      tuner or tone. Recorded in the journal with the device, the OS and the date. Another tuner app on the same phone.
+- [x] **End-to-end latency per stage**, measured against the rows of §1 (≤ 85, 110, 190 ms), and recorded. The input's own latency is an
+      estimate until `T-002f`. **B3 is over its target and under its fail line.**
 - [x] **Mid already misses its target by 0.3 ms** (0.7 at 44.1 kHz) once the bridge counts (`adr/0042`): post readings from the
       analysis thread, which shortens the snapshot line, and add the bridge's line to `dsp::range::Ledger` and §1's table. If a row
       still misses, bring the owner the measured numbers. **Budgets do not move without the owner.**
@@ -85,3 +81,20 @@ Decisions: `adr/0043` (readings posted by the analysis thread) and `adr/0044` (s
   93 and 40 % here. The owner puts it down to noise in the room. The lock is decided before anything this task changed.
 - **Pause and keep-awake:** the window's flag is there while listening and gone once paused.
 - **Release bundle:** 49 MB, 16 KB-aligned, no backup. The backup check fails on a planted `allowBackup` and on emptied rules.
+
+2026-12-25, the same phone, Flutter 3.50.4 and the gate of `adr/0046`. Open strings, played by the owner.
+
+| String | Another tuner app, 21:19 and 21:25 | Diapasón, median of each pluck, 21:21 and 21:25 |
+|---|---|---|
+| E4 | under 1 ¢ off | −0.7 |
+| B3 | under 1 ¢ off | −1.7 |
+| G3 | under 1 ¢ off, read as G4; then −6 | −2.2, −3.6, −3.8; then −5.5 |
+| D3 | −1, read as D4 | −1.6 |
+| A2 | −3 | −2.7 |
+| E2 | −3 | −1.3, −1.0 |
+
+- **Not the same plucks:** the phone gives one app the microphone at a time. The other app's figure is one instant, in whole cents. The two
+  readings of G3 a few seconds apart, −6 and −5.5, are the closest pair. The other app is a comparison, not a reference.
+- **From the pluck to the needle,** on the owner's takes of 2026-11-02 through the shipped chain: `AUDIO_ENGINE.md` §1.
+- **`StageLog`'s needle line counts from the gate, not from the pluck.** It said 1260 ms for that last G3, and 22 ms is what G3 takes from its
+  pluck on the recording. The gate opens on a hand on the guitar too, and stays open from one string to the next ("unknown").

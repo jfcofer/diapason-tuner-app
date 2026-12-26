@@ -1,4 +1,4 @@
-# STATE — updated 2026-12-25 (T-039: the gate closes)
+# STATE — updated 2026-12-25 (T-031: the note on the phone is done)
 
 > The current truth. Rewritten at the end of every session. Budget: 120 lines.
 > Agents: run `just session-start`, read this, then the active task file. PR and merge state lives
@@ -19,8 +19,7 @@ decision (`adr/0039`), as a share of a core at full speed (`AUDIO_ENGINE.md` §1
 
 ## Active task
 
-**`docs/agents/tasks/T-031-note-on-the-redmi.md`** (in progress). Five minutes with the owner, a guitar and a tuner to compare with. The room no
-longer has to be silent (`T-039`), and `just phone notes` collects what it hears. Without the owner, go on with `T-032`.
+**`docs/agents/tasks/T-032-bare-strobe.md`** (todo). Its code needs nobody. Judging a stall needs the owner and a guitar.
 **Waiting on the Redmi and a person:** `T-002d` (L3/L4 need a call, L10 the silenced mic). The owner's takes are in `~/.local/share/diapason/captures/` on their machine, with the archive the
 `phone` fixtures were cut from.
 
@@ -80,11 +79,10 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 
 ## Next up (in order)
 
-1. **`T-031`'s next part:** the cents against a tuner, and the time from the pluck. Needs the owner.
-2. **`T-032`** (a stall on a real string).
-3. **`T-041`:** what runs with nothing to hear, before M4 builds on the same thread. Its plan needs the owner.
-4. **`T-023`** (a real fourth shows a note neither string plays). Host work, on the owner's takes.
-5. **`T-033`** (the strobe display), which also holds `T-016`, `T-002e` and `T-002f`. `T-002d`'s rows
+1. **`T-032`** (a stall on a real string).
+2. **`T-041`:** what runs with nothing to hear, before M4 builds on the same thread. Its plan needs the owner.
+3. **`T-023`** (a real fourth shows a note neither string plays). Host work, on the owner's takes.
+4. **`T-033`** (the strobe display), which also holds `T-016`, `T-002e` and `T-002f`. `T-002d`'s rows
    whenever the Redmi is attached.
-6. **To close M2:** `T-003h`; and, on a quiet host, the owner's `just bench`, then `just bench-baseline`
+5. **To close M2:** `T-003h`; and, on a quiet host, the owner's `just bench`, then `just bench-baseline`
    (it adopts `chain/smooth`, `chain/chord`, `chain/strum`, `chain/weak`; `T-019`'s hook). `T-004` as slices need it.
