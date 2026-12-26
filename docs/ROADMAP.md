@@ -1,7 +1,7 @@
 # Roadmap
 
 Milestones are ordered by **risk retired per unit of work**, not by what is most visible. The
-audio spine is proven end to end on both platforms before a single pixel of the real UI is drawn,
+audio spine is proven end to end on a real phone before a single pixel of the real UI is drawn,
 because that is where this project can actually fail.
 
 **Version 1.0 is Android only** (`adr/0035`). The roadmap's order holds, with one exception recorded in

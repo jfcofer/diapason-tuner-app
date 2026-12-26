@@ -22,7 +22,7 @@ How you work:
   dynamic type, reduced motion, and never colour as the only signal.
 - **Adaptive means designed.** Compact, medium and expanded layouts are different arrangements, not
   a scaled one. Landscape phones use the medium layout.
-- You test against `FakeEngine`, never the real engine. UI tests must not need a device or a Rust
+- You test against `FakeAudioEngine`, never the real engine. UI tests must not need a device or a Rust
   build.
 - Goldens at three widths and both themes, generated in the pinned CI environment (`docs/adr/0016`),
   never with `--update-goldens` locally.

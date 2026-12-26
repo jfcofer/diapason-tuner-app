@@ -324,6 +324,8 @@ printf '\n%sPaths in docs%s\n' "$BOLD" "$OFF"
 # a BOOTSTRAP.md that did not exist while this script passed (T-025). The root README was left out,
 # and went on saying that no code existed (T-031). A path counts if git knows it,
 # so a clean clone and a built tree agree. `adr/0028` is shorthand for its file.
+# What an agent is told is a living doc too: one was told to test against a fake that never existed (T-040).
+agent_files=(.claude/agents/*.md .agents/skills/*/SKILL.md)
 # What may be named before it exists. An entry that comes to exist fails below, so the list shrinks.
 planned_paths=(
     GEMINI.md                  # Gemini CLI's default file name, which we do not use (T-015)
@@ -372,7 +374,8 @@ fi
 rm -f "$planted"
 stalepaths=0
 for doc in README.md docs/*.md AGENTS.md CLAUDE.md tools/README.md docs/agents/STATE.md docs/agents/CONTEXT_SYSTEM.md \
-    docs/agents/GLOSSARY.md docs/adr/README.md docs/agents/tasks/README.md docs/agents/journal/README.md; do
+    docs/agents/GLOSSARY.md docs/adr/README.md docs/agents/tasks/README.md docs/agents/journal/README.md \
+    "${agent_files[@]}"; do
     while read -r name; do
         [[ -z "$name" ]] && continue
         fail "$doc names $name, which does not exist" \
@@ -409,23 +412,24 @@ printf '\n%sCode names in docs%s\n' "$BOLD" "$OFF"
 # A doc that names a constant or a `Type::member` the code no longer has describes code that is
 # gone: d009555 dropped NEW_NOTE_CLARITY while AUDIO_ENGINE.md and ADR 0029 still set it (T-015).
 # Living docs only: ADRs and the journal record the past by design, and PLATFORM_AUDIO.md names
-# platform APIs (Android permissions, AAudio constants) that are not ours to define.
+# platform APIs (Android permissions, AAudio constants) that are not ours to define. A plain type name may
+# be Flutter's, or a widget still to be built, except a fake: those are always ours.
 tick=$'\x60'
-code_name="${tick}\\K([A-Z][A-Z0-9]*_[A-Z0-9_]+|[A-Z][A-Za-z0-9]*::[A-Za-z_][A-Za-z0-9_]*)(?=[${tick}(])"
-sample="needs ${tick}AFTER_NOTE_CLARITY${tick}, ${tick}Observation::Holding${tick}."
+code_name="${tick}\\K([A-Z][A-Z0-9]*_[A-Z0-9_]+|Fake[A-Z][A-Za-z0-9]+|[A-Z][A-Za-z0-9]*::[A-Za-z_][A-Za-z0-9_]*)(?=[${tick}(])"
+sample="needs ${tick}AFTER_NOTE_CLARITY${tick}, ${tick}Observation::Holding${tick}, ${tick}FakeThing${tick}."
 if [[ "$(grep -oP "$code_name" <<<"$sample")" \
-    != $'AFTER_NOTE_CLARITY\nObservation::Holding' ]]; then
+    != $'AFTER_NOTE_CLARITY\nObservation::Holding\nFakeThing' ]]; then
     fail "the code-name pattern no longer extracts names" "Fix code_name in tools/docs-check.sh."
 fi
 stale=0
-for doc in docs/*.md docs/agents/STATE.md; do
+for doc in docs/*.md docs/agents/STATE.md "${agent_files[@]}"; do
     [[ "$doc" == docs/PLATFORM_AUDIO.md ]] && continue
     while read -r name; do
         [[ -z "$name" ]] && continue
-        # Each part of `Type::member` must exist as a word outside docs/. Exit 1 is "absent";
+        # Each part of `Type::member` must exist as a word outside the docs. Exit 1 is "absent";
         # anything above it means the scan never ran, which must not read as a pass.
         for part in ${name//::/ }; do
-            git grep --untracked -qw -e "$part" -- . ':!docs'
+            git grep --untracked -qw -e "$part" -- . ':!docs' ':!*.md'
             rc=$?
             if [[ $rc -eq 1 ]]; then
                 fail "$doc names ${tick}$name${tick}, which no code defines" \
@@ -438,7 +442,7 @@ for doc in docs/*.md docs/agents/STATE.md; do
         done
     done < <(grep -oP "$code_name" "$doc" | sort -u)
 done
-[[ $stale -eq 0 ]] && ok "every constant and Type::member a living doc names exists in the code"
+[[ $stale -eq 0 ]] && ok "every constant, fake and Type::member a living doc names exists in the code"
 
 # ── STATE is a snapshot, and agrees with itself (AGENTS.md §2, T-034) ─────────
 # A PR number in STATE goes stale the moment anything merges, and session-start reads them live. An
