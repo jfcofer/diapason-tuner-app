@@ -16,7 +16,14 @@ import 'package:flutter/widgets.dart';
 /// It is only a picture: say what it shows in the semantics of [child].
 class StrobeArc extends StatefulWidget {
   /// Creates the string, doing what [look] says and showing what [feed] measures.
-  const new({required this.look, required this.feed, this.child, this.below = 0, super.key});
+  const new({
+    required this.look,
+    required this.feed,
+    this.child,
+    this.below = 0,
+    this.foot = 0,
+    super.key,
+  });
 
   /// What the string is doing.
   final StrobeLook look;
@@ -29,6 +36,10 @@ class StrobeArc extends StatefulWidget {
 
   /// The room [child] needs under its note.
   final double below;
+
+  /// The height at the bottom that the straight string leaves clear, for a control in the middle of it. At 0 it
+  /// runs off the edge.
+  final double foot;
 
   /// Loads the shader, once for the whole app. Await it before the first frame, or the string joins a few
   /// frames late.
@@ -77,7 +88,7 @@ class _StrobeArcState extends State<StrobeArc> with SingleTickerProviderStateMix
   void didUpdateWidget(StrobeArc old) {
     super.didUpdateWidget(old);
     _motion.look = widget.look;
-    if (old.feed != widget.feed) _repaint();
+    if (old.feed != widget.feed || old.foot != widget.foot) _repaint();
     _wake();
   }
 
@@ -91,6 +102,7 @@ class _StrobeArcState extends State<StrobeArc> with SingleTickerProviderStateMix
       motion: _motion,
       feed: widget.feed,
       colors: context.colors,
+      foot: widget.foot,
       repaint: _frames,
     );
     _wake();
