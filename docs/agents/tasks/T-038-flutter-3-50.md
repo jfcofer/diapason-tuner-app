@@ -1,9 +1,9 @@
 ---
 id: T-038
 title: Move the toolchain to Flutter 3.50 and Dart 3.14
-status: todo
+status: done
 milestone: M2
-owner: unassigned
+owner: claude
 created: 2026-12-24
 ---
 
@@ -42,13 +42,13 @@ Read: `docs/adr/0011`, `docs/adr/0035` (what happens if a Flutter bump forces Sw
 
 ## Acceptance criteria
 
-- [ ] `just verify` passes; all six CI jobs green, `build-ios` included or handled as `adr/0035` says.
-- [ ] An ADR records the new pins and what the bump forced.
-- [ ] The `very_good_analysis` and `build_runner` ignores are gone from `.github/dependabot.yml`, and the new lints are met,
+- [x] `just verify` passes; all six CI jobs green, `build-ios` included or handled as `adr/0035` says.
+- [x] An ADR records the new pins and what the bump forced.
+- [x] The `very_good_analysis` and `build_runner` ignores are gone from `.github/dependabot.yml`, and the new lints are met,
       not suppressed.
-- [ ] CI fails when `just deps` changes `pubspec.lock`. Not before: today it would turn every Dart Dependabot PR red.
-- [ ] `minSdk`, `targetSdk` and `compileSdk` are unchanged, or are their own task.
-- [ ] The app starts on the Redmi and `just test-integration-android` passes there.
+- [x] CI fails when `just deps` would change `pubspec.lock`.
+- [x] `minSdk`, `targetSdk` and `compileSdk` are unchanged, or are their own task.
+- [x] The app starts on the Redmi and `just test-integration-android` passes there.
 
 ## Out of scope
 
@@ -56,4 +56,20 @@ Rust, NDK and Java pins. `permission_handler` 13 (`T-018`). SwiftPM (`T-017`).
 
 ## Implementation notes
 
+Decisions: `adr/0045`.
+
+- **go_router's mismatch was live, not a risk:** on `main` the new router test got a `NoTransitionPage`.
+- **melos and patrol moved too.** melos had to: 8.5.0 crashes under Dart 3.14. They share the toolchain's commit, not one each as planned.
+- **`check-deps` would have let `core_domain` import `material_ui`,** since it knew only the SDK's paths. It is planted in its self-check now.
+- **The six updates of the open `dart-minor` PR** came in here.
+- **Found on the way:** adb 37.0.1 lost a phone that was still there and announcing itself. `tools/android-device.sh` remembers where it
+  last answered (after `T-040`). `just build-android-tests` ran on the machine's JDK 25, not on the pinned 21.
+- Warnings left, none of them ours to fix here: AGP's old variant API (cargokit), and patrol's Kotlin plugin.
+
 ## Verification performed
+
+2026-12-25, Fedora 45 and the Redmi 23117RA68G, Android 16 (HyperOS), over Wi-Fi.
+
+- **On the old imports** the router test fails, and passes after the move. Material's strings load in English and Spanish.
+- **A `test_api` planted in the lockfile** makes `--enforce-lockfile` fail. `doctor-selftest` breaks each Gradle file in turn.
+- **`just build-android prod`, `check-android-release`, `build-android-tests`:** pass. 50 of 60 MB, 16 KB-aligned, compile and target SDK 36.

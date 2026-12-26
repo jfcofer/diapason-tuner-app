@@ -1,4 +1,4 @@
-# STATE — updated 2026-12-25 (T-040: the phone across the room)
+# STATE — updated 2026-12-25 (T-038: Flutter 3.50)
 
 > The current truth. Rewritten at the end of every session. Budget: 120 lines.
 > Agents: run `just session-start`, read this, then the active task file. PR and merge state lives
@@ -19,7 +19,7 @@ decision (`adr/0039`), as a share of a core at full speed (`AUDIO_ENGINE.md` §1
 
 ## Active task
 
-**`docs/agents/tasks/T-038-flutter-3-50.md`** (todo), then `T-039`. The owner approved the plan of both on 2026-12-25; each task file has it.
+**`docs/agents/tasks/T-039-a-hum-is-not-a-note.md`** (todo). The owner approved its plan on 2026-12-25; the task file has it.
 **Waiting on the owner:** `T-031` (in progress). Its code is done, and what is left takes five minutes, a guitar, a tuner to compare with
 and a quiet room.
 **Waiting on the Redmi and a person:** `T-002d` (L3/L4 need a call, L10 the silenced mic). The owner's takes are in `~/.local/share/diapason/captures/` on their machine, with the archive the
@@ -62,7 +62,6 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
   ceilings in `adr/0033` and `0034`, all accepted by the owner.
 - **A room that hums shows as a note,** and keeps the screen on. From about −55 dBFS the gate, once opened, does not close (`T-039`).
 - **The session wakes 30 times a second with no stream open** (`T-041`).
-- **Pages take go_router's fallback,** without a Material transition, until `T-038` moves the app to `material_ui`.
 - **Latency:** every range is within its target on the ledger, and so are High and Mid with what the phone measured (§1). The input's own
   20 ms is an estimate until `T-002f`. **The host bench baseline predates
   `T-020`:** newer `chain/*` benches are reported, not gated (Next up). The Redmi's is current.
@@ -82,10 +81,9 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 
 ## Next up (in order)
 
-1. **`T-038`:** Flutter 3.50.4 and Dart 3.14.4, before any more UI. Two Dependabot updates are held for it, and **the open
-   `dart-minor` PR must wait for it too,** though it is green: it moves `pubspec.lock` past the pinned Flutter.
-2. **`T-039`:** the gate closes when nobody plays. After it, `T-031`'s next part needs a less quiet room.
-3. **`T-032`** (a stall on a real string).
+1. **`T-039`:** the gate closes when nobody plays. After it, `T-031`'s next part needs a less quiet room.
+2. **`T-032`** (a stall on a real string).
+3. **`T-041`:** what runs with nothing to hear, before M4 builds on the same thread. Its plan needs the owner.
 4. **`T-023`** (a real fourth shows a note neither string plays). Host work, on the owner's takes.
 5. **`T-033`** (the strobe display), which also holds `T-016`, `T-002e` and `T-002f`. `T-002d`'s rows
    whenever the Redmi is attached.
