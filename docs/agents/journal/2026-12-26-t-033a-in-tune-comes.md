@@ -8,7 +8,11 @@
 - Whole cents, which do not flicker between two.
 - `tests/recorded.rs` tunes every plucked fixture to its own pitch and holds the lock to floors. `TESTING.md` now asks for recordings wherever something judges a note.
 
+- The screen bridges the needle's blanks of up to 150 ms all through a note.
+
 ## Tried and abandoned
+- **Bridging only an attack's blanks** (2026-12-25), to be strict about never showing an old note. The log of the owner's own playing showed a ringing G3 cut
+  into pieces of 0.4 s. Read the phone's log after a person plays: it had the answer.
 - **A grace of 60 ms for stray frames in the lock:** any good frame renews it, so a string 6 ¢ off locked on 17 of 18 tries.
 - **An exit 1.5 ¢ past the tolerance with the median:** fewer false locks on one fixture, but 2.6 drops a note on the owner's takes instead of 0.7.
 - **Easing the strobe to a stop once locked:** proposed, and turned down by the owner.

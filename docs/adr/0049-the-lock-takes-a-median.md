@@ -38,7 +38,9 @@ Share of the time a note is shown for which it is locked:
   the exit. With an exit of 1.5 ¢ that is 24 %, but on the owner's nine takes a note then drops its lock 2.6 times instead of 0.7, and the screen
   flickers. The cents and the strobe go on showing the 6 ¢.
 - A stray half of the frames can no longer stop a lock, and a real change of pitch takes about 125 ms to end one.
-- The word on the screen (`Intonation`) takes the same exit.
+- The word on the screen (`Intonation`) takes the same exit, and the screen bridges the needle's blanks of up to 150 ms. The owner's notes have 7 to 15
+  of them each, and the first version cut a ringing G3 into pieces of 0.4 s. That covers 81 of 87. Another note shows at once, but until it does the
+  old one stands in for it, for under 0.1 s on most.
 - `lock` now keeps 128 frames, and counts them on each one.
 
 This replaces the lock in `adr/0032`. Its needle stands.

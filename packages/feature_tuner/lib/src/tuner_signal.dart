@@ -17,11 +17,10 @@ part 'tuner_signal.g.dart';
 /// lies still.
 const int quietSeconds = 60;
 
-/// How long a note is young: a blank in that time is its attack's, and is not shown, as the needle can lose
-/// a note for a few frames in its first tenth of a second (`docs/AUDIO_ENGINE.md` §1). A later one is
-/// shown at once: it may be the next note coming, and the old one must not stand in for it
-/// (`docs/adr/0032`).
-const double attackSeconds = 0.15;
+/// How long the needle may lose a note before the screen does. A string that rings blanks it for some
+/// hundredths of a second ten times or so in a note, and each would put the strobe out and take back
+/// what it said of being in tune (`docs/adr/0049`).
+const double blankSeconds = 0.15;
 
 /// How long after a note the strobe waits for another, so that tuning one string does not coil and uncoil
 /// it with every pluck.
@@ -116,7 +115,7 @@ class TunerSignal {
       _noteUntil = reading.end;
       _played = true;
       _cents.value = _strobe.cents = nearest.cents;
-    } else if (!reading.playing || _since(_noteFrom, reading) > attackSeconds) {
+    } else if (!reading.playing || _since(_noteUntil, reading) > blankSeconds) {
       _forget();
     }
     _strobe.clock.hear(
