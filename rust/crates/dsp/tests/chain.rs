@@ -2533,6 +2533,47 @@ fn a_humming_room_shows_no_note_before_or_after_the_one_played() {
     }
 }
 
+/// A room loud enough to have opened the gate by itself, under a note as the tuner starts, so the floor
+/// has learned nothing (`T-039`, seen on the Redmi at −53 dBFS). `Mpm` finds a pitch in such a room every second
+/// or so, and the chord test two strings. Hardly any is shown, so the room is unpitched all the same: the
+/// gate closes [`UNPITCHED_SECONDS`] and its hold after the note, or after one stray needle. A loud moment
+/// may open it again, for no longer than its hold.
+#[test]
+fn a_real_room_is_unpitched_once_the_note_is_over() {
+    for rate in SUPPORTED_RATES {
+        for (dbfs, seed) in [-55.0, -53.0, -50.0, -45.0, -40.0]
+            .into_iter()
+            .flat_map(|dbfs| (1..=4).map(move |seed| (dbfs, seed)))
+        {
+            let mut signal = vec![0.0_f32; samples(8.0, rate)];
+            synth::room_noise(&mut signal, rate, 10_f64.powf(dbfs / 20.0), seed);
+            let mut note = vec![0.0_f32; samples(0.5, rate)];
+            synth::sine(&mut note, 440.0, rate, 0.1, 0.0);
+            for (s, n) in signal.iter_mut().zip(&note) {
+                *s += n;
+            }
+            let mut tuner = Tuner::new(rate, Selection::Auto(Range::Mid));
+            let (mut closed_at, mut open_again) = (None, 0);
+            for (i, block) in signal.chunks(samples(0.01, rate)).enumerate() {
+                tuner.push(block, |_| {});
+                if !tuner.gate_is_open() {
+                    closed_at.get_or_insert(index_to_f64(i) * 0.01 - 0.5);
+                } else if closed_at.is_some() {
+                    open_again += 1;
+                }
+            }
+            report(format_args!(
+                "room at {dbfs} dBFS, {rate} Hz, seed {seed}: closed {closed_at:?} s after the note, \
+                 then open for {open_again} blocks"
+            ));
+            assert!(
+                closed_at.is_some_and(|s| s < 2.0 * UNPITCHED_SECONDS + 0.5) && open_again <= 50,
+                "{dbfs} dBFS, {rate} Hz, seed {seed}: {closed_at:?} s, then {open_again} blocks"
+            );
+        }
+    }
+}
+
 /// And the counterpart that makes learning while open safe: a held note keeps a clear pitch, so
 /// the analysis never calls it noise, and the gate stays open throughout. Five seconds is more
 /// than twice what a gate that learned the note would last (it closed at 2.26 s, `T-003b`); the
