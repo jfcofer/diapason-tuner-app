@@ -93,12 +93,12 @@ runs:
         { yes || true; } | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null
         test -d "$ANDROID_HOME/ndk/$NDK"
 
-    - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+    - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
       with:
         tool: ${{ inputs.tools != '' && format('just,{0}', inputs.tools) || 'just' }}
 
     - if: inputs.shellcheck == 'true'
-      uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+      uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
       with:
         tool: shellcheck@${{ steps.pins.outputs.shellcheck }}
 
