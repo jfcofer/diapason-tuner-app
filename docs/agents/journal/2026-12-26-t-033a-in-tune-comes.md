@@ -1,0 +1,22 @@
+# 2026-12-26 — t-033a-in-tune-comes
+
+**Agent:** Claude Code (Opus 5.6)  **Task:** T-033a, T-032  **Milestone:** M3
+
+## Done
+- The lock judges the median of 250 ms on the note the needle shows (`adr/0049`). The low E through the phone goes from never locked to 55 % of the time it is shown.
+- The sweep is asymmetric, the note smaller, the string a third of the way in and drawn as a long exposure. A lock sends one wave of light along the sweep.
+- Whole cents, which do not flicker between two.
+- `tests/recorded.rs` tunes every plucked fixture to its own pitch and holds the lock to floors. `TESTING.md` now asks for recordings wherever something judges a note.
+
+## Tried and abandoned
+- **A grace of 60 ms for stray frames in the lock:** any good frame renews it, so a string 6 ¢ off locked on 17 of 18 tries.
+- **An exit 1.5 ¢ past the tolerance with the median:** fewer false locks on one fixture, but 2.6 drops a note on the owner's takes instead of 0.7.
+- **Easing the strobe to a stop once locked:** proposed, and turned down by the owner.
+
+## Surprises
+- Studio recordings lock 68 % of the time under the old rule. Asking them alone would have hidden the fault: only the phone's takes show it.
+- The analyzer had a second fault under the first: one raw frame of another pitch class reset the lock.
+- `adr/0047`, a day old, argued from a synthetic tone's wobble. The same habit as in the gate and the lock.
+
+## Left for next session
+- The Redmi: CPU, frames, lifecycle rows, `just bench-android`. The owner's word on the second version.

@@ -29,7 +29,7 @@ Read: `T-033` (the brief), `docs/DESIGN_SYSTEM.md` §3, `docs/ARCHITECTURE.md` �
   Raw wobbles about 2.22 ¢ at 20 dB SNR and the needle 0.12 ¢, yet the needle lags. `AUDIO_ENGINE.md`
   says raw; `T-028` publishes both, and this task chooses on the Redmi.
 - **Cap the rate,** against wagon-wheel aliasing and to stay within WCAG 2.3.1's three flashes per second.
-  **No dead-band on phase:** "in tune" comes from `dsp::lock`, not a faked stop.
+  **No dead-band on phase** (kept by the owner, 2026-12-26): "in tune" comes from `dsp::lock`, not a faked stop.
 - **The first golden moves here from `T-002e`,** with its regeneration ADR (`TESTING.md` §3), so M3's
   first painted widget proves the pipeline.
 
@@ -52,8 +52,8 @@ Tokens, fonts, states and layouts (`T-033`). Lock transition and haptics.
 Built with `T-033a`, on the real screen, by the owner's decision of 2026-12-25. What each open point came to is in `adr/0047`; the golden's path is
 `adr/0048`.
 
-- **Raw over needle, by reasoning first:** a strobe adds its rate up, so the raw pitch's wobble moves a segment by under a hundredth of a period
-  between two readings, while the needle's lag would keep it turning. The phone has still to confirm it.
+- **Raw over needle, on the owner's takes:** tuned to each string's own pitch, the raw one swings the strobe less on eight of nine notes. The first version argued
+  from the wobble of a synthetic tone, 2.22 ¢, which a real string exceeds.
 - **The two-band options:** at 2× the outer band would have to run at half the speed to stay under three segments a second.
 
 ## Verification performed

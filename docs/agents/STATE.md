@@ -19,8 +19,8 @@ decision (`adr/0039`), as a share of a core at full speed (`AUDIO_ENGINE.md` §1
 
 ## Active task
 
-**`docs/agents/tasks/T-033a-string-and-strobe.md`** (in-progress), with `T-032`. Built, and measured on the Redmi. What is left is the
-owner with a guitar: its **Next part** line.
+**`docs/agents/tasks/T-033a-string-and-strobe.md`** (in-progress), with `T-032`. The owner played the first version. The second has their
+corrections: a lock that real strings can hold (`adr/0049`), the asymmetric sweep, a smaller note. It still has to be measured on the Redmi and played: its **Next part** line.
 **Waiting on the Redmi and a person:** `T-002d` (L3/L4 need a call, L10 the silenced mic); `T-039` (a recording of a real hum). The owner's takes are in `~/.local/share/diapason/captures/` on their machine, with the archive the
 `phone` fixtures were cut from.
 
@@ -42,8 +42,8 @@ owner with a guitar: its **Next part** line.
   `T-028`): `Engine::prepare_tuner` adds an `Analyzer`, whose `pump()` returns a `Reading`, lock included.
   **On the phone without an install:** `just test-android-device` runs the whole session for a minute (`T-029`).
 - **Pitch** (`T-003a`–`c`, `f`, `T-014`, `T-021`): `Mpm`, `chain::Front` (RT) / `chain::Analysis`
-  (`adr/0028`); octave guard, verifiers (`0029`, `0031`, `0038`); ±0.09 ¢. Needle and lock (`0032`,
-  `Frame::display`, `dsp::lock`), gated on §1's latency rows. Chords (`0033`, `0034`): `Frame::held`.
+  (`adr/0028`); octave guard, verifiers (`0029`, `0031`, `0038`); ±0.09 ¢. Needle (`0032`,
+  `Frame::display`) and lock (`0049`, `dsp::lock`, held to recordings), gated on §1's latency rows. Chords (`0033`, `0034`): `Frame::held`.
   **Recordings** (`adr/0030`, `0037`): `cargo xtask fixtures import|reference|check`, `recorded.rs`.
 
 **Decisions:** `docs/adr/README.md` is the index. Read the ADR before touching its area, and do not
@@ -81,7 +81,7 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 
 ## Next up (in order)
 
-1. **`T-033a`** and `T-032`: the owner's word on the stall and the coil.
+1. **`T-033a`** and `T-032`: the second version on the Redmi, and the owner's word on it.
 2. **`T-041`:** what runs with nothing to hear, before M4 builds on the same thread. The owner approved its plan (2026-12-25).
 3. **`T-023`** (a real fourth shows a note neither string plays). Host work, on the owner's takes.
 4. **`T-033b`** and `T-033c` (the rest of the strobe display), with `T-002e` and `T-002f`. `T-002d`'s rows
