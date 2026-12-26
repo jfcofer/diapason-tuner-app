@@ -15,13 +15,15 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 # shellcheck disable=SC1091
 source tools/versions.env
+# shellcheck source=tools/android-device.sh
+source tools/android-device.sh
 
 REMOTE=/data/local/tmp/diapason-capture.wav
 DIR="${DIAPASON_CAPTURE_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/diapason/captures/$(date +%F)}"
 export ANDROID_NDK_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}/ndk/$ANDROID_NDK_VERSION"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
 
-adb get-state >/dev/null 2>&1 || { echo "✗ no Android device reachable over adb" >&2; exit 1; }
+use_android_device || exit 1
 
 # The first free path for a name: e2.wav, then e2-2.wav.
 free_path() {

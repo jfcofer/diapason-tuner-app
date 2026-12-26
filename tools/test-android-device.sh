@@ -21,6 +21,8 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # shellcheck disable=SC1091
 source tools/versions.env
+# shellcheck source=tools/android-device.sh
+source tools/android-device.sh
 
 profile=()
 if [[ "${1:-}" == --release ]]; then
@@ -28,10 +30,7 @@ if [[ "${1:-}" == --release ]]; then
     shift
 fi
 [[ -n "${1:-}" ]] && export ANDROID_SERIAL="$1"
-if ! adb get-state >/dev/null 2>&1; then
-    echo "✗ no Android device reachable over adb (pass a serial, or set ANDROID_SERIAL)" >&2
-    exit 1
-fi
+use_android_device || exit 1
 
 export ANDROID_NDK_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}/ndk/$ANDROID_NDK_VERSION"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"

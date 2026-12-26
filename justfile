@@ -75,7 +75,7 @@ gen-dart:
 # The gate. Must be green before any work is called done. CI also runs what needs a runner or a PR:
 # goldens, the two app builds, check-android-release and pr-check (docs/CI_RELEASE.md §1). Every CI
 # job runs recipes, never a command of its own.
-verify: doctor-selftest fmt-check lint test fixtures-check deny doc-rust check-drift check-deps docs-check pr-check-selftest lint-ci ios-project-check
+verify: doctor-selftest fmt-check lint test fixtures-check deny doc-rust check-drift check-deps docs-check pr-check-selftest android-device-selftest lint-ci ios-project-check
 
 fmt-check: fmt-check-dart fmt-check-rust fmt-check-kotlin
 
@@ -157,20 +157,28 @@ docs-check:
 pr-check base="origin/main" branch="":
     @tools/pr-check.sh {{base}} {{branch}}   # [T-019]
 
+# Proves the device rules on a stub adb: one phone on two transports, two phones, none.
+android-device-selftest:
+    @tools/android-device.sh --self-test   # [T-040]
+
 # Proves each pr-check rule still fails on a planted branch.
 pr-check-selftest:
     @tools/pr-check.sh --self-test         # [T-019]
 
 # ── Running ───────────────────────────────────────────────────────────────────
 
-# `flutter run -d` matches a device id or name, not a platform, so `android` is resolved to the
-# connected device's serial (ANDROID_SERIAL picks one of several). Anything else passes through.
+# `flutter run -d` matches a device id or name, not a platform, so `android` is resolved to the serial
+# tools/android-device.sh picks, over a cable or Wi-Fi. Anything else passes through.
 # Flags pass through: `--profile` gives the AOT build the callback budget is about (AUDIO_ENGINE §1).
 run platform="android" flavor="dev" *flags="":
-    cd apps/diapason && flutter run \
-        -d "$(if [[ {{platform}} == android ]]; then adb get-serialno; else echo {{platform}}; fi)" \
+    device="$(if [[ {{platform}} == android ]]; then tools/android-device.sh; else echo {{platform}}; fi)" \
+        && cd apps/diapason && flutter run -d "$device" \
         --flavor {{flavor}} --target lib/main_{{flavor}}.dart \
         --dart-define-from-file=flavors/{{flavor}}.json {{flags}}
+
+# How the phone is attached and charged; `pair` it over Wi-Fi, once; or the `notes` the dev flavour heard.
+phone *args:
+    @tools/phone.sh {{args}}               # [T-040] docs/DEVELOPMENT.md §3
 
 # ── Device recordings ─────────────────────────────────────────────────────────
 

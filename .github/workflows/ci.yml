@@ -99,6 +99,7 @@ jobs:
       - run: just check-deps                          # one-way dependency rule, AGENTS.md §5
       - run: just docs-check                          # links, line budgets, ADR index
       - run: just pr-check-selftest                   # each protocol rule still fails when it should
+      - run: just android-device-selftest             # which device a script talks to, on a stub adb
       - name: just pr-check                           # the session protocol on this PR's diff (T-019)
         if: github.event_name == 'pull_request'
         env:

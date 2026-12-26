@@ -27,6 +27,8 @@ identically — that is the whole reason they live here instead of inline in a w
 | `jvm.sh` | Sourced, not run: what `doctor.sh` and `ktfmt.sh` must agree on (the JDK Flutter builds with, the ktfmt jar path, SHA-256) |
 | `patrol.sh` | Run the pinned patrol_cli with its traps handled: no shell-profile edits, the device always named, no stdin (`adr/0026`) |
 | `ktfmt.sh` | Install the pinned ktfmt jar (checksum-verified), and format or check our Kotlin (`adr/0023`) |
+| `android-device.sh` | Sourced: the one place that picks the device, over a cable or Wi-Fi. Run, it prints its serial; `--self-test` proves its rules on a stub `adb` |
+| `phone.sh` | `just phone`: how the phone is attached and charged, pairing it over Wi-Fi, and the notes the dev flavour heard |
 | `test-android-device.sh` | Run `audio_io`'s device tests on the attached phone, over adb |
 | `test-integration-android.sh` | Run the patrol device tests on the attached phone (`docs/TESTING.md` §1) |
 | `mic-clients.sh` | What Android reports about the app's microphone: open capture clients (exit 3 if any) and timestamped recording events, from two `dumpsys` formats measured on the Redmi (`T-002d`) |
