@@ -194,7 +194,7 @@ its shell branch goes offstage; a dialog, a menu or a bottom sheet over it does 
 
 The tuner is the expensive mode. Reduce its readings from 120 a second (`adr/0043`) to 20 under
 low-power mode, where the latency ledger's reading line no longer holds; stop analysis entirely
-(keeping the stream open) after 60 s of silence below the gate; and drop the strobe animation to
+(keeping the stream open) after 60 s of silence below the gate (`T-041`); and drop the strobe animation to
 30 fps when the device reports thermal pressure.
 
 **The screen** stays on while the tuner listens, and may sleep once 60 s of the audio clock have passed
