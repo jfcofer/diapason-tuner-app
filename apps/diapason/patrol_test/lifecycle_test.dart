@@ -57,15 +57,15 @@ void main() {
       final engine = await _listening($);
 
       await _leave($, engine);
-      appRouter.go(TunerRoute.path);
+      appRouter.go(const TunerRoute().location);
       await $.pump();
       await _until(engine, 'the tuner listens again', (s) => s.inputActive);
 
       await $(const Key('tuner.listenToggle')).tap();
       await _until(engine, 'the pause stops the stream', (s) => s.state == SessionState.stopped);
-      appRouter.go(MetronomeRoute.path);
+      appRouter.go(const MetronomeRoute().location);
       await $.pump();
-      appRouter.go(TunerRoute.path);
+      appRouter.go(const TunerRoute().location);
       await $.pump();
       await _staysSilent(engine);
       await $.platform.mobile.pressHome();
@@ -89,7 +89,7 @@ void main() {
 
 /// Go to another screen, and see the microphone released.
 Future<void> _leave(PatrolIntegrationTester $, AudioEngine engine) async {
-  appRouter.go(MetronomeRoute.path);
+  appRouter.go(const MetronomeRoute().location);
   await $.pump();
   await _until(engine, 'the stream stops off the tuner', (s) => s.state == SessionState.stopped);
 }
