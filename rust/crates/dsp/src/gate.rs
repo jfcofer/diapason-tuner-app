@@ -6,7 +6,7 @@
 
 use std::fmt;
 
-use crate::convert::{index_from_f64, to_f32};
+use crate::convert::{index_from_f64, index_to_f64, to_f32};
 use crate::level::RmsMeter;
 
 /// The gate's parameters. [`GateConfig::default`] holds the documented values.
@@ -14,6 +14,9 @@ use crate::level::RmsMeter;
 pub struct GateConfig {
     /// Length of one RMS block, in seconds. Decisions are made once per block.
     pub block_seconds: f64,
+    /// How much of the latest sound the *mean level* covers, in seconds: what the floor learns, and what
+    /// an open gate must keep up. One block of a real room says little about the room.
+    pub mean_seconds: f64,
     /// How much learned history the noise floor is the minimum of, in seconds: blocks heard while
     /// the gate was closed, or open and unpitched ([`NoiseGate::set_unpitched`]).
     pub floor_seconds: f64,
@@ -33,11 +36,12 @@ pub struct GateConfig {
 }
 
 impl Default for GateConfig {
-    /// 10 ms blocks, a 2 s floor, an open threshold of `clamp(floor + 10 dB, −50, −20)` dBFS,
+    /// 10 ms blocks, a mean level over 100 ms, a 2 s floor, an open threshold of `clamp(floor + 10 dB, −50, −20)` dBFS,
     /// 6 dB of hysteresis and a 250 ms hold.
     fn default() -> Self {
         Self {
             block_seconds: 0.010,
+            mean_seconds: 0.100,
             floor_seconds: 2.0,
             minimum_open_dbfs: -50.0,
             maximum_open_dbfs: -20.0,
@@ -53,6 +57,8 @@ impl Default for GateConfig {
 pub enum GateError {
     /// A block is shorter than one sample at the given rate, or not finite.
     Block(f64),
+    /// The mean level does not cover at least one block, or covers more than a second.
+    Mean(f64),
     /// The floor history does not hold at least one block, or is longer than a minute.
     Floor(f64),
     /// The thresholds are not ordered `minimum ≤ maximum`, or a margin, hysteresis or hold is
@@ -66,6 +72,7 @@ impl fmt::Display for GateError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Block(seconds) => write!(f, "gate block of {seconds} s is out of range"),
+            Self::Mean(seconds) => write!(f, "gate mean level over {seconds} s is out of range"),
             Self::Floor(seconds) => write!(f, "gate floor history of {seconds} s is out of range"),
             Self::Thresholds => write!(f, "gate thresholds, hysteresis or hold are inconsistent"),
             Self::SampleRate(rate) => write!(f, "sample rate {rate} Hz is not positive"),
@@ -77,6 +84,15 @@ impl std::error::Error for GateError {}
 
 /// The level reported for a block of digital silence, in dBFS, instead of `−∞`.
 pub const SILENCE_DBFS: f64 = -200.0;
+
+/// A mean square in dBFS, no lower than [`SILENCE_DBFS`].
+fn dbfs(power: f64) -> f64 {
+    if power > 0.0 {
+        (10.0 * power.log10()).max(SILENCE_DBFS)
+    } else {
+        SILENCE_DBFS
+    }
+}
 
 /// The gate's state after a block ([`NoiseGate::state`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,9 +124,15 @@ impl GateState {
 ///   close = open − hysteresis
 /// ```
 ///
-/// A closed gate opens when `L ≥ open`. An open gate restarts its hold whenever `L ≥ close`, and
-/// closes once the hold has run out. The floor is the minimum block level over the last
-/// `floor_seconds` *of learned blocks*. **It learns while the gate is closed, and while it is open
+/// A closed gate opens when `L ≥ open`, on one block, so an onset waits for nothing. An open gate
+/// restarts its hold whenever `L ≥ open` again, or while both `L` and the mean level `M` (the mean power of the
+/// last `mean_seconds`) are at `close` or above, and closes once the hold has run out. The floor is the
+/// minimum of `M` over the last `floor_seconds` *of learned blocks*.
+///
+/// `M` is there because a room's blocks spread over 11 dB (`synth::room_noise`). A floor learned from the
+/// quietest block, against a hold that any loud one restarts, puts `close` under the room itself, and
+/// the gate never closes again (`docs/adr/0046`).
+/// **It learns while the gate is closed, and while it is open
 /// only when told the open gate is unpitched** (below). A floor that learned from every open block
 /// would, two seconds into a held note, take the note for the noise, raise the threshold above it
 /// and close the gate on the player. Minimum statistics (Martin, *IEEE Trans. Speech Audio
@@ -142,7 +164,11 @@ pub struct NoiseGate {
     meter: RmsMeter,
     block: usize,
     in_block: usize,
-    /// Learned block levels in dBFS (closed, or open and unpitched), a ring of `history.len()`
+    /// The mean squares of the latest blocks, a ring of `powers.len()` entries: `M`'s.
+    powers: Vec<f64>,
+    heard: usize,
+    next_power: usize,
+    /// Learned mean levels in dBFS (closed, or open and unpitched), a ring of `history.len()`
     /// entries.
     history: Vec<f64>,
     learned: usize,
@@ -170,6 +196,10 @@ impl NoiseGate {
         if !(config.block_seconds.is_finite() && block >= 1) {
             return Err(GateError::Block(config.block_seconds));
         }
+        let mean = index_from_f64((config.mean_seconds / config.block_seconds).round());
+        if !(config.mean_seconds.is_finite() && mean >= 1 && config.mean_seconds <= 1.0) {
+            return Err(GateError::Mean(config.mean_seconds));
+        }
         let blocks = index_from_f64((config.floor_seconds / config.block_seconds).round());
         if !(config.floor_seconds.is_finite() && blocks >= 1 && config.floor_seconds <= 60.0) {
             return Err(GateError::Floor(config.floor_seconds));
@@ -187,6 +217,9 @@ impl NoiseGate {
             meter: RmsMeter::new(window),
             block,
             in_block: 0,
+            powers: vec![0.0; mean],
+            heard: 0,
+            next_power: 0,
             history: vec![SILENCE_DBFS; blocks],
             learned: 0,
             next: 0,
@@ -267,17 +300,15 @@ impl NoiseGate {
     }
 
     fn decide(&mut self, rms: f64) {
-        self.level_dbfs = if rms > 0.0 {
-            (20.0 * rms.log10()).max(SILENCE_DBFS)
-        } else {
-            SILENCE_DBFS
-        };
+        self.level_dbfs = dbfs(rms * rms);
+        let mean_dbfs = self.mean_dbfs(rms * rms);
         if self.open && self.unpitched {
-            self.learn();
+            self.learn(mean_dbfs);
         }
         let open = self.open_threshold();
         if self.open {
-            if self.level_dbfs >= open - self.config.hysteresis_db {
+            let close = open - self.config.hysteresis_db;
+            if self.level_dbfs >= open || self.level_dbfs.min(mean_dbfs) >= close {
                 self.hold_left = self.hold_blocks;
             } else if self.hold_left > 0 {
                 self.hold_left -= 1;
@@ -288,14 +319,24 @@ impl NoiseGate {
             self.open = true;
             self.hold_left = self.hold_blocks;
         } else {
-            self.learn();
+            self.learn(mean_dbfs);
         }
     }
 
-    /// Add the current block to the learned history and take the floor as its minimum.
-    fn learn(&mut self) {
+    /// The mean level with a block of mean square `power` added, over as many blocks as there have been.
+    fn mean_dbfs(&mut self, power: f64) -> f64 {
+        if let Some(slot) = self.powers.get_mut(self.next_power) {
+            *slot = power;
+        }
+        self.next_power = (self.next_power + 1) % self.powers.len().max(1);
+        self.heard = (self.heard + 1).min(self.powers.len());
+        dbfs(self.powers.iter().take(self.heard).sum::<f64>() / index_to_f64(self.heard))
+    }
+
+    /// Add a mean level to the learned history and take the floor as its minimum.
+    fn learn(&mut self, mean_dbfs: f64) {
         if let Some(slot) = self.history.get_mut(self.next) {
-            *slot = self.level_dbfs;
+            *slot = mean_dbfs;
         }
         self.next = (self.next + 1) % self.history.len().max(1);
         self.learned = (self.learned + 1).min(self.history.len());
@@ -311,7 +352,7 @@ impl NoiseGate {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::synth::{Noise, sine};
+    use crate::synth::{Noise, partials, room_noise, sine};
     use proptest::prelude::*;
 
     const RATE: u32 = 48_000;
@@ -373,14 +414,113 @@ mod tests {
         );
     }
 
+    /// `seconds` of a real room's noise whose RMS is `dbfs`.
+    fn room(dbfs: f64, seconds: f64, seed: u64) -> Vec<f32> {
+        let mut out = vec![0.0_f32; index_from_f64(seconds * f64::from(RATE))];
+        room_noise(&mut out, RATE, 10_f64.powf(dbfs / 20.0), seed);
+        out
+    }
+
+    /// Mains hum at `hz` with its harmonics, 10 dB over a room, `dbfs` in all.
+    fn hum(hz: f64, dbfs: f64, seconds: f64) -> Vec<f32> {
+        let mut out = room(dbfs - 10.4, seconds, 11);
+        let mut tone = vec![0.0_f32; out.len()];
+        partials(&mut tone, hz, RATE, 1.0, 0.0, &[1.0, 0.5, 0.3]);
+        let level = 10_f64.powf((dbfs - 0.4) / 20.0) / crate::synth::power(&tone).sqrt();
+        for (o, t) in out.iter_mut().zip(&tone) {
+            *o += to_f32(level * f64::from(*t));
+        }
+        out
+    }
+
+    /// Play a short −30 dBFS note every 1.5 s over `around`, once the gate has had 2.5 s of it to learn.
+    /// Returns how long after each note the gate closed, in blocks, if it did before the next.
+    fn closes_after_notes(gate: &mut NoiseGate, around: &[f32]) -> Vec<Option<usize>> {
+        let (head, rest) = around.split_at(index_from_f64(2.5 * f64::from(RATE)));
+        states(gate, head);
+        let note = tone(-30.0, 0.05);
+        let (spans, _) = rest.as_chunks::<72_000>();
+        spans
+            .iter()
+            .map(|span| {
+                let mut span = span.to_vec();
+                for (s, n) in span.iter_mut().zip(&note) {
+                    *s += n;
+                }
+                let open = states(gate, &span);
+                assert!(open[0], "the note opens it");
+                open.iter().skip(5).position(|&s| !s)
+            })
+            .collect()
+    }
+
+    /// A real room's blocks spread over 11 dB. Learned from the quietest, held open by the loudest, the
+    /// gate stayed open for good from −55 dBFS up once a note had opened it (`T-039`).
+    #[test]
+    fn a_real_room_does_not_hold_the_gate_open_after_a_note() {
+        for dbfs in [-62.0, -57.0, -55.0, -52.0] {
+            for seed in 1..=4 {
+                let mut gate = gate();
+                let closed = closes_after_notes(&mut gate, &room(dbfs, 16.0, seed));
+                assert!(
+                    closed.iter().all(|c| c.is_some_and(|blocks| blocks <= 50)),
+                    "{dbfs} dBFS, seed {seed}: {closed:?}"
+                );
+                // Nor does the room open it by itself.
+                assert!(
+                    states(&mut gate, &room(dbfs, 10.0, seed + 9))
+                        .iter()
+                        .all(|&s| !s)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_hum_does_not_hold_the_gate_open_after_a_note() {
+        for hz in [50.0, 60.0, 64.0] {
+            let mut gate = gate();
+            let closed = closes_after_notes(&mut gate, &hum(hz, -55.0, 16.0));
+            assert!(
+                closed.iter().all(|c| c.is_some_and(|blocks| blocks <= 50)),
+                "{hz} Hz: {closed:?}"
+            );
+        }
+    }
+
+    /// A room loud enough to open the gate by itself, heard first under a note: nothing was learned before.
+    #[test]
+    fn a_loud_real_room_closes_the_gate_once_told_it_is_unpitched() {
+        for dbfs in [-49.0, -45.0, -40.0] {
+            for seed in 1..=4 {
+                let mut gate = gate();
+                gate.process(&tone(-30.0, 0.05));
+                gate.process(&room(dbfs, 2.0, seed));
+                gate.set_unpitched(true);
+                let closed = states(&mut gate, &room(dbfs, 3.0, seed + 9));
+                let at = closed.iter().position(|&s| !s);
+                assert!(
+                    at.is_some_and(|b| b <= 250),
+                    "{dbfs} dBFS, seed {seed}: {at:?}"
+                );
+                gate.set_unpitched(false);
+                assert!(
+                    states(&mut gate, &room(dbfs, 10.0, seed + 19))
+                        .iter()
+                        .all(|&s| !s)
+                );
+            }
+        }
+    }
+
     /// The test that fails if the floor learns from an open gate that is not unpitched: two
     /// seconds in, the held note would be the floor, the threshold 10 dB above it, and the gate
-    /// would close.
+    /// would close. Half a minute, as a bow or a wind player holds one.
     #[test]
-    fn a_note_held_for_ten_seconds_stays_open() {
+    fn a_note_held_for_thirty_seconds_stays_open() {
         let mut gate = gate();
-        gate.process(&noise(-65.0, 2.0, 2));
-        let held = states(&mut gate, &tone(-30.0, 10.0));
+        gate.process(&room(-65.0, 2.0, 2));
+        let held = states(&mut gate, &tone(-30.0, 30.0));
         assert!(
             held.iter().all(|&s| s),
             "closed after {:?} blocks",
@@ -394,7 +534,7 @@ mod tests {
         let mut gate = gate();
         gate.process(&noise(-56.0, 3.0, 3));
         assert!(!gate.is_open());
-        // The floor is the quietest 10 ms block, a little under the noise's RMS.
+        // The floor is the quietest 100 ms, a little under the noise's RMS.
         let floor = gate.floor_dbfs();
         assert!((-58.0..-56.0).contains(&floor), "{floor}");
         let threshold = gate.open_threshold_dbfs();
@@ -517,6 +657,13 @@ mod tests {
                 ..ok
             }),
             GateError::Block(_)
+        ));
+        assert!(matches!(
+            bad(GateConfig {
+                mean_seconds: 0.0,
+                ..ok
+            }),
+            GateError::Mean(_)
         ));
         assert!(matches!(
             bad(GateConfig {

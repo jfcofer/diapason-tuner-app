@@ -306,6 +306,39 @@ impl Noise {
     }
 }
 
+/// Where [`room_noise`]'s spectrum turns over, in hertz.
+const ROOM_CUTOFF_HZ: f64 = 100.0;
+
+/// Overwrite `out` with the noise of a quiet room, at an RMS of `rms`: seeded white noise through a
+/// one-pole low-pass at 100 Hz.
+///
+/// White noise is a poor stand-in for a room. Its level hardly moves from one 10 ms block to the next,
+/// while a room's energy sits so low that a block holds about one period of it. This one spreads as the
+/// owner's room did through the Redmi (30 s, `T-026`): blocks within about ±6 dB of their median, and
+/// means of ten within ±3 dB.
+///
+/// ```
+/// use diapason_dsp::synth::{power, room_noise};
+/// let mut room = vec![0.0_f32; 48_000];
+/// room_noise(&mut room, 48_000, 0.01, 1);
+/// assert!((power(&room).sqrt() - 0.01).abs() < 1e-6);
+/// ```
+pub fn room_noise(out: &mut [f32], sample_rate: u32, rms: f64, seed: u64) {
+    let pole = (-TAU * ROOM_CUTOFF_HZ / f64::from(sample_rate)).exp();
+    let mut noise = Noise::new(seed);
+    let mut state = 0.0_f64;
+    for sample in &mut *out {
+        state += (1.0 - pole) * (noise.next_f64() - state);
+        *sample = to_f32(state);
+    }
+    let heard = power(out).sqrt();
+    if heard > 0.0 {
+        for sample in out {
+            *sample = to_f32(f64::from(*sample) * rms / heard);
+        }
+    }
+}
+
 /// Mean power (mean square) of `samples`, in `f64`; zero for an empty slice.
 ///
 /// ```
