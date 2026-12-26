@@ -23,4 +23,4 @@
 - `adr/0047`, a day old, argued from a synthetic tone's wobble. The same habit as in the gate and the lock.
 
 ## Left for next session
-- The Redmi: CPU, frames, lifecycle rows, `just bench-android`. The owner's word on the second version.
+- The owner's word on the second version, then the lifecycle rows and `just bench-android` with the phone charged. The lock costs 0.18 µs a frame on the host.

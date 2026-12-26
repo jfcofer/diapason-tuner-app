@@ -7,7 +7,7 @@ owner: claude
 created: 2026-12-25
 ---
 
-**Next part:** the second version on the Redmi: CPU, frame times and the lifecycle rows again. Then the owner plays it: does *in tune* now come and stay, is
+**Next part:** the lifecycle rows again on the second version (they reinstall the app, so after the owner has played it). The owner plays it: does *in tune* now come and stay, is
 the note the right size, and does the listening string please?
 
 ## Goal
@@ -40,7 +40,7 @@ and §4, `docs/ARCHITECTURE.md` §5.
 - [x] The note, its intonation and an attack's blanks do not flicker: each has a test that failed before.
 - [x] Goldens at 3 widths × 2 themes; contrast and tap-target guidelines; usable at 320 dp, in landscape and at the largest text.
 - [x] A live region says the note and where it is, throttled. With reduced motion the screen is fully readable and nothing sweeps.
-- [ ] On the Redmi, profile build: frame times, and CPU listening, at rest and paused, beside `T-041`'s table. (Done for the first version.)
+- [x] On the Redmi, profile build: frame times, and CPU listening, at rest and paused, beside `T-041`'s table.
 - [ ] The owner has played it: the stall, ±1 ¢, and the coil after ten plucks.
 
 ## Out of scope
@@ -87,3 +87,9 @@ blanks. The images CI drew are the ones this machine draws, byte for byte. The s
 - **The phone's own A4:** read as A4 at 0.0 cents for 6.1 s. Over 1.8 s of it the strobe moved 0.07 of a period, 6 dp, while the needle came to
   −0.6 cents: what the law says of such an error, with the room's sound mixed in. Not a test of a dead stop: that needs a quiet room.
 - **Lifecycle:** `just test-integration-android`, 5 of 5: L1, L2 and L11 on the new screen, and the engine contract.
+
+**The second version on the Redmi,** 2026-12-25 at 23:06, the same room, profile build:
+- **CPU** listening, with notes now and then: Dart 20.7 %, raster 27.5 %, analysis 14.0 %, all of the app 77.5 %. As the first version.
+- **Frames:** build 1.0 / 2.5 / 4.0 ms, raster 3.1 / 5.3 / 7.2 ms.
+- **The phone's own A4 locks and stays locked** in six captures in a row, one wave of light in the first, and the strobe does not move between them. The first version never
+  locked on it in that room.
