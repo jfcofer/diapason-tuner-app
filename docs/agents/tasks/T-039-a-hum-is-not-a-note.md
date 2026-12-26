@@ -56,16 +56,22 @@ Decision: `adr/0046`.
 
 - **100 ms, not the 50 ms of the plan.** The first model forced the gate open at one moment only. Over 18 of them, 50 ms took up to 1 s to
   close, and 100 ms never more than the hold.
+- **The mean level was not enough, and the phone showed it:** in the owner's room at −53 dBFS the first version sat on "Finding the note…"
+  with nothing playing. The gate's own tests *told* it the room was unpitched. The chain never did, because a pick it withheld restarted
+  the timer. That is `chain.rs`, one file more than the plan named.
 - **The tests were blind because of their noise.** `synth::room_noise` replaces it where a room is meant.
 
 ## Verification performed
 
 2026-12-25, Fedora 45, and the owner's takes of 2026-11-02 through `examples/replay`, old gate against new.
 
-- **On the old gate** the four new tests fail: a room, a hum, a loud room told it is unpitched, and the whole chain in a humming room.
-- **The takes:** the same first needle in all twelve. The last needle on the right note is the same frame in eight; D3 and the fifth lose
-  0.7 s and E4 0.3 s. In the repeated E2, 47 frames fewer show another octave.
+- **On the old code** the five new tests fail: a room, a hum, a loud room told it is unpitched, and the whole chain in a humming room and
+  under a note as it starts.
+- **The takes,** all fourteen: the same first needle. Of the last ones on the right note, D3 and the fifth lose 0.7 s and E4 0.3 s. The slow
+  strum's last needle comes 1.8 s sooner, at −58 dBFS. In the repeated E2, 47 frames fewer show another octave.
 - **On the Redmi,** over Wi-Fi: `just test-android-device --release` passes, with 0 blocks dropped. The phone's own A4, six runs of 10 s each,
   alternating: locked in 80 to 100 % of readings with the new gate (100 % in five), and 96 to 100 % with the old (100 % in three).
 - **`just bench-android --runs 1`:** `chain/front`, the gate's place in the callback, 0.11 % of a block (0.13 % before). Not saved.
-- **Not tried on the phone:** a room loud enough to have held the old gate open. Tonight's was at −63 dBFS.
+- **The app on the Redmi, in the owner's room at −52 to −55 dBFS:** it listens at launch with the gate closed, goes back to listening within
+  1.5 s of an A4, and lets the screen sleep a minute later. The first needle came 15 ms after the gate opened; with the first version,
+  whose gate was already open, 700 ms.
