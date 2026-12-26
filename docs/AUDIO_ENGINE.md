@@ -164,7 +164,8 @@ is shown (`dsp::gate::NoiseGate`).
 
 Its floor learns while the gate is closed. It must not learn while a note is held, or the note
 would become the floor and close the gate. So it learns while open only when the analysis side
-reports the open gate *unpitched*: no clear estimate for 2 s (`dsp::chain::UNPITCHED_SECONDS`).
+reports the open gate *unpitched*: no pitch shown for 2 s (`dsp::chain::UNPITCHED_SECONDS`). A pitch found
+and withheld does not count, or noise, which gives one now and then, would never be unpitched (`adr/0046`).
 That is how a room louder than −50 dBFS raises the gate (`PRODUCT_SPEC.md` §2). `engine::Analyzer`
 sends that one flag back to the callback.
 

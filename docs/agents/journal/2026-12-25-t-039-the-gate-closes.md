@@ -7,6 +7,8 @@
 
 ## Tried and abandoned
 - **A mean over 50 ms:** good in a model that opened the gate once, up to 1 s late in one that opened it 18 times.
+- **The gate fixed by itself.** Its PR was green, and the phone still hung on "Finding the note…" in a louder room. A unit test that hands
+  the gate its `unpitched` flag proves nothing about who sets it.
 - **One stretch of a recording as evidence.** Scaling it to other levels repeats the same accident at each of them.
 
 ## Surprises
