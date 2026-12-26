@@ -32,7 +32,7 @@ class NoteBlock extends ConsumerWidget {
     return Column(
       children: [
         Expanded(child: glyph),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         const NoteWords(),
       ],
     );
@@ -47,6 +47,9 @@ class NoteWords extends ConsumerWidget {
 
   /// Where they stand.
   final CrossAxisAlignment align;
+
+  /// The room they take under a note, which grows with the system's text size.
+  static double roomIn(BuildContext context) => MediaQuery.textScalerOf(context).scale(72);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -116,8 +119,8 @@ String saidText(SaidNote? said) {
   ].join(' ');
   return switch (note.intonation) {
     Intonation.inTune => '$name, in tune',
-    Intonation.flat => '$name, ${cents.abs()} cents flat',
-    Intonation.sharp => '$name, ${cents.abs()} cents sharp',
+    Intonation.flat => '$name, ${centsCount(cents.abs())} flat',
+    Intonation.sharp => '$name, ${centsCount(cents.abs())} sharp',
   };
 }
 

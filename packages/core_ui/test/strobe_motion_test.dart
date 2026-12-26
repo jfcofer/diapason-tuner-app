@@ -72,18 +72,45 @@ void main() {
 
     final released = StrobeMotion(StrobeLook.waiting)..look = StrobeLook.listening;
     expect(released.swing, greaterThan(0.5));
-    _run(released, 2500);
-    expect(released.swing, lessThan(1e-3));
+    _run(released, 300);
+    expect(released.overtone, lessThan(released.swing / 2), reason: 'the higher mode dies first');
+    _run(released, 3000);
+    expect(released.swing, lessThan(1e-2));
   });
 
-  test('the lock closes in its time, and is lost at once', () {
+  test('the string comes in from the side, light runs down it, and it rings once', () {
+    final motion = StrobeMotion(StrobeLook.off)..look = StrobeLook.listening;
+    expect(motion.swing, greaterThan(0.5));
+    var (place, glint) = (0.0, 1.0);
+    _run(
+      motion,
+      DiapasonMotion.arrive + 20,
+      each: () {
+        expect(motion.place, inInclusiveRange(place, 1));
+        expect(motion.glint, lessThan(glint));
+        (place, glint) = (motion.place, motion.glint);
+      },
+    );
+    expect(place, greaterThan(0.985));
+    motion.look = StrobeLook.off;
+    _run(motion, 3000);
+    expect(motion.place, lessThan(1e-3));
+    expect(motion.still, isTrue);
+  });
+
+  test('the lock closes in its time, sends one wave of light, and is lost at once', () {
     final motion = StrobeMotion(StrobeLook.turning)..look = StrobeLook.locked;
     _run(motion, DiapasonMotion.lock ~/ 2);
     expect(motion.lock, inExclusiveRange(0.5, 1));
-    _run(motion, DiapasonMotion.lock);
-    expect(motion.lock, 1);
+    expect(motion.waveLight, greaterThan(0));
+    _run(motion, DiapasonMotion.wave);
+    expect((motion.lock, motion.waveLight), (1, 0));
+    _run(motion, 5000, each: () => expect(motion.waveLight, 0, reason: 'once'));
     motion.look = StrobeLook.turning;
     expect(motion.lock, 0);
+    motion.look = StrobeLook.locked;
+    _run(motion, 100);
+    expect(motion.waveLight, greaterThan(0), reason: 'and again with the next lock');
   });
 
   test('what has nothing left to move asks for no frame', () {

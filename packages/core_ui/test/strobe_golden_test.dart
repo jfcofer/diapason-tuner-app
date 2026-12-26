@@ -59,6 +59,7 @@ class _Shape extends StatelessWidget {
       builder: (context, begun, _) => StrobeArc(
         look: begun ? look : start,
         feed: feed,
+        below: 72,
         child: look.lit
             ? NoteGlyph(
                 letter: 'F',

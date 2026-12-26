@@ -16,7 +16,7 @@ import 'package:flutter/widgets.dart';
 /// It is only a picture: say what it shows in the semantics of [child].
 class StrobeArc extends StatefulWidget {
   /// Creates the string, doing what [look] says and showing what [feed] measures.
-  const new({required this.look, required this.feed, this.child, super.key});
+  const new({required this.look, required this.feed, this.child, this.below = 0, super.key});
 
   /// What the string is doing.
   final StrobeLook look;
@@ -27,16 +27,19 @@ class StrobeArc extends StatefulWidget {
   /// What sits inside the sweep.
   final Widget? child;
 
+  /// The room [child] needs under its note.
+  final double below;
+
   /// Loads the shader, once for the whole app. Await it before the first frame, or the string joins a few
   /// frames late.
   static Future<void> load() async =>
       _program ??= await ui.FragmentProgram.fromAsset('packages/core_ui/shaders/strobe.frag');
 
-  /// What a string that fills [size] takes of it: where it stands, from the left, and the sweep's outer
-  /// bounds. For what goes beside them.
-  static ({double string, Rect sweep}) spaceIn(Size size) {
+  /// What a string that fills [size] takes of it, for what goes beside it: where it stands out of the way
+  /// and where it stands listening, from the left, and the sweep's outer bounds.
+  static ({double aside, double listening, Rect sweep}) spaceIn(Size size) {
     final geometry = StrobeGeometry.fit(size);
-    return (string: geometry.anchor.dx, sweep: geometry.outside);
+    return (aside: geometry.anchor.dx, listening: geometry.rest, sweep: geometry.outside);
   }
 
   static ui.FragmentProgram? _program;
@@ -125,7 +128,10 @@ class _StrobeArcState extends State<StrobeArc> with SingleTickerProviderStateMix
         children: [
           RepaintBoundary(child: CustomPaint(painter: _painter)),
           if (child != null)
-            Positioned.fromRect(rect: StrobeGeometry.fit(constraints.biggest).inside, child: child),
+            Positioned.fromRect(
+              rect: StrobeGeometry.fit(constraints.biggest).inside(below: widget.below),
+              child: child,
+            ),
         ],
       );
     },

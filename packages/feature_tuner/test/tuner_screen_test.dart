@@ -161,7 +161,7 @@ void main() {
 
     await hear(reading(2880, hz: 82, octaveKnown: false));
     expect(noteOn(tester), 'E', reason: 'the octave is not known yet');
-    expect(textOf(tester, 'note.cents'), '−8.6 cents');
+    expect(textOf(tester, 'note.cents'), '−9 cents');
     expect(textOf(tester, 'tuner.status'), 'Flat: tune up');
     expect(lookOn(tester), StrobeLook.turning);
 

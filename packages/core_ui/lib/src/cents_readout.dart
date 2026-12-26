@@ -2,7 +2,7 @@ import 'package:core_ui/src/tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-/// The cents, repainted with every change of [cents] and nothing else with it. Its figures all have one
+/// The cents, whole, repainted with every change of [cents] and nothing else with it. Its figures all have one
 /// width, so it does not shiver. Out of the semantics tree: a screen reader has no use for a number that
 /// changes faster than it can be said.
 class CentsReadout extends StatefulWidget {
@@ -20,7 +20,17 @@ class CentsReadout extends StatefulWidget {
 }
 
 class _CentsReadoutState extends State<CentsReadout> {
-  double? _last;
+  /// How far the cents must be from the whole number shown before another takes its place: past the middle,
+  /// so that a string's own wandering does not show two in turn.
+  static const double _margin = 0.7;
+
+  int? _shown;
+
+  int? _whole(double? cents) {
+    final shown = _shown;
+    if (cents == null || (shown != null && (cents - shown).abs() < _margin)) return shown;
+    return _shown = cents.round();
+  }
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
@@ -28,7 +38,7 @@ class _CentsReadoutState extends State<CentsReadout> {
       child: ValueListenableBuilder(
         valueListenable: widget.cents,
         builder: (context, cents, _) => Text(
-          centsText(_last = cents ?? _last),
+          centsText(_whole(cents)),
           key: const Key('note.cents'),
           maxLines: 1,
           style: TextStyle(
@@ -45,14 +55,13 @@ class _CentsReadoutState extends State<CentsReadout> {
   );
 }
 
-/// [cents] with its sign, to a tenth. Empty without a note, and never a negative zero.
-String centsText(double? cents) {
-  if (cents == null) return '';
-  final digits = cents.abs().toStringAsFixed(1);
-  final sign = switch (cents) {
-    _ when digits == '0.0' => '',
-    < 0 => '−',
-    _ => '+',
-  };
-  return '$sign$digits cents';
-}
+/// [cents] with its sign. Whole, because a string's pitch wanders by more than that. Empty without a note.
+String centsText(int? cents) => switch (cents) {
+  null => '',
+  0 => '0 cents',
+  < 0 => '−${centsCount(-cents)}',
+  _ => '+${centsCount(cents)}',
+};
+
+/// How many cents [count] is, in words.
+String centsCount(int count) => count == 1 ? '1 cent' : '$count cents';

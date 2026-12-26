@@ -33,6 +33,7 @@ class StrobePainter extends CustomPainter {
   final Paint _paint = Paint();
   StrobeGeometry? _geometry;
 
+  late final ui.UniformFloatSlot _standsAt = _shader.getUniformFloat('uAnchor', 0);
   late final ui.UniformFloatSlot _curve = _shader.getUniformFloat('uCurve');
   late final ui.UniformFloatSlot _cutDown = _shader.getUniformFloat('uCut', 0);
   late final ui.UniformFloatSlot _cutUp = _shader.getUniformFloat('uCut', 1);
@@ -42,7 +43,8 @@ class StrobePainter extends CustomPainter {
   late final ui.UniformFloatSlot _outer = _shader.getUniformFloat('uPhase', 1);
   late final ui.UniformFloatSlot _first = _shader.getUniformFloat('uSwing', 0);
   late final ui.UniformFloatSlot _third = _shader.getUniformFloat('uSwing', 1);
-  late final ui.UniformFloatSlot _envelope = _shader.getUniformFloat('uSwing', 2);
+  late final ui.UniformFloatSlot _firstMost = _shader.getUniformFloat('uSwing', 2);
+  late final ui.UniformFloatSlot _thirdMost = _shader.getUniformFloat('uSwing', 3);
   late final ui.UniformFloatSlot _loops = _shader.getUniformFloat('uLoops');
   late final ui.UniformFloatSlot _lit = _shader.getUniformFloat('uLit');
   late final ui.UniformFloatSlot _glintAt = _shader.getUniformFloat('uGlint', 0);
@@ -56,9 +58,6 @@ class StrobePainter extends CustomPainter {
   List<ui.UniformFloatSlot> _slots(String name, int count) => [
     for (var i = 0; i < count; i++) _shader.getUniformFloat(name, i),
   ];
-
-  /// The farthest the string swings, in logical pixels.
-  static const double _farthest = 11;
 
   /// How long the string's ends take to fade, as in the shader.
   static const double _fade = 72;
@@ -88,6 +87,10 @@ class StrobePainter extends CustomPainter {
     // The line opens into two bands once it is well into its bend.
     final opening = ((coil - 0.2) / 0.8).clamp(0.0, 1.0);
     final open = opening * opening * (3 - 2 * opening);
+    // A pluck pulls the string's middle to the left, into the sweep.
+    final at =
+        geometry.anchor.dx + (geometry.rest - geometry.anchor.dx) * motion.place * (1 - coil);
+    _standsAt.set(at);
     _curve.set(coil / geometry.radius);
     _cutDown.set(_cut(geometry.down, size.height - geometry.anchor.dy, coil));
     _cutUp.set(_cut(geometry.up, geometry.anchor.dy, coil));
@@ -97,17 +100,24 @@ class StrobePainter extends CustomPainter {
     _inner.set(_fraction(-feed.turns));
     _outer.set(_fraction(-2 * feed.turns));
 
-    final swing = motion.swing * _farthest * (1 - coil);
-    _first.set(swing * 0.86 * motion.first);
-    _third.set(swing * 0.22 * motion.third);
-    _envelope.set(swing);
+    final first = 0.82 * geometry.swing * motion.swing * (1 - coil);
+    final third = 0.18 * geometry.swing * motion.overtone * (1 - coil);
+    _first.set(first * motion.first);
+    _third.set(third * motion.third);
+    _firstMost.set(first);
+    _thirdMost.set(third);
     // Half-way, the string stands in the loops that become the segments.
     _loops.set(motion.reduced ? 0 : 5 * math.sin(math.pi * coil));
 
     _lit.set(motion.lit * open);
-    _glintAt.set((motion.glint * 1.2 - 0.1) * size.height - (size.height - geometry.anchor.dy));
-    _glintLight.set(motion.glintLight);
-    _error.set((feed.cents / 50).clamp(-1.0, 1.0) * geometry.down * 0.8);
+    if (motion.waveLight > 0) {
+      _glintAt.set(motion.wave * (geometry.down + geometry.up) - geometry.down);
+      _glintLight.set(motion.waveLight);
+    } else {
+      _glintAt.set((motion.glint * 1.2 - 0.1) * size.height - (size.height - geometry.anchor.dy));
+      _glintLight.set(motion.glintLight);
+    }
+    _error.set((feed.cents / 50).clamp(-1.0, 1.0) * geometry.down * 0.75);
     _still.set(motion.reduced ? 1 : 0);
     _glow.set(0.26 * open);
     _colour(open);

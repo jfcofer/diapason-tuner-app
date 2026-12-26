@@ -7,7 +7,7 @@
 
 precision highp float;
 
-uniform vec2 uAnchor;    // Where the string stands: the sweep's leftmost point.
+uniform vec2 uAnchor;    // Where the string stands now; coiled, the sweep's leftmost point.
 uniform float uCurve;    // Curvature, 1/px. Zero is a straight string.
 uniform vec2 uEnds;      // How far the string runs down and up from the anchor, in px.
 uniform vec2 uCut;       // Where it fades out, down and up: past the edges while it is straight.
@@ -15,7 +15,7 @@ uniform vec4 uBand;      // Half the string's thickness, half a band's, half the
 uniform float uOpen;     // 0 one line, 1 two bands.
 uniform float uPeriod;   // The inner band's segment and the space after it, in px. The outer's is half.
 uniform vec2 uPhase;     // Periods turned: inner, outer.
-uniform vec3 uSwing;     // The string's displacement now in its first and third mode, and its envelope.
+uniform vec4 uSwing;     // The string's displacement now in its first and third mode, and how far each goes.
 uniform float uLoops;    // Displacement of the short loops that become segments.
 uniform float uLit;      // Light of the segments.
 uniform vec2 uGlint;     // Where the glint is along the string, and its light.
@@ -54,7 +54,7 @@ void main() {
   float q = 1.0 - uCurve * p.x;
   float m = sqrt(q * q + uCurve * uCurve * up * up);
   float d = (uCurve * dot(p, p) - 2.0 * p.x) / (m + 1.0);
-  if (abs(d) > REACH + uSwing.z) {
+  if (abs(d) > REACH + uSwing.z + uSwing.w) {
     fragColor = vec4(0.0);
     return;
   }
@@ -74,10 +74,13 @@ void main() {
 
   float track = max(cover(inner.x), cover(outer.x));
   float lit = max(cover(inner.y), cover(outer.y)) * uLit;
-  float glow = exp(-max(min(inner.y, outer.y), 0.0) / 7.0) * uGlow * uLit;
-  // A string swinging too fast to follow is a veil as wide as its swing.
-  float veil = uSwing.z < 0.25 ? 0.0 : 0.16 * cover(abs(d) - uSwing.z * first);
-  float glint = uGlint.y * exp(-pow((s - uGlint.x) / 70.0, 2.0));
+  // A string swings too fast to follow, and is seen as a long exposure: a veil as wide as its swing, and
+  // brightest at the edges, where it turns and so spends the most time.
+  float wide = uSwing.z * first + uSwing.w * abs(third);
+  float turning = min(abs(d) / max(wide, 0.5), 1.0);
+  float veil = smoothstep(0.5, 3.0, wide) * cover(abs(d) - wide) * (0.10 + 0.34 * pow(turning, 5.0));
+  float glint = uGlint.y * exp(-pow((s - uGlint.x) / 54.0, 2.0));
+  float glow = exp(-max(min(inner.y, outer.y), 0.0) / 7.0) * uGlow * uLit * (1.0 + 2.0 * glint);
 
   float shown = (1.0 - smoothstep(uCut.x - 72.0, uCut.x, -s)) * (1.0 - smoothstep(uCut.y - 72.0, uCut.y, s));
 

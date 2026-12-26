@@ -68,8 +68,10 @@ void main() {
     const times = {
       'coil': DiapasonMotion.coil,
       'uncoil': DiapasonMotion.uncoil,
+      'arrive': DiapasonMotion.arrive,
       'fade': DiapasonMotion.fade,
       'lock': DiapasonMotion.lock,
+      'wave': DiapasonMotion.wave,
       'glint': DiapasonMotion.glint,
       'glintEvery': DiapasonMotion.glintEvery,
     };
