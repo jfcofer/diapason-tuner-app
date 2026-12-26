@@ -1,14 +1,14 @@
 ---
 id: T-039
 title: A room that hums is not a note
-status: in-progress
+status: blocked
 milestone: M3
 owner: claude
 created: 2026-12-24
 ---
 
-**Next part:** a *pitched* hum that starts while the gate is open, or one over −50 dBFS as the app starts. It needs a recording of a real
-one under `adr/0037`, and a rule that tells it from a bowed note, whose plan the owner approves.
+**Blocked on a recording of a real hum** (since 2026-12-25), under `adr/0037`. What is left is a *pitched* hum that starts while the gate is
+open, or one over −50 dBFS as the app starts. It needs that recording, and a rule that tells it from a bowed note, whose plan the owner approves.
 
 ## Goal
 
