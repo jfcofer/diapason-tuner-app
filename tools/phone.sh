@@ -53,6 +53,7 @@ pair() {
 }
 
 notes() {
+    local chosen="${ANDROID_SERIAL:-}"
     use_android_device || return 1
     local file line stamp='' last='' follow=1
     [[ "${1:-}" == --once ]] && follow=0
@@ -76,7 +77,9 @@ notes() {
         done < <(adb logcat -b main -v time "${from[@]}" -s flutter:I 2>/dev/null)
         [[ $follow -eq 1 ]] || return 0
         echo "… the phone is out of reach; waiting for it" >&2
-        adb wait-for-device
+        # It may come back under another name, its address, so it is looked for anew.
+        [[ -n "$chosen" ]] || unset ANDROID_SERIAL
+        until use_android_device 2>/dev/null; do sleep 3; done
     done
 }
 

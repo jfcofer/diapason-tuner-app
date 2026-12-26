@@ -9,6 +9,8 @@
 # twice: on its cable and over Wi-Fi. Every script used to report either as "no device". Here:
 #   - ANDROID_SERIAL wins, if that device is ready;
 #   - one phone attached twice is one device, and the cable wins: it is faster and does not drop;
+#   - a phone on Wi-Fi that adb lost track of is connected to again, at its last address: adb 37.0.1 stops
+#     seeing one that is still there and still announcing itself;
 #   - anything else that is not exactly one ready device fails, naming what is attached and what to do.
 
 # How SERIAL is attached: cable, wifi or emulator. Wi-Fi debugging names a device by its mDNS service, or
@@ -28,11 +30,37 @@ android_power() {
     echo "${source:-battery}"
 }
 
+# Where the phone last answered over Wi-Fi, as address:port. The port changes when its switch is turned off.
+last_address() { printf '%s\n' "${XDG_CACHE_HOME:-$HOME/.cache}/diapason/phone-address"; }
+
+remember_address() { # SERIAL
+    local address="$1"
+    [[ "$(android_transport "$1")" == wifi ]] || return 0
+    if [[ "$1" == *._adb-tls-connect._tcp ]]; then
+        address="$(adb mdns services 2>/dev/null | tr -d '\r' \
+            | awk -F'\t' -v name="${1%%._adb-tls-connect._tcp}" '$1 == name { print $3; exit }')"
+    fi
+    [[ -n "$address" ]] || return 0
+    mkdir -p "$(dirname "$(last_address)")" && printf '%s\n' "$address" >"$(last_address)"
+}
+
 # Export ANDROID_SERIAL, or say on stderr why there is nothing to export and return 1.
 use_android_device() {
+    if [[ -z "${ANDROID_SERIAL:-}" && -s "$(last_address)" && -z "$(attached)" ]]; then
+        timeout 5 adb connect "$(<"$(last_address)")" >/dev/null 2>&1
+    fi
+    pick_android_device || return 1
+    remember_address "$ANDROID_SERIAL"
+    return 0
+}
+
+# What adb lists: a serial, a tab and a state on each line. A serial can hold spaces
+# ("adb-… (2)._adb-tls-connect._tcp"), so the tab is the separator.
+attached() { adb devices 2>/dev/null | tail -n +2 | tr -d '\r' | grep -v '^$'; }
+
+pick_android_device() {
     local serial state hardware chosen='' listed='' wanted="${ANDROID_SERIAL:-}"
     local -A by_phone=()
-    # A serial can hold spaces ("adb-… (2)._adb-tls-connect._tcp"), so the tab is the separator.
     while IFS=$'\t' read -r serial state; do
         [[ -n "$state" ]] || continue
         listed+="    $serial ($(android_transport "$serial"), $state)"$'\n'
@@ -47,7 +75,7 @@ use_android_device() {
         if [[ -z "${by_phone[$hardware]:-}" || "$(android_transport "$serial")" == cable ]]; then
             by_phone[$hardware]="$serial"
         fi
-    done < <(adb devices 2>/dev/null | tail -n +2 | tr -d '\r')
+    done < <(attached)
 
     if [[ ${#by_phone[@]} -eq 1 ]]; then
         for chosen in "${by_phone[@]}"; do :; done
@@ -79,14 +107,19 @@ self_test() {
     # `adb devices` prints $STUB; `adb shell getprop ro.serialno` maps a serial to its phone.
     cat >"$work/adb" <<'STUB'
 #!/usr/bin/env bash
-if [[ "$1" == devices ]]; then printf 'List of devices attached\n%b\n' "$STUB"; exit; fi
+here="$(dirname "$0")"
+case "$1" in
+    devices) printf 'List of devices attached\n%b\n' "$STUB"; [[ ! -f "$here/up" ]] || cat "$here/up"; exit ;;
+    connect) [[ "$2" == 10.0.0.9:4000 ]] && printf '%s\tdevice\n' "$2" >"$here/up"; exit ;;
+    mdns) printf 'List of discovered mdns services\nadb-PHONE1-aBc\t_adb-tls-connect._tcp\t10.0.0.9:4000\n'; exit ;;
+esac
 case "$ANDROID_SERIAL" in *PHONE1*) echo PHONE1 ;; *PHONE2*) echo PHONE2 ;; esac
 STUB
     chmod +x "$work/adb"
     # NAME ATTACHED WANTED EXPECTED: the serial chosen, or a part of the message it fails with.
     expect() {
         local got
-        got="$(PATH="$work:$PATH" STUB="$2" ANDROID_SERIAL="$3" bash "${BASH_SOURCE[0]}" 2>&1)"
+        got="$(PATH="$work:$PATH" XDG_CACHE_HOME="$work/cache" STUB="$2" ANDROID_SERIAL="$3" bash "${BASH_SOURCE[0]}" 2>&1)"
         if [[ "$got" == "$4" || ("$got" == ✗* && "$got" == *"$4"*) ]]; then
             echo "  ✓ $1"
         else
@@ -96,7 +129,7 @@ STUB
     }
     local cable='PHONE1' wifi='adb-PHONE1-aBc._adb-tls-connect._tcp' other='adb-PHONE2-xYz (2)._adb-tls-connect._tcp'
     echo "android-device self-test"
-    expect "nothing attached"                    ''                                    ''       'no Android device is ready'
+    expect "nothing attached, ever"              ''                                    ''       'no Android device is ready'
     expect "one phone on Wi-Fi"                  "$wifi\tdevice"                       ''       "$wifi"
     expect "a serial with a space in it"         "$other\tdevice"                      ''       "$other"
     expect "one phone twice: the cable wins"     "$wifi\tdevice\n$cable\tdevice"       ''       "$cable"
@@ -108,6 +141,9 @@ STUB
     expect "not authorised"                      "$cable\tunauthorized"                ''       'has not authorised'
     expect "offline"                             "$wifi\toffline"                      ''       'is offline'
     expect "an offline twin does not count"      "$wifi\toffline\n$cable\tdevice"      ''       "$cable"
+    expect "lost, and found at its last address" ''                                    ''       '10.0.0.9:4000'
+    printf '10.0.0.1:1\n' >"$work/cache/diapason/phone-address"; rm -- "$work/up"
+    expect "not there any more"                  ''                                    ''       'no Android device is ready'
     return "$failed"
 }
 
