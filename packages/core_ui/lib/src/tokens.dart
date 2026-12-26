@@ -97,11 +97,17 @@ abstract final class DiapasonMotion {
   /// And back.
   static const int uncoil = 700;
 
+  /// The string comes to its place when somebody starts to listen, and leaves it when nobody does.
+  static const int arrive = 600;
+
   /// A note that is over leaves the screen.
   static const int fade = 150;
 
   /// The strobe closes up and changes colour once the note is locked. Losing it takes no time at all.
   static const int lock = 220;
+
+  /// The wave of light that a lock sends along the strobe, once.
+  static const int wave = 900;
 
   /// The glint's way along the string.
   static const int glint = 2400;

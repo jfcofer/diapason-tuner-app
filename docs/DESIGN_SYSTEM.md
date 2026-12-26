@@ -9,9 +9,10 @@ This document owns the **visual and motion language**: direction, tokens, compon
 direction from the subject: **the instrument itself.** A string, brass, the felt of an open case, and the strobe disc that studio tuners
 have used since the 1930s.
 
-**The signature is one string.** At rest it stands upright at the left of the screen and trembles with the sound of the room. A note coils it
-into a strobe: a two-band sweep from the upper right, around the left, to the lower right, whose segments drift up when the note is sharp,
-down when it is flat, and **stop** when it is in tune. It is one object from launch to lock (`adr/0047`). Everything else is quiet so that it
+**The signature is one string.** At rest it stands upright, a third of the way into the screen, and trembles with the sound of the room. A note
+pulls it to the left and into a strobe: a two-band sweep that comes in from the upper right, goes over the top and around the left, and ends
+before the lower right, which stays open for the note. Its segments drift up when the note is sharp, down when it is flat, and **stop** when it is
+in tune. It is upright because only an upright string can become that sweep by bending alone, and because sharp and flat are up and down. It is one object from launch to lock (`adr/0047`). Everything else is quiet so that it
 can carry the app: generous space, one accent, no gradients for decoration, no cards, no title bar.
 
 **Trade dress.** Peterson's hardware set the direction, and this is a paid app. The segments' counts, proportions and rounding, the palette
@@ -54,11 +55,12 @@ Motion has to be earned in an app where one animation is a measuring instrument.
 
 | Moment | The string |
 |---|---|
-| Paused, or no microphone | Dark and still |
-| Listening | Lit. It trembles with the microphone's level, quick to answer and slow to die away, and a glint runs along it now and then |
+| Paused, or no microphone | Dark, still, and aside, at the left |
+| Listening starts | It slides to its place, light runs down it, and it rings once |
+| Listening | Lit. It trembles with the microphone's level, quick to answer and slow to die away, the higher mode first. It is drawn as a long exposure: a veil as wide as the swing, brightest at its edges. A glint runs along it now and then |
 | Struck, the note not known yet | It swings at once |
-| A note | It coils, opens into two bands, and its loops become segments that already turn at the true rate |
-| Locked | The segments stand; the bands close up and turn to `resolved`. Lost, both are gone at once: losing it must not feel gentle |
+| A note | Its middle is pulled to the left, it coils, opens into two bands, and its loops become segments that already turn at the true rate |
+| Locked (`adr/0049`) | The bands close up and turn to `resolved`, and one wave of light runs the whole sweep, once for each lock. The segments go on showing the true drift. Lost, all of it is gone at once: losing it must not feel gentle |
 | The note ends | Note and cents fade. The strobe stays, unlit, for 3 s, so that tuning one string does not coil it with every pluck. Then it uncoils and rings out |
 | A minute without a note | Lit and still, until something is played |
 
@@ -66,15 +68,17 @@ Motion has to be earned in an app where one animation is a measuring instrument.
 |---|---|---|
 | `coil` | 280 ms | String to strobe: a critically damped spring, which can turn back at any moment |
 | `uncoil` | 700 ms | And back |
+| `arrive` | 600 ms | The string to its place, or out of it, on the same spring |
 | `fade` | 150 ms | A note that is over |
 | `lock` | 220 ms | The bands close, ease-out cubic |
+| `wave` | 900 ms | The light a lock sends along the sweep |
 | `glint` | 2400 ms | One glint's way along the string |
 | `glintEvery` | 7000 ms | From one to the next |
 
 The strobe's rate and its clock are `adr/0047`'s. Its painter allocates nothing in a frame and repaints one `RepaintBoundary`
 (`ARCHITECTURE.md` §5). The budget is the display's own rate, and at least 60 fps on the Redmi.
 
-**Reduced motion** (the platform's animations off, or motion reduced): nothing coils, trembles or turns. One still shape gives way to another
+**Reduced motion** (the platform's animations off, or motion reduced): nothing coils, slides, trembles or turns. One still picture gives way to another
 behind a fade, and the lit part of the arc grows with the error, up or down from the middle.
 
 **The metronome** (M5) takes the same string and sweep: one arc at one radius, so that changing tabs turns the same object around. Its pulse
@@ -86,7 +90,7 @@ arrives *on* the beat's timestamp.
 |---|---|
 | `StrobeArc` | The string and the strobe, with room inside for the note. It takes a `StrobeLook` and a `StrobeFeed` |
 | `NoteGlyph` | The letter, its accidental and its octave |
-| `CentsReadout` | The cents, repainted with every reading |
+| `CentsReadout` | The cents, whole: a string's pitch wanders by more than a tenth. It changes only once the value is clearly nearer to the next |
 | `Lingering` | Shows what is new at once, and lets what is over fade |
 
 To come: `StringSelector` (presets), `TempoDial`, `TapTempoTarget`, `AccentPatternEditor` (M5), `SettingRow`, `SegmentedControl` (M6).
@@ -104,11 +108,11 @@ By the shape of the *window*, never the device:
 
 | Window | The tuner |
 |---|---|
-| Taller than wide | The sweep leaves the right edge. Under the note, its cents and state. At the bottom, beside the string, the microphone's control |
-| Wider than tall | The sweep is whole, at the left. Beside it the cents, the state and the control |
+| Taller than wide | The sweep leaves the right edge at the top. The note stands right of the middle, its cents and state under it. At the bottom, beside the string, the microphone's control |
+| Wider than tall | The same sweep at the left, leaving the bottom edge. Beside it the cents, the state and the control |
 
-The string runs from the top edge of the screen to the bottom one. Where the microphone needs an explanation, that takes the note's place
-beside the string. Text that outgrows its space scrolls. Usable from 320 dp, at 200 % text, in both shapes.
+The string runs from the top edge of the screen to the bottom one. The letter is about half as high as the sweep's radius: the strobe is what is read
+from afar. Where the microphone needs an explanation, that takes the note's place beside the string. Text that outgrows its space scrolls. Usable from 320 dp, at 200 % text, in both shapes.
 
 To come: tabs at the bottom, and a rail from 600 dp, once a second screen exists (M5). Two panes from 840 dp, and hinges (M6).
 
@@ -116,7 +120,7 @@ To come: tabs at the bottom, and a rail from 600 dp, once a second screen exists
 
 `PRODUCT_SPEC.md` §4 is the requirement. How the tuner meets it:
 
-- **Four channels say "in tune":** the stall, the closed bands, the colour, and the words. Never colour alone.
+- **Four channels say "in tune":** the slowing strobe, the closed bands, the colour, and the words. Never colour alone.
 - **A live region says the note once it has settled,** "F sharp 2, 4 cents flat", at most every 2 s, and the state while there is no note. The
   picture and the running numbers are out of the semantics tree.
 - **Words say what to do:** "Flat: tune up".

@@ -46,11 +46,12 @@ class _Tuner extends ConsumerWidget {
           child: StrobeArc(
             look: look,
             feed: ref.watch(tunerSignalProvider).strobe,
+            below: wide ? 0 : NoteWords.roomIn(context),
             child: explains ? null : NoteBlock(words: !wide),
           ),
         ),
         Positioned.fill(
-          left: wide && !explains ? space.sweep.right + 24 : space.string + 24,
+          left: 24 + (explains ? space.aside : (wide ? space.sweep.right : space.listening)),
           right: 24,
           child: SafeArea(child: _Controls(words: wide && !explains)),
         ),
