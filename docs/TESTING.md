@@ -48,10 +48,10 @@ deterministic the test must be.
   the same abstract interface, and a shared conformance suite runs against both (the real one only
   in the integration job). A fake that drifts from the real engine is worse than no fake.
 - **Golden tests** are the primary defence for a heavily painted UI. Run them in a pinned Linux
-  environment only: the `ubuntu-24.04` CI runner with Flutter at the pin and bundled fonts only.
-  Font rendering differs by platform, and goldens generated on a Mac will fail on CI forever. The
-  regeneration path is decided with the first golden in M3; until then `just goldens-update`
-  refuses to run (`adr/0016`).
+  environment only: the `ubuntu-24.04` CI runner with Flutter at the pin and bundled fonts only (`adr/0016`).
+  They carry the tag `golden`, which `just test-dart` leaves out. When a change is meant to show, push it,
+  let the `goldens` job draw the new images, fetch them with `just goldens-update`, **look at each**, and
+  commit them (`adr/0048`).
 - Device tests with `patrol` (`adr/0026`) in `apps/diapason/patrol_test/`, run by
   `just test-integration-android`: the real engine, the microphone dialog, Home and recents. Each
   test starts from cleared app data. Patrol cannot lock the screen or revoke a permission in

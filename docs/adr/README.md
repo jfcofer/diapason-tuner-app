@@ -36,7 +36,7 @@ agent from "improving" a deliberate choice.
 | [0013](0013-name-and-bundle-id.md) | Locale-aware name, ASCII identifiers, `dev.jfcofer.diapason` | Accepted |
 | [0014](0014-drop-custom-lint.md) | Drop custom_lint for first-party analyzer plugins | Accepted |
 | [0015](0015-pin-rust-toolchain.md) | Pin the Rust toolchain to an exact release | Accepted |
-| [0016](0016-goldens-environment.md) | Goldens on the pinned Ubuntu runner, no third-party container | Accepted |
+| [0016](0016-goldens-environment.md) | Goldens on the pinned Ubuntu runner, no third-party container | Accepted, in part superseded by 0048 |
 | [0017](0017-project-licence.md) | Project licence: FSL-1.1-ALv2 (Apache-2.0 after two years) | Accepted |
 | [0018](0018-lossy-numeric-conversions.md) | Lossy numeric conversions live in one audited module | Accepted |
 | [0019](0019-min-sdk-28.md) | Raise Android minSdk to 28 | Accepted |
@@ -67,3 +67,5 @@ agent from "improving" a deliberate choice.
 | [0044](0044-settings-stay-on-the-phone.md) | Settings stay on the phone: stored with shared_preferences, never backed up | Accepted |
 | [0045](0045-flutter-3-50.md) | Flutter 3.50.4: Material from `material_ui`, Android build tools as pins, the lockfile enforced; supersedes part of 0026 | Accepted |
 | [0046](0046-the-gate-hears-a-mean.md) | The gate learns and closes on the mean level of 100 ms, and opens on one block | Accepted |
+| [0047](0047-one-string-one-strobe.md) | One string coils into the strobe, which turns by the cents on the audio clock, drawn by one shader | Accepted |
+| [0048](0048-goldens-come-from-ci.md) | Golden images are the ones CI drew, fetched by a recipe; supersedes part of 0016 | Accepted |

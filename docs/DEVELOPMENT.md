@@ -97,7 +97,7 @@ Fast inner loops, for when `verify` is too slow to iterate against:
 just test-rust dsp::pitch     # nextest filter
 just test-dart feature_tuner  # one package
 just bench pitch              # criterion, one group
-just goldens-update           # regenerate goldens (refuses until M3 - adr/0016)
+just goldens-update           # fetch the goldens CI drew for this branch (adr/0048)
 ```
 
 Rust changes require a rebuild of the native library, so hot reload does not pick them up: `just run`
@@ -129,7 +129,7 @@ just phone notes    # each note the dev flavour heard, shown and saved, also wha
 | FRB "generated code is out of date" | Codegen/runtime mismatch or stale bindings | `just doctor` then `just gen` |
 | Android build fails after NDK bump | 16 KB alignment lost | NDK r28+ aligns by default; on r27 or below `-Wl,-z,max-page-size=16384` must reach the **Rust** link step, not just Gradle. Verify on the `.so`, never assume |
 | iOS build: missing arch on simulator | `aarch64-apple-ios-sim` target absent | `rustup target add aarch64-apple-ios-sim` |
-| Goldens fail only on your machine | Goldens are pinned to the CI runner (`adr/0016`) | Never `--update-goldens` locally |
+| Goldens fail only on your machine | Goldens are pinned to the CI runner (`adr/0016`, `adr/0048`) | Never commit what `--update-goldens` draws locally |
 | Tuner reads wrong on one Android device | Input preset fell back | Check the preset field in the snapshot; see `PLATFORM_AUDIO.md` §2 |
 | Metronome drifts | Something is using a wall clock | `AUDIO_ENGINE.md` §5 — the scheduling test should have caught it; add the case |
 
