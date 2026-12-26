@@ -112,13 +112,32 @@ while read -r import; do
             violation "core_ui imports $import" \
                 "core_ui takes its data as arguments so it stays golden-testable. State lives in feature_*."
             ;;
-        dart:io)
+        # Its tests may read a doc, as core_domain's may read a fixture (AGENTS.md §5 speaks of widgets).
+        "dart:io (in lib)")
             violation "core_ui imports $import" \
                 "core_ui must not touch the platform directly; inject a core_platform interface."
             ;;
     esac
-done < <(imports_of packages/core_ui)
+done < <(imports_of packages/core_ui; imports_of packages/core_ui lib | sed -n 's/^dart:io$/dart:io (in lib)/p')
 [[ $VIOLATIONS -eq $before ]] && ok "core_ui has no Riverpod and no direct platform access"
+
+# ── colours and typefaces live in core_ui ─────────────────────────────────────
+# A colour or a font named anywhere else is a second design system (docs/DESIGN_SYSTEM.md §1).
+raw_style='\b(Color(\.from(ARGB|RGBO))?\((0x|[0-9])|Colors\.|CupertinoColors\.|fontFamily:)'
+styled_by_hand() { grep -rnP "$raw_style" --include='*.dart' --exclude='*.g.dart' "$@" 2>/dev/null; }
+planted="$(mktemp -d)"
+printf '%s\n' 'const a = Color(0xFF000000);' 'final b = Colors.red;' "const c = TextStyle(fontFamily: 'X');" \
+    'final d = context.colors.brass;' 'final e = Color.lerp(a, b, 1);' >"$planted/a.dart"
+if [[ "$(styled_by_hand "$planted" | wc -l)" -ne 3 ]]; then
+    violation "the raw-style pattern no longer tells a token from a colour" "Fix raw_style in tools/check-deps.sh."
+fi
+rm -r -- "$planted"
+before=$VIOLATIONS
+while read -r hit; do
+    [[ -z "$hit" ]] && continue
+    violation "a colour or a typeface outside core_ui: $hit" "Take it from DiapasonColors or the theme, or add a token."
+done < <(styled_by_hand packages/feature_*/lib apps/*/lib)
+[[ $VIOLATIONS -eq $before ]] && ok "every colour and typeface comes from core_ui"
 
 # ── nothing may depend on the app shell ───────────────────────────────────────
 before=$VIOLATIONS

@@ -130,12 +130,13 @@ test-rust filter="":
 test-dart package="":
     @tools/test-dart.sh "{{package}}"      # [T-001] melos-scoped, or all packages if empty
 
-# Goldens are authoritative only on the pinned CI runner - see docs/adr/0016.
+# Compare the painted UI with its committed images. Only the pinned CI runner's word counts (adr/0048).
 goldens:
-    @tools/goldens.sh check                # [T-001]
+    @tools/goldens.sh check                # [T-032]
 
+# The images CI drew for this branch's last commit, to look at and commit.
 goldens-update:
-    @tools/goldens.sh update               # [T-001]
+    @tools/goldens.sh update               # [T-032]
 
 # Regenerating must produce no diff. Scoped to the paths `gen` writes: a bare `git diff` here
 # reports every uncommitted edit as "codegen drift", which is a lie with a confusing fix attached.
