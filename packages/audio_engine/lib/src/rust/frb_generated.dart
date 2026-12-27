@@ -1547,8 +1547,9 @@ class AudioSessionImpl extends RustOpaque implements AudioSession {
   void setMicrophoneAccess({required bool granted}) => RustLib.instance.api
       .crateApiSessionAudioSessionSetMicrophoneAccess(that: this, granted: granted);
 
-  /// Deliver a snapshot to `sink` about 30 times a second, replacing any earlier subscriber.
-  /// Delivery stops when Dart cancels the stream.
+  /// Deliver a snapshot to `sink` about 30 times a second while a stream runs or is being reopened, and
+  /// once after each request otherwise, replacing any earlier subscriber (`docs/adr/0050`). Delivery
+  /// stops when Dart cancels the stream.
   ///
   /// # Errors
   /// [`AudioSessionError::Gone`] if the session has shut down.

@@ -42,7 +42,7 @@ agent from "improving" a deliberate choice.
 | [0019](0019-min-sdk-28.md) | Raise Android minSdk to 28 | Accepted |
 | [0020](0020-android-audio-binding.md) | Android audio: AAudio through raw `ndk-sys`, with our own wrapper | Accepted |
 | [0021](0021-panic-abort.md) | Release builds abort on panic; the FFI surface is panic-free by construction | Accepted |
-| [0022](0022-stream-supervisor-crate.md) | A `session` crate supervises the stream and replays desired state | Accepted |
+| [0022](0022-stream-supervisor-crate.md) | A `session` crate supervises the stream and replays desired state | Accepted, in part superseded by 0050 |
 | [0023](0023-kotlin-formatting.md) | Format Kotlin with a pinned ktfmt, kotlinlang style | Accepted |
 | [0024](0024-platform-channels-and-device-capabilities.md) | Pigeon platform channels; Rust picks the preset; the session is told the permission | Accepted |
 | [0025](0025-stream-tuning.md) | Grow the output buffer as session policy; discard input only at start-up | Accepted |
@@ -70,3 +70,4 @@ agent from "improving" a deliberate choice.
 | [0047](0047-one-string-one-strobe.md) | One string coils into the strobe, which turns by the cents on the audio clock, drawn by one shader | Accepted |
 | [0048](0048-goldens-come-from-ci.md) | Golden images are the ones CI drew, fetched by a recipe; supersedes part of 0016 | Accepted |
 | [0049](0049-the-lock-takes-a-median.md) | The lock judges the median of 250 ms on the note the needle shows; supersedes part of 0032 | Accepted |
+| [0050](0050-a-stopped-session-speaks-when-asked.md) | A session with no stream sleeps, and speaks once when asked; supersedes part of 0022 | Accepted |

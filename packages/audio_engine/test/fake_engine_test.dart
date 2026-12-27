@@ -11,7 +11,7 @@ class _IgnoresPermission extends FakeAudioEngine {
   new() : super(microphoneWorks: false);
 
   @override
-  void setMicrophoneAccess({required bool granted}) {}
+  void setMicrophoneAccess({required bool granted}) => emit(current);
 }
 
 /// An engine whose readings do not care whether the microphone is open.
@@ -95,6 +95,33 @@ void main() {
     final first = await engine.snapshots.first;
     expect(first.state, SessionState.running);
     expect(first.inputActive, isTrue);
+  });
+
+  test('nothing said while a listener joins is lost on it', () async {
+    final engine = FakeAudioEngine();
+    final heard = <SessionState>[];
+    final listening = engine.snapshots.listen((s) => heard.add(s.state));
+    engine
+      ..start(input: false)
+      ..stop();
+    await pumpEventQueue();
+    expect(heard, [SessionState.stopped, SessionState.running, SessionState.stopped]);
+    await listening.cancel();
+  });
+
+  test('a stopped engine answers every command, and says nothing else', () async {
+    final engine = FakeAudioEngine();
+    var said = 0;
+    final listening = engine.snapshots.listen((_) => said++);
+    await pumpEventQueue();
+    expect(said, 1);
+    engine
+      ..setMicrophoneAccess(granted: true)
+      ..stopTone()
+      ..stop();
+    await pumpEventQueue();
+    expect(said, 4);
+    await listening.cancel();
   });
 
   test('a permitted microphone the device refuses is blamed on the device', () {

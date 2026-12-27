@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:audio_engine/src/engine_facade.dart';
+import 'package:audio_engine/src/latest.dart';
 import 'package:core_domain/core_domain.dart';
 
 /// In-memory [EngineHandle] used by every UI test.
@@ -22,7 +23,7 @@ class FakeAudioEngine implements EngineHandle {
           );
 
   final EngineStatus _status;
-  final StreamController<SessionSnapshot> _controller = StreamController.broadcast();
+  late final Latest<SessionSnapshot> _snapshots = Latest(current);
   final StreamController<TunerReading> _readings = StreamController.broadcast();
 
   /// Whether a permitted microphone opens. False plays a device that refuses it.
@@ -37,8 +38,7 @@ class FakeAudioEngine implements EngineHandle {
   /// How many times [initialize] has been called.
   int initializeCount = 0;
 
-  /// The latest snapshot, which every new listener of [snapshots] receives first. The real engine
-  /// publishes every ~33 ms, so its listeners get the current state almost as promptly.
+  /// The latest snapshot, which every new listener of [snapshots] receives first.
   SessionSnapshot current = const SessionSnapshot(
     state: SessionState.stopped,
     sampleRate: 0,
@@ -52,10 +52,7 @@ class FakeAudioEngine implements EngineHandle {
   EngineStatus status() => _status;
 
   @override
-  Stream<SessionSnapshot> get snapshots async* {
-    yield current;
-    yield* _controller.stream;
-  }
+  Stream<SessionSnapshot> get snapshots => _snapshots.stream;
 
   @override
   Stream<TunerReading> get readings => _readings.stream;
@@ -75,7 +72,11 @@ class FakeAudioEngine implements EngineHandle {
     _microphoneGranted = granted;
     // The real session follows a change on its next tick; the fake applies it at once. Repeating
     // a grant is not a new fact, so, as in the real session, it retries nothing.
-    if (current.state == SessionState.running && !repeatedGrant) _publishRunning();
+    if (current.state == SessionState.running && !repeatedGrant) {
+      _publishRunning();
+    } else {
+      _publish(current);
+    }
   }
 
   void _publishRunning() {
@@ -161,6 +162,6 @@ class FakeAudioEngine implements EngineHandle {
 
   void _publish(SessionSnapshot snapshot) {
     current = snapshot;
-    _controller.add(snapshot);
+    _snapshots.add(snapshot);
   }
 }

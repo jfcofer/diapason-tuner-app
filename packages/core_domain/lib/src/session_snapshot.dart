@@ -210,7 +210,7 @@ class StreamDiagnostics {
       'error: $lastError)';
 }
 
-/// The audio session at one moment, as the engine publishes it about 30 times a second.
+/// The audio session at one moment, as the engine publishes it: about 30 times a second while a stream runs.
 ///
 /// Discrete fields ([state], [inputActive], [fault], …) belong in Riverpod state. [inputRms] is a
 /// continuous signal: anything that animates it should listen to the stream directly rather than

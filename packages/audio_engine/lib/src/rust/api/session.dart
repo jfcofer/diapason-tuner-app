@@ -26,8 +26,9 @@ abstract class AudioSession implements RustOpaqueInterface {
   /// [`AudioSessionError::Gone`] if the session has shut down.
   void setMicrophoneAccess({required bool granted});
 
-  /// Deliver a snapshot to `sink` about 30 times a second, replacing any earlier subscriber.
-  /// Delivery stops when Dart cancels the stream.
+  /// Deliver a snapshot to `sink` about 30 times a second while a stream runs or is being reopened, and
+  /// once after each request otherwise, replacing any earlier subscriber (`docs/adr/0050`). Delivery
+  /// stops when Dart cancels the stream.
   ///
   /// # Errors
   /// [`AudioSessionError::Gone`] if the session has shut down.

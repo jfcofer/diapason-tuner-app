@@ -93,7 +93,8 @@ Five threads matter:
    update rather than glitching audio.
 3. **Session thread** (Rust, normal priority, `rust/crates/session`, `adr/0022`) — owns the stream:
    takes Dart's commands from an `mpsc` channel and forwards them to the SPSC queue, rebuilds the
-   stream when the platform breaks it, and publishes a snapshot to Dart ~30 times a second. It also
+   stream when the platform breaks it, and publishes a snapshot to Dart ~30 times a second. With no
+   stream open or coming it sleeps, and publishes once after each command (`adr/0050`). It also
    says which stream's readings may go out, so none follows a stop.
 4. **Dart UI isolate** — subscribes to the snapshot stream, renders. Sends commands.
 5. **Dart platform/lifecycle** — permissions, session activation, background transitions.

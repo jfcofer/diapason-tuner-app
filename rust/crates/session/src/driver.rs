@@ -10,7 +10,7 @@ use thiserror::Error;
 use crate::analysis::{AnalysisThread, TunerReading};
 use crate::{MicrophoneAccess, SessionSnapshot, Supervisor, TunerSettings};
 
-/// How often the supervisor checks the stream and the subscriber gets a snapshot: ~30 Hz, the
+/// How often the supervisor checks a stream and the subscriber gets a snapshot of it: ~30 Hz, the
 /// rate the UI is designed around (`docs/ARCHITECTURE.md` §4). The throttle lives here, in Rust.
 const SNAPSHOT_INTERVAL: Duration = Duration::from_millis(33);
 
@@ -40,6 +40,13 @@ fn snapshot_due(at: &mut Duration, now: Duration) -> bool {
     true
 }
 
+/// How long to wait at `now` for a request before doing something without one, or `None` for as long as it
+/// takes. With no stream open or coming, nothing changes until somebody asks, so once what they asked
+/// for last is `told`, there is nothing to wake for (`docs/adr/0050`).
+fn patience(idle: bool, told: bool, snapshot_at: Duration, now: Duration) -> Option<Duration> {
+    (!idle || !told).then(|| snapshot_at.saturating_sub(now))
+}
+
 enum Control {
     Start { input: bool },
     Stop,
@@ -66,9 +73,11 @@ pub enum SessionError {
 /// A running audio session: a [`Supervisor`] on its own thread (`docs/adr/0022`), and the tuner's
 /// analysis on another (`docs/adr/0041`).
 ///
-/// Every method returns at once. The session thread applies the request, ticks the supervisor about
-/// every 33 ms, and publishes a snapshot to its subscriber at the same rate. The analysis thread
-/// publishes the tuner's readings, as they come, while the microphone is open.
+/// Every method returns at once, and the session thread applies the request. While a stream runs or is
+/// being reopened, that thread ticks the supervisor about every 33 ms and publishes a snapshot to its
+/// subscriber at the same rate. Otherwise it sleeps, and publishes once after each request, or once for
+/// several that come within 33 ms (`docs/adr/0050`). The analysis thread publishes the tuner's readings,
+/// as they come, while the microphone is open.
 ///
 /// Dropping the session stops the stream and joins the thread, so the drop blocks for as long as
 /// the platform takes to stop: up to half a second on Android. Drop it only where that wait is
@@ -149,8 +158,8 @@ impl Session {
         self.send(Control::SetTuner(settings))
     }
 
-    /// Deliver snapshots to `subscriber`, replacing any earlier one. It runs on the session thread,
-    /// so it must return quickly.
+    /// Deliver snapshots to `subscriber`, replacing any earlier one, starting with the session as it is
+    /// now. It runs on the session thread, so it must return quickly.
     ///
     /// # Errors
     /// [`SessionError::Gone`] if the session thread has exited.
@@ -201,10 +210,15 @@ fn run<B: AudioBackend>(
     let now_ns = || u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
     let mut snapshots: Option<Subscriber<SessionSnapshot>> = None;
     let mut snapshot_at = Duration::ZERO;
+    let mut told = true;
 
     loop {
-        let wait = snapshot_at.saturating_sub(started.elapsed());
-        match requests.recv_timeout(wait) {
+        let request = match patience(supervisor.is_idle(), told, snapshot_at, started.elapsed()) {
+            Some(wait) => requests.recv_timeout(wait),
+            None => requests.recv().map_err(|_| RecvTimeoutError::Disconnected),
+        };
+        told &= request.is_err();
+        match request {
             Ok(Control::Shutdown) | Err(RecvTimeoutError::Disconnected) => break,
             Ok(Control::Start { input }) => supervisor.start(input, now_ns()),
             Ok(Control::Stop) => supervisor.stop(),
@@ -231,8 +245,11 @@ fn run<B: AudioBackend>(
         if let (Some(epoch), Some(analyzer)) = (epoch, supervisor.take_analyzer()) {
             analysis.listen(epoch, analyzer);
         }
-        if due && snapshots.is_some() {
-            deliver(&mut snapshots, &supervisor.snapshot());
+        if due {
+            told = true;
+            if snapshots.is_some() {
+                deliver(&mut snapshots, &supervisor.snapshot());
+            }
         }
     }
     supervisor.stop();
@@ -285,7 +302,8 @@ mod tests {
         session
             .subscribe(move |snapshot| sender.send(snapshot.clone()).is_ok())
             .expect("subscribe");
-        // Snapshots keep coming, so the deadline bounds the whole wait, not each receive.
+        // Snapshots keep coming while a stream runs, so the deadline bounds the whole wait, not each
+        // receive.
         let until = |holds: &dyn Fn(&SessionSnapshot) -> bool| {
             let started = Instant::now();
             loop {
@@ -311,6 +329,97 @@ mod tests {
         assert_eq!(refused.state, SessionState::Running);
         assert!(!refused.input_active);
         assert_eq!(refused.input_fault, Some(crate::Fault::PermissionDenied));
+    }
+
+    #[test]
+    fn only_an_idle_session_with_nothing_to_tell_waits_for_as_long_as_it_takes() {
+        let ms = Duration::from_millis;
+        assert_eq!(patience(true, true, ms(0), ms(500)), None);
+        // A request is told at the next snapshot due, idle or not.
+        assert_eq!(patience(true, false, ms(533), ms(501)), Some(ms(32)));
+        for told in [true, false] {
+            assert_eq!(patience(false, told, ms(533), ms(501)), Some(ms(32)));
+            assert_eq!(patience(false, told, ms(533), ms(600)), Some(ms(0)));
+        }
+    }
+
+    #[test]
+    fn a_stopped_session_answers_every_request_and_the_last_of_a_burst() {
+        let session = Session::spawn(OfflineBackend::new(BlockPattern::Fixed(256))).expect("spawn");
+        let (sender, snapshots) = mpsc::channel();
+        // Nothing has run yet, and a new subscriber is told so.
+        for _ in 0..2 {
+            let sender = sender.clone();
+            session
+                .subscribe(move |snapshot| sender.send(snapshot.state).is_ok())
+                .expect("subscribe");
+            assert_eq!(snapshots.recv_timeout(DEADLINE), Ok(SessionState::Stopped));
+        }
+        for _ in 0..5 {
+            session.stop_tone().expect("stop the tone");
+            assert_eq!(snapshots.recv_timeout(DEADLINE), Ok(SessionState::Stopped));
+        }
+        // However many of these one snapshot tells of, the last request gets its say.
+        let (sender, faults) = mpsc::channel();
+        session
+            .subscribe(move |snapshot| sender.send(snapshot.input_fault).is_ok())
+            .expect("subscribe");
+        session.start(false).expect("start");
+        session.stop().expect("stop");
+        session
+            .set_microphone_access(MicrophoneAccess::Denied)
+            .expect("set access");
+        session.start(true).expect("start with the microphone");
+        while faults.recv_timeout(DEADLINE).expect("a snapshot").is_none() {}
+    }
+
+    /// A device that refuses whatever it is asked for, which no retry would change.
+    struct Refusing;
+
+    impl AudioBackend for Refusing {
+        fn name(&self) -> &'static str {
+            "refusing"
+        }
+
+        fn open(
+            &mut self,
+            _config: StreamConfig,
+            _callback: Box<dyn AudioCallback>,
+        ) -> diapason_audio_io::Result<StreamHandle> {
+            Err(AudioError::UnsupportedConfiguration("anything".to_owned()))
+        }
+
+        fn actual_config(&self) -> Option<StreamConfig> {
+            None
+        }
+
+        fn timestamp(&self) -> Option<StreamTimestamp> {
+            None
+        }
+
+        fn close(&mut self) -> Result<(), AudioError> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_session_that_gives_up_says_so_and_can_still_be_asked() {
+        let session = Session::spawn(Refusing).expect("spawn");
+        let (sender, snapshots) = mpsc::channel();
+        session.start(false).expect("start");
+        session
+            .subscribe(move |s| sender.send((s.state, s.fault)).is_ok())
+            .expect("subscribe");
+        for _ in 0..3 {
+            assert_eq!(
+                snapshots.recv_timeout(DEADLINE),
+                Ok((
+                    SessionState::Failed,
+                    Some(crate::Fault::ConfigurationUnsupported)
+                ))
+            );
+            session.stop_tone().expect("ask again");
+        }
     }
 
     #[test]
@@ -448,11 +557,15 @@ mod tests {
             }
 
             session.stop().expect("stop");
-            // From two threads, but past the first stopped snapshot there are only those.
+            // From two threads, but past the first stopped snapshot there are only those, one for each
+            // request.
             let mut stopped = 0;
             while stopped < 5 {
                 match events.recv_timeout(DEADLINE).expect("an event") {
-                    Event::Snapshot(SessionState::Stopped) => stopped += 1,
+                    Event::Snapshot(SessionState::Stopped) => {
+                        stopped += 1;
+                        session.stop_tone().expect("ask again");
+                    }
                     Event::Snapshot(_) => assert_eq!(stopped, 0),
                     Event::Reading(late) => assert_eq!(stopped, 0, "{late:?} after the stop"),
                 }
