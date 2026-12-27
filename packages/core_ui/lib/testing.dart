@@ -6,17 +6,16 @@ import 'package:core_ui/src/strobe_motion.dart';
 import 'package:core_ui/src/tokens.dart';
 import 'package:flutter/services.dart';
 
-/// Loads the bundled faces and the strobe's shader, which a test does not do by itself. Without it, text is
+/// Loads the bundled face and the strobe's shader, which a test does not do by itself. Without it, text is
 /// boxes and there is no string.
 Future<void> loadDiapasonAssets() async {
-  for (final (family, file) in const [
-    (DiapasonFonts.note, 'instrument_serif/InstrumentSerif-Regular.ttf'),
-    (DiapasonFonts.text, 'instrument_sans/InstrumentSans-Variable.ttf'),
-  ]) {
-    final loader = FontLoader('packages/${DiapasonFonts.package}/$family')
-      ..addFont(rootBundle.load('packages/${DiapasonFonts.package}/fonts/$file'));
-    await loader.load();
-  }
+  final face = FontLoader('packages/${DiapasonFonts.package}/${DiapasonFonts.text}')
+    ..addFont(
+      rootBundle.load(
+        'packages/${DiapasonFonts.package}/fonts/instrument_sans/InstrumentSans-Variable.ttf',
+      ),
+    );
+  await face.load();
   await StrobeArc.load();
 }
 

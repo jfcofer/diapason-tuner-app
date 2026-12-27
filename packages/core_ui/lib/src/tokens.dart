@@ -116,14 +116,15 @@ abstract final class DiapasonMotion {
   static const int glintEvery = 7000;
 }
 
-/// The two bundled faces, both from one family.
+/// The one bundled face. Its figures are tabular wherever a number changes.
 abstract final class DiapasonFonts {
-  /// The note, and nothing else.
-  static const String note = 'InstrumentSerif';
-
-  /// Everything else. Its figures are tabular wherever a number changes.
+  /// The face, for everything.
   static const String text = 'InstrumentSans';
 
-  /// The package that bundles them.
+  /// How the note is cut from it: a little heavier and narrower than text, to be read from afar beside the
+  /// strobe.
+  static const List<FontVariation> note = [FontVariation('wght', 560), FontVariation('wdth', 88)];
+
+  /// The package that bundles it.
   static const String package = 'core_ui';
 }

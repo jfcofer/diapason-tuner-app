@@ -34,8 +34,9 @@ class NoteGlyph extends StatelessWidget {
         // The space for the accidental and the octave is always there, so the letter never moves.
         final size = (constraints.maxWidth / 0.92).clamp(0.0, constraints.maxHeight / 0.8);
         final style = TextStyle(
-          fontFamily: DiapasonFonts.note,
+          fontFamily: DiapasonFonts.text,
           package: DiapasonFonts.package,
+          fontVariations: DiapasonFonts.note,
           fontSize: size,
           height: 0.8,
           color: color,
@@ -80,7 +81,7 @@ class NoteGlyph extends StatelessWidget {
   );
 }
 
-/// A sharp sign, drawn because neither bundled face has one.
+/// A sharp sign, drawn because the bundled face has none.
 class _Sharp extends CustomPainter {
   const new(this.color);
 
@@ -91,10 +92,10 @@ class _Sharp extends CustomPainter {
     final (w, h) = (size.width, size.height);
     final thin = Paint()
       ..color = color
-      ..strokeWidth = w * 0.09;
+      ..strokeWidth = w * 0.13;
     final thick = Paint()
       ..color = color
-      ..strokeWidth = w * 0.2;
+      ..strokeWidth = w * 0.17;
     canvas
       ..drawLine(Offset(w * 0.32, h * 0.08), Offset(w * 0.32, h), thin)
       ..drawLine(Offset(w * 0.68, 0), Offset(w * 0.68, h * 0.92), thin)

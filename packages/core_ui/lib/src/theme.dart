@@ -34,13 +34,8 @@ abstract final class DiapasonTheme {
   }
 }
 
-/// Puts the bundled faces' licences in the app's licence page, as the OFL asks. Call it once, at start.
-void addFontLicenses() => LicenseRegistry.addLicense(() async* {
-  for (final (name, folder) in const [
-    ('Instrument Serif', 'instrument_serif'),
-    ('Instrument Sans', 'instrument_sans'),
-  ]) {
-    final text = await rootBundle.loadString('packages/core_ui/fonts/$folder/OFL.txt');
-    yield LicenseEntryWithLineBreaks([name], text);
-  }
+/// Puts the bundled face's licence in the app's licence page, as the OFL asks. Call it once, at start.
+void addFontLicense() => LicenseRegistry.addLicense(() async* {
+  final text = await rootBundle.loadString('packages/core_ui/fonts/instrument_sans/OFL.txt');
+  yield LicenseEntryWithLineBreaks(const ['Instrument Sans'], text);
 });

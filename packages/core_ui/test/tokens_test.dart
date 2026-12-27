@@ -81,12 +81,10 @@ void main() {
     expect(written.keys, isEmpty, reason: 'rows that name nothing in the code');
   });
 
-  testWidgets('both faces have their licence in the app', (tester) async {
-    addFontLicenses();
+  testWidgets('the face has its licence in the app', (tester) async {
+    addFontLicense();
     final licences = await tester.runAsync(() => LicenseRegistry.licenses.toList());
-    for (final face in ['Instrument Serif', 'Instrument Sans']) {
-      final entry = licences!.firstWhere((l) => l.packages.contains(face));
-      expect(entry.paragraphs.map((p) => p.text).join(), contains('SIL Open Font License'));
-    }
+    final entry = licences!.firstWhere((l) => l.packages.contains('Instrument Sans'));
+    expect(entry.paragraphs.map((p) => p.text).join(), contains('SIL Open Font License'));
   });
 }

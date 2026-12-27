@@ -16,7 +16,7 @@ in tune. It is upright because only an upright string can become that sweep by b
 can carry the app: generous space, one accent, no gradients for decoration, no cards, no title bar.
 
 **Trade dress.** Peterson's hardware set the direction, and this is a paid app. The segments' counts, proportions and rounding, the palette
-and the faces are our own. `T-033` has the limits, and M7 a legal review.
+and the string are our own. `T-033` has the limits, and M7 a legal review.
 
 ### Colours
 
@@ -38,9 +38,11 @@ Light is a theme of its own, for tuning outdoors: the same hues, dark enough to 
 
 ### Type
 
-Two bundled faces of one family, both OFL, their licences in the app's licence page. **`Instrument Serif`** sets the note and nothing else.
-**`Instrument Sans`** sets everything else, with tabular figures wherever a number changes, so a readout does not shiver. Neither has a
-sharp sign, so `NoteGlyph` draws one. The note does not grow with the system's text size, as it is already as large as its space; all other text does.
+One bundled face, **`Instrument Sans`**, OFL, its licence in the app's licence page. The note is cut a little heavier and narrower from it, to be read from
+afar beside the strobe. Figures are tabular wherever a number changes, so a readout does not shiver. The face has no sharp sign, so `NoteGlyph` draws
+one. The note does not grow with the system's text size, as it is already as large as its space; all other text does.
+
+The note was first in a serif, for character. The owner did not like it (2026-12-26): the string and the strobe have enough of their own.
 
 ## 2. Scale and spacing
 
