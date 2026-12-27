@@ -58,19 +58,25 @@ Motion has to be earned in an app where one animation is a measuring instrument.
 | Moment | The string |
 |---|---|
 | Paused, or no microphone | Dark, still, and aside, at the left |
-| Listening starts | It slides to its place, light runs down it, and it rings once |
-| Listening | Lit. It trembles with the microphone's level, quick to answer and slow to die away, the higher mode first. It is drawn as a long exposure: a veil as wide as the swing, brightest at its edges. A glint runs along it now and then |
+| Listening starts | It slides to its place, light runs down it, and it is struck once |
+| Listening | Lit. It trembles with the microphone's level, quick to answer and slow to die away. It is drawn as a long exposure: a veil as wide as the swing, brightest at its edges. A glint runs along it now and then. In a quiet room it sways, by less than 2 dp and far too slowly to be taken for sound, so that a tuner that hears nothing still looks awake |
 | Struck, the note not known yet | It swings at once |
 | A note | Its middle is pulled to the left, it coils, opens into two bands, and its loops become segments that already turn at the true rate |
 | Locked (`adr/0049`) | The bands close up and turn to `resolved`, and one wave of light runs the whole sweep, once for each lock. The segments go on showing the true drift. Lost, all of it is gone at once: losing it must not feel gentle |
 | The note ends | Note and cents fade. The strobe stays, unlit, for 3 s, so that tuning one string does not coil it with every pluck. Then it uncoils and rings out |
 | A minute without a note | Lit and still, until something is played |
 
+**A stroke is a real one.** The string is the sum of its first four modes, each as many times faster than the first as its number, and dying away as many
+times sooner. A stroke near the lower end sends a bend up the string, which comes back turned over and settles into the slow first mode. It gives the
+string speed and not place, so that it goes on from wherever it is.
+
 | Name | Time | What |
 |---|---|---|
 | `coil` | 280 ms | String to strobe: a critically damped spring, which can turn back at any moment |
 | `uncoil` | 700 ms | And back |
 | `arrive` | 600 ms | The string to its place, or out of it, on the same spring |
+| `swing` | 320 ms | There and back once, in the string's first mode. A bend takes as long to run up and back |
+| `sway` | 5600 ms | There and back once, in a quiet room |
 | `fade` | 150 ms | A note that is over |
 | `lock` | 220 ms | The bands close, ease-out cubic |
 | `wave` | 900 ms | The light a lock sends along the sweep |

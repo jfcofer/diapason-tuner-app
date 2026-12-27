@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:core_ui/src/strobe_geometry.dart';
@@ -15,8 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 const Size _size = Size(360, 640);
 final StrobeGeometry _geometry = StrobeGeometry.fit(_size);
 
-/// Paints [motion] as the app does, and gives back how bright the pixel at any point is, from 0 to 1.
-Future<double Function(Offset at)> _paint(WidgetTester tester, StrobeMotion motion) async {
+/// Paints [motion] as the app does.
+Future<ByteData> _paint(WidgetTester tester, StrobeMotion motion) async {
   final pixels = await tester.runAsync(() async {
     final painter = StrobePainter(
       program: await ui.FragmentProgram.fromAsset('packages/core_ui/shaders/strobe.frag'),
@@ -34,12 +33,13 @@ Future<double Function(Offset at)> _paint(WidgetTester tester, StrobeMotion moti
     image.dispose();
     return data;
   });
-  return (at) => _brightness(pixels!, at.dx.round(), at.dy.round());
+  return pixels!;
 }
 
-double _brightness(ByteData pixels, int x, int y) {
-  final at = (y * 360 + x) * 4;
-  return (pixels.getUint8(at) + pixels.getUint8(at + 1) + pixels.getUint8(at + 2)) / 765;
+/// How bright the pixel at [at] is, from 0 to 1.
+double _brightness(ByteData pixels, Offset at) {
+  final byte = (at.dy.round() * 360 + at.dx.round()) * 4;
+  return (pixels.getUint8(byte) + pixels.getUint8(byte + 1) + pixels.getUint8(byte + 2)) / 765;
 }
 
 void _run(StrobeMotion motion, int milliseconds) {
@@ -61,8 +61,9 @@ void main() {
     final unlit = await _paint(tester, motion);
 
     // The string's brightest pixel in the row, as it may stand a little to either side.
-    double row(double Function(Offset at) light, double y) =>
-        [for (var x = -6.0; x <= 6; x++) light(Offset(_geometry.rest + x, y))].reduce(math.max);
+    double row(ByteData pixels, double y) =>
+        [for (var x = -6.0; x <= 6; x++) _brightness(pixels, Offset(_geometry.rest + x, y))]
+            .reduce(math.max);
     final middle = _size.height / 2;
     expect(row(lit, middle), greaterThan(row(unlit, middle) + 0.1));
     for (final away in [-200.0, 200.0]) {
@@ -89,7 +90,7 @@ void main() {
         final at =
             _geometry.centre -
             Offset(math.cos(angle), math.sin(angle)) * (_geometry.radius - _geometry.band);
-        yield lit(at) - unlit(at);
+        yield _brightness(lit, at) - _brightness(unlit, at);
       }
     }
 

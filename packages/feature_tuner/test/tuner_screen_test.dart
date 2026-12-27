@@ -200,8 +200,10 @@ void main() {
     expect(await lookAt(3.9), StrobeLook.waiting);
     expect(await lookAt(4.1), StrobeLook.listening);
     expect(await lookAt(61.5), StrobeLook.resting);
-    await settle(tester);
-    await settle(tester);
+    // As long as a string rings on.
+    for (var i = 0; i < 4; i++) {
+      await settle(tester);
+    }
     expect(tester.hasRunningAnimations, isFalse, reason: 'nobody plays: no frame is drawn');
     expect(await lookAt(62, hz: 110), StrobeLook.turning);
   });
