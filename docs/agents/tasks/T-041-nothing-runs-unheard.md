@@ -1,9 +1,9 @@
 ---
 id: T-041
 title: Nothing runs when nothing is heard
-status: todo
+status: in-progress
 milestone: M4
-owner: unassigned
+owner: claude
 created: 2026-12-25
 ---
 
