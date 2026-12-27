@@ -1,13 +1,11 @@
 ---
 id: T-033a
 title: A string that becomes the strobe, on the real tuner screen
-status: in-progress
+status: done
 milestone: M3
 owner: claude
 created: 2026-12-25
 ---
-
-**Next part:** the lifecycle rows again, on the Redmi, charged: `just test-integration-android`. Then this is done.
 
 ## Goal
 
@@ -94,3 +92,4 @@ blanks. The images CI drew are the ones this machine draws, byte for byte. The s
 - **Frames:** build 1.0 / 2.5 / 4.0 ms, raster 3.1 / 5.3 / 7.2 ms.
 - **The phone's own A4 locks and stays locked** in six captures in a row, one wave of light in the first, and the strobe does not move between them. The first version never
   locked on it in that room.
+- **Lifecycle, on the version with the sans note,** 2026-12-27: `just test-integration-android`, 5 of 5: L1, L2 and L11, and the engine contract.
