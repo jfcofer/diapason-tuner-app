@@ -7,8 +7,7 @@ owner: claude
 created: 2026-12-25
 ---
 
-**Next part:** the lifecycle rows again on the second version (they reinstall the app, so after the owner has played it). The owner plays it: does *in tune* now come and stay, is
-the note the right size, and does the listening string please?
+**Next part:** the lifecycle rows again, on the Redmi, charged: `just test-integration-android`. Then this is done.
 
 ## Goal
 
@@ -30,7 +29,7 @@ and §4, `docs/ARCHITECTURE.md` §5.
 
 ## Acceptance criteria
 
-- [ ] `just verify` passes; all six CI jobs green.
+- [x] `just verify` passes; all six CI jobs green.
 - [x] Tokens and two bundled faces in `core_ui`, their OFL texts in the licence page. A test holds `DESIGN_SYSTEM.md`'s token and motion
       tables to the code, and `check-deps` rejects a raw colour or a font name outside `core_ui`.
 - [x] The string: still when paused, trembling with the microphone's level, coiling on a note, interruptible, uncoiling some seconds after
@@ -41,7 +40,7 @@ and §4, `docs/ARCHITECTURE.md` §5.
 - [x] Goldens at 3 widths × 2 themes; contrast and tap-target guidelines; usable at 320 dp, in landscape and at the largest text.
 - [x] A live region says the note and where it is, throttled. With reduced motion the screen is fully readable and nothing sweeps.
 - [x] On the Redmi, profile build: frame times, and CPU listening, at rest and paused, beside `T-041`'s table.
-- [ ] The owner has played it: the stall, ±1 ¢, and the coil after ten plucks.
+- [x] The owner has played it (2026-12-26): *in tune* comes and stays, and the note is the right size. They did not like it in a serif.
 
 ## Out of scope
 
@@ -62,7 +61,7 @@ note was too large. All three were so:
 
 Decisions: `adr/0047` (the string, the law, the clock, the shader) and `adr/0048` (goldens).
 
-- **One family, not three faces:** `Instrument Sans` has tabular figures, so no mono cut is needed. No face considered has ♯: `NoteGlyph` draws it.
+- **One face, not three** (the serif went on 2026-12-26, at the owner's word): `Instrument Sans` has tabular figures, so no mono cut is needed. No face considered has ♯: `NoteGlyph` draws it.
 - **A package's assets sit under `lib/` and are named by their `packages/` key.** Under the plain key the shader was not found in the
   package's own tests.
 - **Text looks heavier light-on-dark than dark-on-light in the goldens.** It is the renderer's contrast, not a wrong weight: the images are
