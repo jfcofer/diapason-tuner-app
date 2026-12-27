@@ -124,7 +124,12 @@ class StrobePainter extends CustomPainter {
     _still.set(motion.reduced ? 1 : 0);
     _glow.set(0.26 * open);
     _colour(open);
-    canvas.drawRect(Offset.zero & size, _paint);
+    // Straight, it is a thin thing in a large space, and only its own strip is worth drawing.
+    final strip = geometry.swing * 1.25 + 4;
+    canvas.drawRect(
+      coil < 1e-3 ? Rect.fromLTRB(at - strip, 0, at + strip, size.height) : Offset.zero & size,
+      _paint,
+    );
   }
 
   /// Where the string has faded out: at the end of the [straight] one, or of the [sweep] once it is coiled.
