@@ -78,8 +78,11 @@ void main() {
   // brightest at the edges, where it turns and so spends the most time.
   float wide = uSwing.z * first + uSwing.w * abs(third);
   float turning = min(abs(d) / max(wide, 0.5), 1.0);
-  float veil = smoothstep(0.5, 3.0, wide) * cover(abs(d) - wide) * (0.10 + 0.34 * pow(turning, 5.0));
-  float glint = uGlint.y * exp(-pow((s - uGlint.x) / 54.0, 2.0));
+  float edge = turning * turning * turning * turning * turning;
+  float veil = smoothstep(0.5, 3.0, wide) * cover(abs(d) - wide) * (0.10 + 0.34 * edge);
+  // Products and not `pow`, which is undefined below zero: that is one side of the light.
+  float off = (s - uGlint.x) / 54.0;
+  float glint = uGlint.y * exp(-off * off);
   float glow = exp(-max(min(inner.y, outer.y), 0.0) / 7.0) * uGlow * uLit * (1.0 + 2.0 * glint);
 
   float shown = (1.0 - smoothstep(uCut.x - 72.0, uCut.x, -s)) * (1.0 - smoothstep(uCut.y - 72.0, uCut.y, s));

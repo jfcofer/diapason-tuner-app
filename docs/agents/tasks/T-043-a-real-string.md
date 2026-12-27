@@ -20,7 +20,8 @@ Built together with `T-041`, on one branch, by the owner's decision of 2026-12-2
 
 - **The light:** the shader squared a distance with `pow`, which GLSL leaves undefined for a negative base. In the committed golden
   `tuner_phone_dark.png` the string is (193, 155, 38) all the way down below the glint, where it should fall back to (145, 117, 35), and
-  behind a lock's wave the whole sweep is solid. The goldens recorded the fault as right.
+  behind a lock's wave the whole sweep is solid. **The Redmi's Mali draws it right** (seen 2026-12-27): the fault is in the renderer that
+  draws the goldens, and on any other GPU that takes the same liberty. So the goldens certified a picture that the phone does not show.
 - **Reduced motion:** `StrobeMotion.look` sets the swing whatever `reduced` says. The test covered only the one way that does not.
 - **The owner's choice** (2026-12-27): the motion of a real pluck, and in a quiet room a sway so slow and faint that it cannot be taken for sound.
 
