@@ -99,6 +99,15 @@ void main() {
     }
   });
 
+  test('a stroke is never lost on a string that swings the other way', () {
+    for (var ago = 0; ago < DiapasonMotion.swing; ago += 20) {
+      final motion = StrobeMotion(StrobeLook.listening);
+      _run(motion, 700 + ago, hz: 100, level: 0.006);
+      motion.look = StrobeLook.struck;
+      expect(motion.extent(0), greaterThanOrEqualTo(0.5 - 1e-9), reason: 'struck $ago ms on');
+    }
+  });
+
   test('the bend of a stroke runs up the string, and comes back on the other side', () {
     final motion = StrobeMotion(StrobeLook.waiting)..look = StrobeLook.listening;
     final bends = <double>[];
