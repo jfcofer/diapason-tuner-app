@@ -6,7 +6,8 @@
 //! - [`Supervisor`] makes every decision, and is sans-IO: it is told the time, so tests drive it
 //!   through `OfflineBackend` on virtual time.
 //! - [`Session`] is the thin driver around it: one thread, a control channel, the monotonic clock,
-//!   and a subscriber that gets a snapshot about 30 times a second.
+//!   and a subscriber that gets a snapshot about 30 times a second while there is a stream to tell of,
+//!   and once after each request while there is none (`docs/adr/0050`).
 //!
 //! While a stream has the microphone, a second thread runs the engine's `Analyzer`
 //! (`docs/adr/0041`) and hands what it hears to a second subscriber (`docs/adr/0043`).

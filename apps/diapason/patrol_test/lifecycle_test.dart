@@ -17,7 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 
-/// The session publishes about 30 times a second, so the screen never settles: pump, never settle.
+/// A listening string never holds still, so the screen never settles: pump, never settle.
 const _config = PatrolTesterConfig(printLogs: true, settlePolicy: SettlePolicy.noSettle);
 
 /// Generous: a stream reopens in well under a second, and this only bounds a broken run.
@@ -94,10 +94,14 @@ Future<void> _leave(PatrolIntegrationTester $, AudioEngine engine) async {
   await _until(engine, 'the stream stops off the tuner', (s) => s.state == SessionState.stopped);
 }
 
-/// About half a second of snapshots, counted rather than timed: none may open the microphone.
+/// Asks for about half a second of snapshots, counted rather than timed: none may open the microphone. A
+/// stopped session tells of itself only when asked, here with a command that changes nothing.
 Future<void> _staysSilent(AudioEngine engine) async {
-  final next = await engine.snapshots.take(15).toList().timeout(_deadline);
-  expect(next.where((s) => s.inputActive), isEmpty, reason: 'a paused tuner listened');
+  for (var i = 0; i < 15; i++) {
+    final next = engine.snapshots.skip(1).first.timeout(_deadline);
+    engine.stopTone();
+    expect((await next).inputActive, isFalse, reason: 'a paused tuner listened');
+  }
 }
 
 /// The app as it ships, listening, with the microphone allowed through the real dialog.

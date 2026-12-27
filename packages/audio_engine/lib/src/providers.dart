@@ -19,7 +19,7 @@ EngineHandle engineHandle(Ref ref) =>
 @riverpod
 EngineStatus engineStatus(Ref ref) => ref.watch(engineHandleProvider).status();
 
-/// The session, about 30 times a second.
+/// The session, about 30 times a second while a stream runs.
 ///
 /// Watch it with `select` for the discrete fields you need, so a widget rebuilds when its state
 /// changes rather than on every snapshot. Continuous values such as the input level belong in a

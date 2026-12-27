@@ -47,11 +47,21 @@ Future<void> verifyEngineContract(
   final listening = engine.readings.listen(heard.add);
 
   // Snapshots and readings come through separate streams, so one already on its way may still arrive:
-  // let those in, then nothing more may come.
+  // let those in, then nothing more may come. A stopped session says nothing by itself, so it is asked
+  // for each snapshot, by repeating the permission: that is not a new fact, and changes nothing.
   Future<void> expectNoReadings(String when) async {
     Future<void> settle() async {
       for (var i = 0; i < 5; i++) {
-        await until('a snapshot $when', (_) => true);
+        final next = engine.snapshots
+            .skip(1)
+            .first
+            .timeout(
+              deadline,
+              onTimeout: () =>
+                  throw EngineContractViolation('never saw: a snapshot after a command $when'),
+            );
+        engine.setMicrophoneAccess(granted: microphoneGranted);
+        await next;
       }
     }
 

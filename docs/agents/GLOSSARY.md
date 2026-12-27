@@ -45,8 +45,8 @@ cross between the RT thread and everything else.
 **Reading** — what the tuner heard as of one moment on the audio clock: raw and shown pitch, clarity,
 octave, lock, phase. It reaches Dart as it comes, up to 120 a second (`adr/0043`).
 
-**Snapshot** — the immutable struct the engine publishes for the UI to read at ~30 Hz: the stream, its
-faults, the input level. Latest-wins, never queued.
+**Snapshot** — the immutable struct the engine publishes for the UI to read, at ~30 Hz while a stream
+runs: the stream, its faults, the input level. Latest-wins, never queued.
 
 **Strobe** — the display where a rotating pattern's apparent motion is proportional to the pitch
 error, so being in tune makes it stand still. Our signature UI element (`DESIGN_SYSTEM.md` §1).

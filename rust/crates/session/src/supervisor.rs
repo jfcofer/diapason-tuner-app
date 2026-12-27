@@ -268,6 +268,12 @@ impl<B: AudioBackend> Supervisor<B> {
         live.input.then_some(self.epoch)
     }
 
+    /// No stream is open and none is on its way, so [`tick`](Self::tick) has nothing to do until something
+    /// is asked for.
+    pub(crate) fn is_idle(&self) -> bool {
+        matches!(self.state, SessionState::Stopped | SessionState::Failed)
+    }
+
     /// Check the stream, and rebuild it if it broke, if a retry is due, or if it no longer
     /// matches what was asked for. `now_ns` is monotonic; its epoch does not matter.
     pub fn tick(&mut self, now_ns: u64) {

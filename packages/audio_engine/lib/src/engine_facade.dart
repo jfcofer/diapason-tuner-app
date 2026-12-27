@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:audio_engine/src/latest.dart';
 import 'package:audio_engine/src/rust/api/session.dart' as ffi;
 import 'package:audio_engine/src/rust/api/simple.dart' as ffi;
 import 'package:audio_engine/src/rust/frb_generated.dart';
@@ -21,8 +22,9 @@ abstract interface class EngineHandle {
   /// Which builds are running.
   EngineStatus status();
 
-  /// The session about 30 times a second, whether or not a stream is open. Broadcast: a new
-  /// listener gets the current state within one period (the fake replays its latest at once).
+  /// The session: about 30 times a second while a stream runs or is being reopened, and otherwise once
+  /// after each command, or after several that come together (`docs/adr/0050`). Broadcast: a new listener
+  /// gets the latest at once.
   Stream<SessionSnapshot> get snapshots;
 
   /// What the tuner hears, up to 120 times a second while the microphone is open and there is
@@ -60,7 +62,7 @@ class AudioEngine implements EngineHandle {
   final AudioDeviceCapabilities capabilities;
 
   ffi.AudioSession? _session;
-  Stream<SessionSnapshot>? _snapshots;
+  final Latest<SessionSnapshot> _snapshots = Latest();
 
   /// Rust keeps one subscriber, so every listener shares it. It is there only while they are: a
   /// bridge stream nobody listens to would queue every reading for good.
@@ -88,7 +90,7 @@ class AudioEngine implements EngineHandle {
     );
     _session = session;
     // Subscribe once, for the life of the app, and share it: Rust keeps one subscriber.
-    _snapshots = session.snapshots().map(_toDomain).asBroadcastStream();
+    session.snapshots().map(_toDomain).listen(_snapshots.add);
   }
 
   @override
@@ -100,8 +102,10 @@ class AudioEngine implements EngineHandle {
   }
 
   @override
-  Stream<SessionSnapshot> get snapshots =>
-      _snapshots ?? (throw StateError('call initialize() before using the engine'));
+  Stream<SessionSnapshot> get snapshots {
+    if (_session == null) throw StateError('call initialize() before using the engine');
+    return _snapshots.stream;
+  }
 
   @override
   Stream<TunerReading> get readings {

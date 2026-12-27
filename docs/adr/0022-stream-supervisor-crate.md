@@ -1,6 +1,6 @@
 # 0022 — A `session` crate supervises the stream, and replays desired state after every rebuild
 
-**Status:** Accepted · 2026-10-09
+**Status:** Accepted · 2026-10-09 · in part superseded by 0050
 
 ## Context
 
