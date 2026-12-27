@@ -8,7 +8,7 @@ in `AUDIO_ENGINE.md`.
 
 ## 1. The backend trait
 
-`rust/crates/audio_io` exposes one trait and four implementations. The engine knows nothing else.
+`rust/crates/audio_io` exposes one trait. The engine knows nothing else.
 
 ```rust
 pub trait AudioBackend {
@@ -39,13 +39,13 @@ on these types is the full contract.
 
 | Impl | Platform | Notes |
 |---|---|---|
-| `AAudioBackend` | Android | AAudio through raw `ndk-sys` (`adr/0020`); the only production Android path |
-| `CoreAudioBackend` | iOS/iPadOS | AURemoteIO Audio Unit; the only production iOS path |
-| `CpalBackend` | macOS/Windows/Linux | Desktop dev loop only — never shipped |
+| `AAudioBackend` | Android | AAudio through raw `ndk-sys` (`adr/0020`); the only production path |
 | `OfflineBackend` | any | Deterministic, faster-than-real-time; all tests |
 
-Duplex (simultaneous in and out) is required: the tuner may run while the metronome plays. Open one
-duplex stream rather than two, so both share a clock.
+iOS adds one over an AURemoteIO Audio Unit after 1.0 (`T-002c`). There is none for a desktop.
+
+Duplex (simultaneous in and out) is required: the tuner may run while the metronome plays. Whatever a
+platform opens for it, both directions share one clock.
 
 ## 2. Android
 
