@@ -1,7 +1,7 @@
 ---
 id: T-041
 title: Nothing runs when nothing is heard
-status: in-progress
+status: done
 milestone: M4
 owner: claude
 created: 2026-12-25
@@ -35,7 +35,7 @@ whether or not a stream is open"), so the owner approves its plan first.
 
 ## Acceptance criteria
 
-- [ ] `just verify` passes; all six CI jobs green.
+- [x] `just verify` passes; all six CI jobs green.
 - [x] The session's CPU and wake-ups on the Redmi, before and after: listening, paused, and in the background.
 - [x] With no stream open, neither the session thread nor Dart runs until something is asked, or the figures say why it does not matter.
 - [x] `verifyEngineContract` still proves that no reading follows a stop, on the fake and on the phone.

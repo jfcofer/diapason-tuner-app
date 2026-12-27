@@ -1,7 +1,7 @@
 ---
 id: T-043
 title: The string moves like a string, and its light is where it should be
-status: in-progress
+status: done
 milestone: M3
 owner: claude
 created: 2026-12-27
@@ -27,7 +27,7 @@ Built together with `T-041`, on one branch, by the owner's decision of 2026-12-2
 
 ## Acceptance criteria
 
-- [ ] `just verify` passes; all six CI jobs green.
+- [x] `just verify` passes; all six CI jobs green.
 - [x] The light of a glint and of a lock's wave falls off on both sides, by a test on the pixels that failed before. No shader calls `pow`.
 - [x] With reduced motion nothing swings: struck, arriving or let go. Each has a test that failed before.
 - [x] A pluck starts without a jump, runs along the string, and its higher modes die first, the same at 60, 90 and 120 Hz.
@@ -35,7 +35,7 @@ Built together with `T-041`, on one branch, by the owner's decision of 2026-12-2
 - [x] Goldens hold a struck string and a lock's wave half-way.
 - [x] On the Redmi, profile build: frame times and CPU no worse than before, at least 60 fps.
 - [x] `docs-check` fails on a doc that names a backend the code does not have, and `PLATFORM_AUDIO.md` §1 passes it.
-- [ ] The owner has seen it on the phone.
+- [x] The owner has seen it on the phone (2026-12-27): it all feels right, the sway, the stroke and the wave as they are.
 
 ## Out of scope
 
