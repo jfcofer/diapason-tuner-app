@@ -411,21 +411,22 @@ done
 printf '\n%sCode names in docs%s\n' "$BOLD" "$OFF"
 # A doc that names a constant or a `Type::member` the code no longer has describes code that is
 # gone: d009555 dropped NEW_NOTE_CLARITY while AUDIO_ENGINE.md and ADR 0029 still set it (T-015).
-# Living docs only: ADRs and the journal record the past by design, and PLATFORM_AUDIO.md names
-# platform APIs (Android permissions, AAudio constants) that are not ours to define. A plain type name may
-# be Flutter's, or a widget still to be built, except a fake: those are always ours.
+# Living docs only: ADRs and the journal record the past by design. PLATFORM_AUDIO.md names platform APIs
+# (Android permissions, AAudio constants) that are not ours to define, so only its backends are judged: it
+# listed two that never existed (T-043). A plain type name may be Flutter's, or a widget still to be built,
+# except a fake or a backend: those are always ours.
 tick=$'\x60'
-code_name="${tick}\\K([A-Z][A-Z0-9]*_[A-Z0-9_]+|Fake[A-Z][A-Za-z0-9]+|[A-Z][A-Za-z0-9]*::[A-Za-z_][A-Za-z0-9_]*)(?=[${tick}(])"
-sample="needs ${tick}AFTER_NOTE_CLARITY${tick}, ${tick}Observation::Holding${tick}, ${tick}FakeThing${tick}."
+code_name="${tick}\\K([A-Z][A-Z0-9]*_[A-Z0-9_]+|Fake[A-Z][A-Za-z0-9]+|[A-Z][A-Za-z0-9]*Backend|[A-Z][A-Za-z0-9]*::[A-Za-z_][A-Za-z0-9_]*)(?=[${tick}(])"
+sample="needs ${tick}AFTER_NOTE_CLARITY${tick}, ${tick}Observation::Holding${tick}, ${tick}FakeThing${tick}, ${tick}NoSuchBackend${tick}."
 if [[ "$(grep -oP "$code_name" <<<"$sample")" \
-    != $'AFTER_NOTE_CLARITY\nObservation::Holding\nFakeThing' ]]; then
+    != $'AFTER_NOTE_CLARITY\nObservation::Holding\nFakeThing\nNoSuchBackend' ]]; then
     fail "the code-name pattern no longer extracts names" "Fix code_name in tools/docs-check.sh."
 fi
 stale=0
 for doc in docs/*.md docs/agents/STATE.md "${agent_files[@]}"; do
-    [[ "$doc" == docs/PLATFORM_AUDIO.md ]] && continue
     while read -r name; do
         [[ -z "$name" ]] && continue
+        [[ "$doc" == docs/PLATFORM_AUDIO.md && "$name" != *Backend ]] && continue
         # Each part of `Type::member` must exist as a word outside the docs. Exit 1 is "absent";
         # anything above it means the scan never ran, which must not read as a pass.
         for part in ${name//::/ }; do
@@ -442,7 +443,7 @@ for doc in docs/*.md docs/agents/STATE.md "${agent_files[@]}"; do
         done
     done < <(grep -oP "$code_name" "$doc" | sort -u)
 done
-[[ $stale -eq 0 ]] && ok "every constant, fake and Type::member a living doc names exists in the code"
+[[ $stale -eq 0 ]] && ok "every constant, fake, backend and Type::member a living doc names exists in the code"
 
 # ── STATE is a snapshot, and agrees with itself (AGENTS.md §2, T-034) ─────────
 # A PR number in STATE goes stale the moment anything merges, and session-start reads them live. An

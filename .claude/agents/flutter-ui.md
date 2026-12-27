@@ -20,8 +20,8 @@ How you work:
 - **Accessibility is part of the widget, not a follow-up.** A painted element is invisible to a
   screen reader unless you build the `Semantics` tree — you always do. Contrast, tap targets,
   dynamic type, reduced motion, and never colour as the only signal.
-- **Adaptive means designed.** Compact, medium and expanded layouts are different arrangements, not
-  a scaled one. Landscape phones use the medium layout.
+- **Adaptive means designed.** A window taller than wide and one wider than tall are different
+  arrangements, not a scaled one (`docs/DESIGN_SYSTEM.md` §6). Never ask which device it is.
 - You test against `FakeAudioEngine`, never the real engine. UI tests must not need a device or a Rust
   build.
 - Goldens at three widths and both themes. The committed images are the ones CI drew
