@@ -19,9 +19,8 @@ decision (`adr/0039`), as a share of a core at full speed (`AUDIO_ENGINE.md` §1
 
 ## Active task
 
-**`docs/agents/tasks/T-033a-string-and-strobe.md`** (in-progress), with `T-032`. The owner played the first version. The second has their
-corrections: a lock that real strings can hold (`adr/0049`), the asymmetric sweep, a smaller note. It is measured on the Redmi, where the phone's own A4 now locks. The
-owner has still to play it: its **Next part** line.
+**`docs/agents/tasks/T-033a-string-and-strobe.md`** (in-progress), with `T-032`. The owner has played it: *in tune* comes and stays, and the note is the
+right size, now in a sans. What is left is one run of the lifecycle rows on the Redmi, charged.
 **Waiting on the Redmi and a person:** `T-002d` (L3/L4 need a call, L10 the silenced mic); `T-039` (a recording of a real hum). The owner's takes are in `~/.local/share/diapason/captures/` on their machine, with the archive the
 `phone` fixtures were cut from.
 
@@ -83,7 +82,7 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 
 ## Next up (in order)
 
-1. **`T-033a`** and `T-032`: the owner's word on the second version, then the lifecycle rows.
+1. **`T-033a`**: the lifecycle rows on the Redmi, which close it and `T-032`.
 2. **`T-041`:** what runs with nothing to hear, before M4 builds on the same thread. The owner approved its plan (2026-12-25).
 3. **`T-042`** (a harmonic shows its note). The recordings are there, and its plan needs the owner.
 4. **`T-023`** (a real fourth shows a note neither string plays). Host work, on the owner's takes.
