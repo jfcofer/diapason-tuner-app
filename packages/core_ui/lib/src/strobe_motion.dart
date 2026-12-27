@@ -98,14 +98,16 @@ class _Modes {
     return sum;
   }
 
-  /// Strikes the string. It gains speed and not place, so it goes on from wherever it is, and the bend runs
-  /// along it from where it was struck. A mode that swings as far already gains nothing.
+  /// Strikes the string: every mode moves one way at once, as fast as a stroke makes it, from wherever it is.
+  /// So nothing jumps, and the bend runs along it from where it was struck. A string that swings farther
+  /// than a stroke would take it goes on as it was.
   void strike() {
+    if (extent(0) >= _stroke) return;
     for (var mode = 0; mode < count; mode++) {
       final n = mode + 1;
       final most =
           _stroke * math.sin(n * math.pi * _struckAt) / (n * math.sin(math.pi * _struckAt));
-      _ahead[mode] += math.max(0, most - extent(mode));
+      if (extent(mode) < most) _ahead[mode] = math.sqrt(most * most - _at[mode] * _at[mode]);
     }
   }
 
