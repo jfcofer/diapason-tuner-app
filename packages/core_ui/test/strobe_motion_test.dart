@@ -1,5 +1,9 @@
+import 'dart:math' as math;
+
+import 'package:core_ui/src/strobe_geometry.dart';
 import 'package:core_ui/src/strobe_motion.dart';
 import 'package:core_ui/src/tokens.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Runs [motion] for [milliseconds] at [hz], and calls [each] after every frame.
@@ -14,6 +18,24 @@ void _run(
     motion.step(1 / hz, level: level);
     each?.call();
   }
+}
+
+/// How far the string is from its place at [along], from 0 at its lower end to 1 at its upper.
+double _shape(StrobeMotion motion, double along) {
+  var sum = 0.0;
+  for (var mode = 0; mode < StrobeMotion.modes; mode++) {
+    sum += motion.displacement(mode) * math.sin((mode + 1) * math.pi * along);
+  }
+  return sum;
+}
+
+/// Where along the string it is farthest from its place.
+double _bend(StrobeMotion motion) {
+  var most = 0.0;
+  for (var along = 0.0; along <= 1; along += 0.01) {
+    if (_shape(motion, along).abs() > _shape(motion, most).abs()) most = along;
+  }
+  return most;
 }
 
 void main() {
@@ -66,17 +88,90 @@ void main() {
     expect(swing(1), closeTo(1, 1e-3));
   });
 
-  test('a struck string swings before anyone has measured it, and one let go rings on', () {
-    final struck = StrobeMotion(StrobeLook.listening)..look = StrobeLook.struck;
-    expect(struck.swing, greaterThan(0.5));
-
-    final released = StrobeMotion(StrobeLook.waiting)..look = StrobeLook.listening;
-    expect(released.swing, greaterThan(0.5));
-    _run(released, 300);
-    expect(released.overtone, lessThan(released.swing / 2), reason: 'the higher mode dies first');
-    _run(released, 3000);
-    expect(released.swing, lessThan(1e-2));
+  test('a struck string answers at once, and goes on from where it is', () {
+    final motion = StrobeMotion(StrobeLook.listening);
+    _run(motion, 700, level: 0.01);
+    final before = [for (var i = 0; i <= 10; i++) _shape(motion, i / 10)];
+    motion.look = StrobeLook.struck;
+    expect(motion.swing, greaterThan(0.5), reason: 'before anyone has measured it');
+    for (var i = 0; i <= 10; i++) {
+      expect(_shape(motion, i / 10), before[i], reason: 'no jump');
+    }
   });
+
+  test('the bend of a stroke runs up the string, and comes back on the other side', () {
+    final motion = StrobeMotion(StrobeLook.waiting)..look = StrobeLook.listening;
+    final bends = <double>[];
+    _run(motion, DiapasonMotion.swing ~/ 2, hz: 120, each: () => bends.add(_bend(motion)));
+    expect(bends.first, lessThan(0.3), reason: 'where it was struck');
+    expect(bends.last, greaterThan(0.7));
+    expect(_shape(motion, 0.8), greaterThan(0));
+    _run(motion, DiapasonMotion.swing ~/ 2, hz: 120);
+    expect(_shape(motion, 0.3), lessThan(0), reason: 'an end turns it over');
+  });
+
+  test('a string let go rings on, and its higher modes die first', () {
+    final motion = StrobeMotion(StrobeLook.waiting)..look = StrobeLook.listening;
+    double left(int mode) => motion.extent(mode);
+    final struck = [for (var mode = 0; mode < StrobeMotion.modes; mode++) left(mode)];
+    _run(motion, 300);
+    for (var mode = 1; mode < StrobeMotion.modes; mode++) {
+      expect(left(mode) / struck[mode], lessThan(left(mode - 1) / struck[mode - 1] * 0.8));
+    }
+    _run(motion, 6000);
+    expect(motion.swing, lessThan(1e-2));
+  });
+
+  test('a stroke looks the same at any frame rate', () {
+    double after(int hz) {
+      final motion = StrobeMotion(StrobeLook.waiting)..look = StrobeLook.listening;
+      _run(motion, 500, hz: hz);
+      return _shape(motion, 0.4);
+    }
+
+    expect(after(90), closeTo(after(60), 1e-9));
+    expect(after(120), closeTo(after(60), 1e-9));
+  });
+
+  test('however it is struck and however loud it is, the string stays clear of the note', () {
+    final motion = StrobeMotion(StrobeLook.listening);
+    for (var i = 0; i < 40; i++) {
+      motion.look = i.isEven ? StrobeLook.struck : StrobeLook.listening;
+      _run(
+        motion,
+        110,
+        level: i % 3 == 0 ? 1 : 0.02,
+        each: () => expect(_shape(motion, _bend(motion)).abs(), lessThan(1)),
+      );
+    }
+  });
+
+  test(
+    'a string that hears nothing sways, slowly and by less than two pixels, and no other does',
+    () {
+      final motion = StrobeMotion(StrobeLook.listening);
+      final most = StrobeGeometry.fit(const Size(393, 851)).swing;
+      var (last, far, fastest) = (0.0, 0.0, 0.0);
+      _run(
+        motion,
+        2 * DiapasonMotion.sway,
+        each: () {
+          final at = _shape(motion, 0.5) * most;
+          far = math.max(far, at.abs());
+          fastest = math.max(fastest, (at - last).abs() * 60);
+          last = at;
+        },
+      );
+      expect(far, inInclusiveRange(1, 2));
+      expect(fastest, lessThan(2.5), reason: 'pixels a second');
+      expect(motion.swing, 0);
+      for (final look in StrobeLook.values.where((l) => l != StrobeLook.listening)) {
+        final other = StrobeMotion(look);
+        _run(other, 3000);
+        expect(other.displacement(0).abs(), look == StrobeLook.struck ? greaterThan(0) : 0);
+      }
+    },
+  );
 
   test('the string comes in from the side, light runs down it, and it rings once', () {
     final motion = StrobeMotion(StrobeLook.off)..look = StrobeLook.listening;

@@ -69,6 +69,8 @@ void main() {
       'coil': DiapasonMotion.coil,
       'uncoil': DiapasonMotion.uncoil,
       'arrive': DiapasonMotion.arrive,
+      'swing': DiapasonMotion.swing,
+      'sway': DiapasonMotion.sway,
       'fade': DiapasonMotion.fade,
       'lock': DiapasonMotion.lock,
       'wave': DiapasonMotion.wave,

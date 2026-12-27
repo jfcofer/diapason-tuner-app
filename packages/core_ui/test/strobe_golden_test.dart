@@ -6,12 +6,18 @@ import 'package:core_ui/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Every shape the string takes, side by side, with what a feature puts inside it.
+/// How long before the picture the last string that changes does so.
+const int _lead = 456;
+
+/// Every shape the string takes, side by side: what it did, what it does since so many milliseconds before
+/// the picture, and what it measures.
 const List<(StrobeLook, StrobeLook, int, FakeFeedOf)> _shapes = [
   (StrobeLook.off, StrobeLook.off, 0, _silent),
-  (StrobeLook.listening, StrobeLook.listening, 1200, _room),
-  (StrobeLook.listening, StrobeLook.turning, 90, _sharp),
+  (StrobeLook.listening, StrobeLook.listening, 0, _room),
+  (StrobeLook.listening, StrobeLook.struck, 96, _silent),
+  (StrobeLook.listening, StrobeLook.turning, 96, _sharp),
   (StrobeLook.turning, StrobeLook.turning, 0, _sharp),
+  (StrobeLook.turning, StrobeLook.locked, _lead, _silent),
   (StrobeLook.locked, StrobeLook.locked, 0, _silent),
   (StrobeLook.waiting, StrobeLook.waiting, 0, _silent),
 ];
@@ -30,10 +36,10 @@ Widget _sheet(Brightness brightness, Size cell, {required bool reduced}) => Mate
       child: Material(
         child: Wrap(
           children: [
-            for (final (start, look, _, feed) in _shapes)
+            for (final (start, look, since, feed) in _shapes)
               SizedBox.fromSize(
                 size: cell,
-                child: _Shape(start: start, look: look, feed: feed()),
+                child: _Shape(start: start, look: look, since: since, feed: feed()),
               ),
           ],
         ),
@@ -42,22 +48,24 @@ Widget _sheet(Brightness brightness, Size cell, {required bool reduced}) => Mate
   ),
 );
 
-/// A string that starts as [start] and is told [look] by the second build.
+/// A string that is as [start] says, until [since] milliseconds before the picture.
 class _Shape extends StatelessWidget {
-  const new({required this.start, required this.look, required this.feed});
+  const new({required this.start, required this.look, required this.since, required this.feed});
 
   final StrobeLook start;
   final StrobeLook look;
+  final int since;
   final FakeStrobeFeed feed;
 
-  static final ValueNotifier<bool> begun = ValueNotifier(false);
+  /// Milliseconds until the picture.
+  static final ValueNotifier<int> left = ValueNotifier(_lead);
 
   @override
   Widget build(BuildContext context) => ClipRect(
     child: ValueListenableBuilder(
-      valueListenable: begun,
-      builder: (context, begun, _) => StrobeArc(
-        look: begun ? look : start,
+      valueListenable: left,
+      builder: (context, left, _) => StrobeArc(
+        look: left <= since ? look : start,
         feed: feed,
         below: 72,
         foot: 96,
@@ -84,17 +92,17 @@ void main() {
     ]) {
       testWidgets('$name, ${brightness.name}', (tester) async {
         tester.view
-          ..physicalSize = Size(cell.width * 3, cell.height * 2)
+          ..physicalSize = Size(cell.width * 4, cell.height * 2)
           ..devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        _Shape.begun.value = false;
+        _Shape.left.value = _lead + 1;
         await tester.pumpWidget(_sheet(brightness, cell, reduced: reduced));
         for (var i = 0; i < 70; i++) {
           await tester.pump(const Duration(milliseconds: 16));
         }
-        _Shape.begun.value = true;
-        await tester.pump();
-        for (var i = 0; i < 8; i++) {
+        for (var left = _lead; left > 0; left -= 12) {
+          _Shape.left.value = left;
+          await tester.pump();
           await tester.pump(const Duration(milliseconds: 12));
         }
         await expectLater(

@@ -45,10 +45,8 @@ class StrobePainter extends CustomPainter {
   late final ui.UniformFloatSlot _gap = _shader.getUniformFloat('uBand', 2);
   late final ui.UniformFloatSlot _inner = _shader.getUniformFloat('uPhase', 0);
   late final ui.UniformFloatSlot _outer = _shader.getUniformFloat('uPhase', 1);
-  late final ui.UniformFloatSlot _first = _shader.getUniformFloat('uSwing', 0);
-  late final ui.UniformFloatSlot _third = _shader.getUniformFloat('uSwing', 1);
-  late final ui.UniformFloatSlot _firstMost = _shader.getUniformFloat('uSwing', 2);
-  late final ui.UniformFloatSlot _thirdMost = _shader.getUniformFloat('uSwing', 3);
+  late final List<ui.UniformFloatSlot> _swing = _slots('uSwing', StrobeMotion.modes);
+  late final List<ui.UniformFloatSlot> _reach = _slots('uReach', StrobeMotion.modes);
   late final ui.UniformFloatSlot _loops = _shader.getUniformFloat('uLoops');
   late final ui.UniformFloatSlot _lit = _shader.getUniformFloat('uLit');
   late final ui.UniformFloatSlot _glintAt = _shader.getUniformFloat('uGlint', 0);
@@ -105,12 +103,12 @@ class StrobePainter extends CustomPainter {
     _inner.set(_fraction(-feed.turns));
     _outer.set(_fraction(-2 * feed.turns));
 
-    final first = 0.82 * geometry.swing * motion.swing * (1 - coil);
-    final third = 0.18 * geometry.swing * motion.overtone * (1 - coil);
-    _first.set(first * motion.first);
-    _third.set(third * motion.third);
-    _firstMost.set(first);
-    _thirdMost.set(third);
+    final most = geometry.swing * (1 - coil);
+    final together = motion.together;
+    for (var mode = 0; mode < StrobeMotion.modes; mode++) {
+      _swing[mode].set(most * motion.displacement(mode));
+      _reach[mode].set(most * motion.extent(mode) * together);
+    }
     // Half-way, the string stands in the loops that become the segments.
     _loops.set(motion.reduced ? 0 : 5 * math.sin(math.pi * coil));
 

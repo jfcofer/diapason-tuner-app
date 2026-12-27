@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:core_ui/src/tokens.dart';
 
@@ -58,6 +59,84 @@ class _Spring {
   bool isAt(double goal) => (value - goal).abs() < 1e-3 && _speed.abs() < 1e-2;
 }
 
+/// A string's swing, as the sum of its first [count] modes: each swings that many times as fast as the
+/// first and dies away that many times as soon. Solved and not stepped, as [_Spring] is, so that it is the
+/// same at any frame rate. One is the farthest a string ever swings.
+class _Modes {
+  static const int count = 4;
+
+  /// Where along the string it is struck, from its lower end, where the hand is.
+  static const double _struckAt = 0.2;
+
+  /// How far a stroke swings the first mode.
+  static const double _stroke = 0.5;
+
+  /// What a sound's level gives each mode: mostly the first.
+  static const List<double> _shares = [0.78, 0.08, 0.14, 0];
+
+  /// Each mode's displacement, and the same a quarter of its period on.
+  final Float64List _at = Float64List(count);
+  final Float64List _ahead = Float64List(count);
+
+  double displacement(int mode) => _at[mode];
+
+  double extent(int mode) => math.sqrt(_at[mode] * _at[mode] + _ahead[mode] * _ahead[mode]);
+
+  double get sum {
+    var sum = 0.0;
+    for (var mode = 0; mode < count; mode++) {
+      sum += extent(mode);
+    }
+    return sum;
+  }
+
+  double get squares {
+    var sum = 0.0;
+    for (var mode = 0; mode < count; mode++) {
+      sum += _at[mode] * _at[mode] + _ahead[mode] * _ahead[mode];
+    }
+    return sum;
+  }
+
+  /// Strikes the string. It gains speed and not place, so it goes on from wherever it is, and the bend runs
+  /// along it from where it was struck. A mode that swings as far already gains nothing.
+  void strike() {
+    for (var mode = 0; mode < count; mode++) {
+      final n = mode + 1;
+      final most =
+          _stroke * math.sin(n * math.pi * _struckAt) / (n * math.sin(math.pi * _struckAt));
+      _ahead[mode] += math.max(0, most - extent(mode));
+    }
+  }
+
+  /// Moves on by [dt] seconds, driven by a sound of [level] from 0 to 1. The first mode dies away in
+  /// [ringing] milliseconds.
+  void step(double dt, {required double level, required double ringing}) {
+    for (var mode = 0; mode < count; mode++) {
+      final n = mode + 1;
+      final goal = level * _shares[mode];
+      if (goal > 0 && extent(mode) == 0) _ahead[mode] = 1e-6;
+      final now = extent(mode);
+      if (now == 0) continue;
+      // It answers a sound at once, and lets go of it as a string does.
+      final next = _towards(now, goal, dt, goal > now ? 35 : ringing / n);
+      final turned = 2 * math.pi * n * dt * 1000 / DiapasonMotion.swing;
+      final (sin, cos) = (math.sin(turned) * next / now, math.cos(turned) * next / now);
+      final (at, ahead) = (_at[mode], _ahead[mode]);
+      _at[mode] = at * cos + ahead * sin;
+      _ahead[mode] = ahead * cos - at * sin;
+    }
+  }
+
+  void stop() {
+    _at.fillRange(0, count, 0);
+    _ahead.fillRange(0, count, 0);
+  }
+}
+
+double _towards(double from, double to, double dt, double milliseconds) =>
+    to + (from - to) * math.exp(-dt * 1000 / milliseconds);
+
 /// The string's movements, stepped by how much time has passed: no clock and no canvas, so that a test
 /// can run them. Everything may turn back half-way, and nothing here is a measurement: what the strobe
 /// says comes from [StrobeFeed].
@@ -76,8 +155,11 @@ class StrobeMotion {
   /// And the one at which it swings as far as it goes.
   static const double _loudDb = -18;
 
-  /// How far a struck string swings before its level has been measured.
-  static const double _struck = 0.55;
+  /// The level, from 0 to 1, that a struck string has at least until its note is known.
+  static const double _struck = 0.5;
+
+  /// How far a string that hears nothing sways: less than two pixels, and too slow to be taken for sound.
+  static const double _faintest = 0.07;
 
   /// A swing of a fraction of a pixel.
   static const double _unseen = 0.01;
@@ -92,10 +174,9 @@ class StrobeMotion {
   double _alive;
   double _locking;
   double _wave = 1;
-  double _swing = 0;
-  double _overtone = 0;
-  double _first = 0;
-  double _third = 0;
+  final _Modes _modes = _Modes();
+  double _sway = 0;
+  double _swayed = 0;
   double _glint = 0;
   bool _arriving = false;
   double _shown = 1;
@@ -123,17 +204,26 @@ class StrobeMotion {
   double get waveLight =>
       _look == StrobeLook.locked && !reduced && _wave < 1 ? math.sin(math.pi * _wave) : 0;
 
-  /// How far the string swings either way in its first mode, from 0 to 1.
-  double get swing => _swing;
+  /// How many modes the string swings in.
+  static const int modes = _Modes.count;
 
-  /// And in its third, which dies away first.
-  double get overtone => _overtone;
+  /// Where the string is now in [mode], from -1 to 1: its first is 0. The slow sway of one that hears
+  /// nothing is in the first.
+  double displacement(int mode) =>
+      _modes.displacement(mode) + (mode == 0 ? _sway * math.sin(_swayed) : 0);
 
-  /// Where it is in its first mode, from -1 to 1.
-  double get first => math.sin(_first);
+  /// How far it swings either way in [mode], from 0 to 1. The sway is not in it: it can be followed by eye.
+  double extent(int mode) => _modes.extent(mode);
 
-  /// And in its third.
-  double get third => math.sin(_third);
+  /// How much farther it goes than its modes would if each kept its own time. A stroke starts them together,
+  /// so that they add up in the bend that runs along it.
+  double get together {
+    final squares = _modes.squares;
+    return squares > 0 ? 0.45 + 0.55 * _modes.sum / math.sqrt(squares) : 1;
+  }
+
+  /// How far it swings in all, from 0 to 1.
+  double get swing => math.min(1, _modes.sum);
 
   /// Where the glint is, from 0 at the string's lower end to 1 at its upper. The first runs down, as the
   /// string arrives.
@@ -164,8 +254,7 @@ class StrobeMotion {
     // once.
     if (!reduced &&
         (next == StrobeLook.struck || (next == StrobeLook.listening && !_isQuiet(_look)))) {
-      _swing = math.max(_swing, _struck);
-      _overtone = math.max(_overtone, _struck);
+      _modes.strike();
     }
     if (next == StrobeLook.listening) {
       _glint = 0;
@@ -187,8 +276,8 @@ class StrobeMotion {
     return _coil.isAt(_coilGoal) &&
         _place.isAt(_placeGoal) &&
         _lit < 1e-3 &&
-        _swing < _unseen &&
-        _overtone < _unseen &&
+        swing < _unseen &&
+        _sway < _unseen &&
         _shown > 0.999 &&
         (_alive - (_look == StrobeLook.off ? 0 : 1)).abs() < 1e-3;
   }
@@ -235,25 +324,24 @@ class StrobeMotion {
   }
 
   void _shake(double dt, double level) {
-    final double goal;
-    if (reduced || _look.coiled || _look == StrobeLook.off || _look == StrobeLook.resting) {
-      goal = 0;
-    } else {
+    if (reduced) {
+      _modes.stop();
+      _sway = 0;
+      return;
+    }
+    final double loudness;
+    if (_look == StrobeLook.listening || _look == StrobeLook.struck) {
       final db = level > 0 ? 20 * math.log(level) / math.ln10 : _faintDb;
       final heard = ((db - _faintDb) / (_loudDb - _faintDb)).clamp(0.0, 1.0);
-      goal = _look == StrobeLook.struck ? math.max(_struck, heard) : heard;
+      loudness = _look == StrobeLook.struck ? math.max(_struck, heard) : heard;
+    } else {
+      loudness = 0;
     }
-    // It answers at once and dies away as a string does, the higher mode first. One nobody listens to is
-    // damped, as by a hand.
-    final ringing = _look == StrobeLook.off ? 90.0 : 380.0;
-    _swing = _towards(_swing, goal, dt, goal > _swing ? 35 : ringing);
-    _overtone = _towards(_overtone, goal, dt, goal > _overtone ? 25 : 130);
-    _first = (_first + dt * 2 * math.pi * 6.1) % (2 * math.pi);
-    _third = (_third + dt * 2 * math.pi * 11.7) % (2 * math.pi);
+    // One nobody listens to is damped, as by a hand.
+    _modes.step(dt, level: loudness, ringing: _look == StrobeLook.off ? 90 : 700);
+    _sway = _towards(_sway, _look == StrobeLook.listening ? _faintest : 0, dt, 400);
+    _swayed = (_swayed + dt * 2 * math.pi * 1000 / DiapasonMotion.sway) % (2 * math.pi);
   }
-
-  static double _towards(double from, double to, double dt, double milliseconds) =>
-      to + (from - to) * math.exp(-dt * 1000 / milliseconds);
 }
 
 /// Where the strobe gets what it measures.

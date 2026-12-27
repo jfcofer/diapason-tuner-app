@@ -15,7 +15,8 @@ uniform vec4 uBand;      // Half the string's thickness, half a band's, half the
 uniform float uOpen;     // 0 one line, 1 two bands.
 uniform float uPeriod;   // The inner band's segment and the space after it, in px. The outer's is half.
 uniform vec2 uPhase;     // Periods turned: inner, outer.
-uniform vec4 uSwing;     // The string's displacement now in its first and third mode, and how far each goes.
+uniform vec4 uSwing;     // The string's displacement now in its first four modes,
+uniform vec4 uReach;     // and how far it goes in each.
 uniform float uLoops;    // Displacement of the short loops that become segments.
 uniform float uLit;      // Light of the segments.
 uniform vec2 uGlint;     // Where the glint is along the string, and its light.
@@ -54,18 +55,22 @@ void main() {
   float q = 1.0 - uCurve * p.x;
   float m = sqrt(q * q + uCurve * uCurve * up * up);
   float d = (uCurve * dot(p, p) - 2.0 * p.x) / (m + 1.0);
-  if (abs(d) > REACH + uSwing.z + uSwing.w) {
+  if (abs(d) > REACH + dot(uReach, vec4(1.0))) {
     fragColor = vec4(0.0);
     return;
   }
   float s = uCurve < 1e-5 ? up : atan(uCurve * up, q) / uCurve;
 
-  // The swing: long modes between the string's ends, and the short loops.
+  // The swing: long modes between the string's ends, each from the two before it, and the short loops.
   float along = clamp((s + uEnds.x) / (uEnds.x + uEnds.y), 0.0, 1.0);
-  float first = sin(PI * along);
-  float third = sin(3.0 * PI * along);
+  float twice = 2.0 * cos(PI * along);
+  vec4 modes;
+  modes.x = sin(PI * along);
+  modes.y = twice * modes.x;
+  modes.z = twice * modes.y - modes.x;
+  modes.w = twice * modes.z - modes.y;
   float loops = sin(2.0 * PI * (s / uPeriod + uPhase.x));
-  float moved = d - uSwing.x * first - uSwing.y * third - uLoops * loops;
+  float moved = d - dot(uSwing, modes) - uLoops * loops;
 
   float thickness = mix(uBand.x, uBand.y, uOpen);
   float centre = mix(0.0, uBand.y + uBand.z, uOpen);
@@ -76,7 +81,7 @@ void main() {
   float lit = max(cover(inner.y), cover(outer.y)) * uLit;
   // A string swings too fast to follow, and is seen as a long exposure: a veil as wide as its swing, and
   // brightest at the edges, where it turns and so spends the most time.
-  float wide = uSwing.z * first + uSwing.w * abs(third);
+  float wide = length(uReach * modes);
   float turning = min(abs(d) / max(wide, 0.5), 1.0);
   float edge = turning * turning * turning * turning * turning;
   float veil = smoothstep(0.5, 3.0, wide) * cover(abs(d) - wide) * (0.10 + 0.34 * edge);

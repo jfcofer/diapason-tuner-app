@@ -100,6 +100,12 @@ abstract final class DiapasonMotion {
   /// The string comes to its place when somebody starts to listen, and leaves it when nobody does.
   static const int arrive = 600;
 
+  /// The string swings there and back once, in its first mode. A bend runs its length and back in as long.
+  static const int swing = 320;
+
+  /// A string that hears nothing sways there and back once.
+  static const int sway = 5600;
+
   /// A note that is over leaves the screen.
   static const int fade = 150;
 
