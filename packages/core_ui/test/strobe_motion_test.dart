@@ -161,4 +161,16 @@ void main() {
     expect(motion.coil, 1);
     expect(motion.shown, 1);
   });
+
+  test('with motion reduced a string struck, arriving or let go does not swing either', () {
+    for (final (from, to) in const [
+      (StrobeLook.listening, StrobeLook.struck),
+      (StrobeLook.off, StrobeLook.listening),
+      (StrobeLook.waiting, StrobeLook.listening),
+    ]) {
+      final motion = StrobeMotion(from, reduced: true)..look = to;
+      expect(motion.swing, 0, reason: '$from → $to');
+      _run(motion, 500, level: 0.5, each: () => expect(motion.swing, 0, reason: '$from → $to'));
+    }
+  });
 }

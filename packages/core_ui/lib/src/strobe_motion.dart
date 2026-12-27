@@ -162,7 +162,8 @@ class StrobeMotion {
     }
     // A string let go rings on, one that has just arrived rings once, and one that is struck answers at
     // once.
-    if (next == StrobeLook.struck || (next == StrobeLook.listening && !_isQuiet(_look))) {
+    if (!reduced &&
+        (next == StrobeLook.struck || (next == StrobeLook.listening && !_isQuiet(_look)))) {
       _swing = math.max(_swing, _struck);
       _overtone = math.max(_overtone, _struck);
     }
