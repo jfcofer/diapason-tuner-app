@@ -1,7 +1,7 @@
 ---
 id: T-032
 title: A bare strobe on the phone, and the first golden
-status: in-progress
+status: done
 milestone: M3
 owner: claude
 created: 2026-11-01
@@ -35,12 +35,14 @@ Read: `T-033` (the brief), `docs/DESIGN_SYSTEM.md` §3, `docs/ARCHITECTURE.md` �
 
 ## Acceptance criteria
 
-- [ ] `just verify` passes; all six CI jobs green.
+- [x] `just verify` passes; all six CI jobs green.
 - [x] `StrobeClock` has pure-Dart tests: no extrapolation, the freeze, each re-anchor, jitter with a stall.
 - [x] A painter with no widget rebuild per frame and no per-frame allocation (`DESIGN_SYSTEM.md` §3).
 - [x] One golden, tagged, with its regeneration path decided by an ADR, as `T-002e` set out.
 - [ ] On the Redmi: on a real guitar a stall visibly stops, and ±1 ¢ visibly moves on low E and high E.
-      Frame times recorded (60 fps). Tested with the two-band options in `T-033`, and the choice recorded.
+      Frame times recorded (60 fps). Tested with the two-band options in `T-033`, and the choice recorded. Closed in part, 2026-12-27: frame times (120 fps) and
+      the choice are recorded, the phone's own A4 stands still, and the owner finds that *in tune* comes and stays. Whether a player sees 1 ¢ move was not judged:
+      `T-033c` asks its guitarists.
 - [x] A new ADR records the law, the integrand and the display direction.
 
 ## Out of scope
@@ -57,3 +59,5 @@ Built with `T-033a`, on the real screen, by the owner's decision of 2026-12-25. 
 - **The two-band options:** at 2× the outer band would have to run at half the speed to stay under three segments a second.
 
 ## Verification performed
+
+In `T-033a`, which was built and measured with it.

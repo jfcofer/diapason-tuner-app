@@ -1,4 +1,4 @@
-# STATE — updated 2026-12-25 (T-033a: a string that becomes the strobe)
+# STATE — updated 2026-12-27 (T-033a and T-032 are done)
 
 > The current truth. Rewritten at the end of every session. Budget: 120 lines.
 > Agents: run `just session-start`, read this, then the active task file. PR and merge state lives
@@ -19,8 +19,8 @@ decision (`adr/0039`), as a share of a core at full speed (`AUDIO_ENGINE.md` §1
 
 ## Active task
 
-**`docs/agents/tasks/T-033a-string-and-strobe.md`** (in-progress), with `T-032`. The owner has played it: *in tune* comes and stays, and the note is the
-right size, now in a sans. What is left is one run of the lifecycle rows on the Redmi, charged.
+**`docs/agents/tasks/T-041-nothing-runs-unheard.md`** (todo). The owner approved its plan on 2026-12-25: publish once after each request while stopped, then sleep until the next.
+It needs the Redmi for its figures.
 **Waiting on the Redmi and a person:** `T-002d` (L3/L4 need a call, L10 the silenced mic); `T-039` (a recording of a real hum). The owner's takes are in `~/.local/share/diapason/captures/` on their machine, with the archive the
 `phone` fixtures were cut from.
 
@@ -82,11 +82,10 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 
 ## Next up (in order)
 
-1. **`T-033a`**: the lifecycle rows on the Redmi, which close it and `T-032`.
-2. **`T-041`:** what runs with nothing to hear, before M4 builds on the same thread. The owner approved its plan (2026-12-25).
-3. **`T-042`** (a harmonic shows its note). The recordings are there, and its plan needs the owner.
-4. **`T-023`** (a real fourth shows a note neither string plays). Host work, on the owner's takes.
-5. **`T-033b`** and `T-033c` (the rest of the strobe display), with `T-002e` and `T-002f`. `T-002d`'s rows
+1. **`T-041`:** what runs with nothing to hear, before M4 builds on the same thread. The owner approved its plan (2026-12-25).
+2. **`T-042`** (a harmonic shows its note). The recordings are there, and its plan needs the owner.
+3. **`T-023`** (a real fourth shows a note neither string plays). Host work, on the owner's takes.
+4. **`T-033b`** and `T-033c` (the rest of the strobe display), with `T-002e` and `T-002f`. `T-002d`'s rows
    whenever the Redmi is attached.
-6. **To close M2:** `T-003h`; and, on a quiet host, the owner's `just bench`, then `just bench-baseline`
+5. **To close M2:** `T-003h`; and, on a quiet host, the owner's `just bench`, then `just bench-baseline`
    (it adopts `chain/smooth`, `chain/chord`, `chain/strum`, `chain/weak`; `T-019`'s hook). `T-004` as slices need it.
