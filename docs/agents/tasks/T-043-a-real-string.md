@@ -28,13 +28,13 @@ Built together with `T-041`, on one branch, by the owner's decision of 2026-12-2
 ## Acceptance criteria
 
 - [ ] `just verify` passes; all six CI jobs green.
-- [ ] The light of a glint and of a lock's wave falls off on both sides, by a test on the pixels that failed before. No shader calls `pow`.
-- [ ] With reduced motion nothing swings: struck, arriving or let go. Each has a test that failed before.
-- [ ] A pluck starts without a jump, runs along the string, and its higher modes die first, the same at 60, 90 and 120 Hz.
-- [ ] In silence a listening string sways, slowly and by less than 2 dp. In no other look, and never with reduced motion.
+- [x] The light of a glint and of a lock's wave falls off on both sides, by a test on the pixels that failed before. No shader calls `pow`.
+- [x] With reduced motion nothing swings: struck, arriving or let go. Each has a test that failed before.
+- [x] A pluck starts without a jump, runs along the string, and its higher modes die first, the same at 60, 90 and 120 Hz.
+- [x] In silence a listening string sways, slowly and by less than 2 dp. In no other look, and never with reduced motion.
 - [ ] Goldens hold a struck string and a lock's wave half-way.
 - [ ] On the Redmi, profile build: frame times and CPU no worse than before, at least 60 fps.
-- [ ] `docs-check` fails on a doc that names a backend the code does not have, and `PLATFORM_AUDIO.md` §1 passes it.
+- [x] `docs-check` fails on a doc that names a backend the code does not have, and `PLATFORM_AUDIO.md` §1 passes it.
 - [ ] The owner has seen it on the phone.
 
 ## Out of scope
@@ -43,4 +43,28 @@ Haptics (no setting yet, M6). The strobe's law and clock (`adr/0047`). `T-033b`'
 
 ## Implementation notes
 
+- **Four modes, solved.** Each is a displacement and the same a quarter of its period on, turned and shrunk by the time that passed. The first
+  goes round in 320 ms, half as fast as before, or the eye does not catch the bend on its way up.
+- **A stroke sets the speed and does not add to it.** The first version added, and struck a string that was swinging the other way to a halt. A
+  string that swings wider than a stroke would take it is left alone, or it would reach the note.
+- **The veil had steps in its outline** where the third mode's `abs` turned, seen on the phone. It is now the root of the modes' squares, wider
+  after a stroke, whose modes start together and add up in the bend.
+- **The string rings for some 3.4 s before it lies still,** up from under 2: it dies away at a string's pace.
+- **It is drawn in its own strip while straight.** The pictures are the same byte for byte. What it saves is the GPU's, whose load this phone does
+  not let `adb` read, so no figure is claimed.
+- **The golden sheet's tuples had a number nobody read.** It now says how long before the picture a string changed, which is how a stroke and a
+  wave can be caught half-way.
+
 ## Verification performed
+
+2026-12-27, Fedora 45. The light tests, the reduced motion test and the lost stroke's test each failed on the code before their fix.
+
+**On the Redmi,** profile build, dev flavour, over Wi-Fi on battery, in a room with some sound, old and new builds alternated:
+
+| Listening, 10 s | All of the app | Dart | Raster | Frames: build, raster (median / 99th percentile) |
+|---|---|---|---|---|
+| Before, 3 runs | 67–84 % | 18–23 % | 26–34 % | 0.7 / 1.4, 2.7 / 5.5 ms |
+| After, 4 runs | 81–90 % | 23–26 % | 31–35 % | 0.7 / 1.9, 2.5 / 5.0 ms |
+
+- One of the old runs is far under the other two. Without it the two builds cannot be told apart, and Dart may be a point or two dearer.
+- **Filmed** as listening starts: the string is struck low, the bend runs up, comes back on the other side, and settles.

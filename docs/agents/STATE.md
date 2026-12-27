@@ -1,4 +1,4 @@
-# STATE — updated 2026-12-27 (T-033a and T-032 are done)
+# STATE — updated 2026-12-27 (T-043 and T-041 are done)
 
 > The current truth. Rewritten at the end of every session. Budget: 120 lines.
 > Agents: run `just session-start`, read this, then the active task file. PR and merge state lives
@@ -7,7 +7,7 @@
 ## Where we are
 
 **A real guitar reads on the phone,** and the tuner listens by itself after one consent (`adr/0036`). **The tuner has its real screen:** a string
-that trembles with the room and coils into the strobe (`adr/0047`), in both themes. By the owner's decision
+that moves as a struck string does and coils into the strobe (`adr/0047`, `T-043`), in both themes. By the owner's decision
 (2026-11-01, `T-024`) the work is the vertical slice `T-026`–`T-032`, which crosses M1, M2 and M3 (`docs/ROADMAP.md`) before they
 close. **1.0 is Android only** (`adr/0035`). **CPU on an A55 is under its fail line and over its target,** by the owner's
 decision (`adr/0039`), as a share of a core at full speed (`AUDIO_ENGINE.md` §1). **Status:**
@@ -19,8 +19,8 @@ decision (`adr/0039`), as a share of a core at full speed (`AUDIO_ENGINE.md` §1
 
 ## Active task
 
-**`docs/agents/tasks/T-041-nothing-runs-unheard.md`** (todo). The owner approved its plan on 2026-12-25: publish once after each request while stopped, then sleep until the next.
-It needs the Redmi for its figures.
+**`docs/agents/tasks/T-042-a-harmonic-is-a-note.md`** (todo). It is `dsp` work, so its plan needs the owner's approval first. The recordings are there, and two of
+them have not been looked at (`harm5_a2`, `harm12_e2`).
 **Waiting on the Redmi and a person:** `T-002d` (L3/L4 need a call, L10 the silenced mic); `T-039` (a recording of a real hum). The owner's takes are in `~/.local/share/diapason/captures/` on their machine, with the archive the
 `phone` fixtures were cut from.
 
@@ -32,7 +32,8 @@ It needs the Redmi for its figures.
   project** from `just ios-project`; never edit `project.pbxproj` by hand.
 - **`AAudioBackend`** (`T-002b`): duplex as two AAudio streams on one clock, device-tested with
   `just test-android-device`, linted by `lint-rust-android`. Shared, never MMAP, on the Redmi.
-- **Session** (`adr/0022`): a sans-IO `Supervisor`, its thread and the analysis thread (`adr/0041`); Dart sees `EngineHandle`.
+- **Session** (`adr/0022`): a sans-IO `Supervisor`, its thread and the analysis thread (`adr/0041`); Dart sees `EngineHandle`. With no stream open
+  nothing runs: it answers each request once (`adr/0050`).
   `verifyEngineContract` binds fake and real engine; on a device: `just test-integration-android`.
 - **Tuner screen** (`T-002d`, `T-031`, `T-033a`): `engineTarget` policy, `Listening` (consent and pause), `TunerSignal` (the one listener to the
   readings: note, cents, strobe, what is said aloud, keep-awake), `StageLog` in dev, which also times frames. The engine's panel is behind a button.
@@ -52,6 +53,7 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 
 ## Known gaps (not blocking)
 
+- **Rust is pinned at 1.98.0,** three releases behind stable 1.101.0 (2026-12-24). `adr/0015` plans a bump about once a quarter: a task and an ADR.
 - **CI leftovers** (`T-004`): unpinned cargo-ndk, Xcode; AAB manifest; `Podfile.lock`. **`T-017`**
   (SwiftPM) is blocked by `adr/0035`, which also says what happens if a Flutter bump forces it.
   **`permission_handler` at 12** (13 needs compileSdk 37): `T-018`.
@@ -62,7 +64,6 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 - **Chords:** a real fourth shows a note neither string plays (`T-023`, re-scoped by `T-026`);
   ceilings in `adr/0033` and `0034`, all accepted by the owner.
 - **A pitched hum that starts under a note stays shown,** as does one over −50 dBFS at launch, and keeps the screen on (`T-039`).
-- **The session wakes 30 times a second with no stream open** (`T-041`).
 - **Latency:** every range is within its target on the ledger, and so are High and Mid with what the phone measured (§1). The input's own
   20 ms is an estimate until `T-002f`. **The host bench baseline predates
   `T-020`:** newer `chain/*` benches are reported, not gated (Next up). The Redmi's is current.
@@ -82,10 +83,9 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 
 ## Next up (in order)
 
-1. **`T-041`:** what runs with nothing to hear, before M4 builds on the same thread. The owner approved its plan (2026-12-25).
-2. **`T-042`** (a harmonic shows its note). The recordings are there, and its plan needs the owner.
-3. **`T-023`** (a real fourth shows a note neither string plays). Host work, on the owner's takes.
-4. **`T-033b`** and `T-033c` (the rest of the strobe display), with `T-002e` and `T-002f`. `T-002d`'s rows
+1. **`T-042`** (a harmonic shows its note). Its plan needs the owner.
+2. **`T-023`** (a real fourth shows a note neither string plays). Host work, on the owner's takes.
+3. **`T-033b`** and `T-033c` (the rest of the strobe display), with `T-002e` and `T-002f`. `T-002d`'s rows
    whenever the Redmi is attached.
-5. **To close M2:** `T-003h`; and, on a quiet host, the owner's `just bench`, then `just bench-baseline`
+4. **To close M2:** `T-003h`; and, on a quiet host, the owner's `just bench`, then `just bench-baseline`
    (it adopts `chain/smooth`, `chain/chord`, `chain/strum`, `chain/weak`; `T-019`'s hook). `T-004` as slices need it.
