@@ -37,7 +37,7 @@ owner has still to play it: its **Next part** line.
   `verifyEngineContract` binds fake and real engine; on a device: `just test-integration-android`.
 - **Tuner screen** (`T-002d`, `T-031`, `T-033a`): `engineTarget` policy, `Listening` (consent and pause), `TunerSignal` (the one listener to the
   readings: note, cents, strobe, what is said aloud, keep-awake), `StageLog` in dev, which also times frames. The engine's panel is behind a button.
-- **Design system** (`T-033a`): `core_ui` has the tokens, two bundled faces, `StrobeArc` and its shader. A test holds `DESIGN_SYSTEM.md`'s tables to
+- **Design system** (`T-033a`): `core_ui` has the tokens, one bundled face, `StrobeArc` and its shader. A test holds `DESIGN_SYSTEM.md`'s tables to
   the code. **Goldens** come from CI: `just goldens-update` (`adr/0048`). `StrobeClock` and its law are in `core_domain`. `package:feature_tuner/testing.dart` has its fakes. Matrix status: §5's table.
 - **Engine core** (`T-002a`): `Engine::prepare` → `(Engine, Processor)` over `rtrb`/`triple_buffer`. **With the tuner** (`T-027`,
   `T-028`): `Engine::prepare_tuner` adds an `Analyzer`, whose `pump()` returns a `Reading`, lock included.

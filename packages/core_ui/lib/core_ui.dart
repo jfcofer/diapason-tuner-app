@@ -10,5 +10,5 @@ export 'src/lingering.dart';
 export 'src/note_glyph.dart';
 export 'src/strobe_arc.dart';
 export 'src/strobe_motion.dart' show StrobeFeed, StrobeLook;
-export 'src/theme.dart' show DiapasonTheme, addFontLicenses;
+export 'src/theme.dart' show DiapasonTheme, addFontLicense;
 export 'src/tokens.dart';
