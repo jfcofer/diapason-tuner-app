@@ -32,8 +32,8 @@ Built together with `T-041`, on one branch, by the owner's decision of 2026-12-2
 - [x] With reduced motion nothing swings: struck, arriving or let go. Each has a test that failed before.
 - [x] A pluck starts without a jump, runs along the string, and its higher modes die first, the same at 60, 90 and 120 Hz.
 - [x] In silence a listening string sways, slowly and by less than 2 dp. In no other look, and never with reduced motion.
-- [ ] Goldens hold a struck string and a lock's wave half-way.
-- [ ] On the Redmi, profile build: frame times and CPU no worse than before, at least 60 fps.
+- [x] Goldens hold a struck string and a lock's wave half-way.
+- [x] On the Redmi, profile build: frame times and CPU no worse than before, at least 60 fps.
 - [x] `docs-check` fails on a doc that names a backend the code does not have, and `PLATFORM_AUDIO.md` §1 passes it.
 - [ ] The owner has seen it on the phone.
 
@@ -67,4 +67,6 @@ Haptics (no setting yet, M6). The strobe's law and clock (`adr/0047`). `T-033b`'
 | After, 4 runs | 81–90 % | 23–26 % | 31–35 % | 0.7 / 1.9, 2.5 / 5.0 ms |
 
 - One of the old runs is far under the other two. Without it the two builds cannot be told apart, and Dart may be a point or two dearer.
-- **Filmed** as listening starts: the string is struck low, the bend runs up, comes back on the other side, and settles.
+- **Filmed** as listening starts: the string is struck low, the bend runs up, comes back on the other side, and settles. And with the phone's own A4:
+  it coils, locks, one crest of light runs the sweep, and the strobe waits unlit once the tone stops.
+- `just test-integration-android`: 5 of 5, L1, L2 and L11 among them.

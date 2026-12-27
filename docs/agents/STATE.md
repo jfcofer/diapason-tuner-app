@@ -71,6 +71,8 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 - **`just capture`'s limits** (`T-026`): silent-take rejection is unproven, as the one attempt was kept near the
   room's level. Zero input xruns prove nothing: the shared path always reports 0, so lost input is invisible (`adr/0041`).
 - **A 7th-fret harmonic often shows no note** (`T-042`): the chain takes it for two strings struck together. The owner's recordings show it.
+- **A note that stops dead can fade with cents that belong to its end:** "+16 cents" over "In tune, steady", for the 150 ms of the fade. Seen as the
+  phone's own tone was switched off (2026-12-27). A string decays, and has not shown it.
 - **`too loud` and `too quiet` have no display:** both need more of the engine than its RMS (`T-033b`).
 
 ## Open questions
