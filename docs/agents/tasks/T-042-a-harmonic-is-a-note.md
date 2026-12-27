@@ -43,7 +43,7 @@ A 7th-fret harmonic is the string's third partial: B3 on the low E, an octave an
 ## Acceptance criteria
 
 - [ ] `just verify` passes; all six CI jobs green.
-- [ ] One or two of the owner's harmonics are fixtures under `adr/0037`,, 5th and 12th fret among those tested.
+- [ ] One or two of the owner's harmonics are fixtures under `adr/0037`, 5th and 12th fret among those tested.
 - [ ] Each pluck of a 7th-fret harmonic shows its note within 150 ms and for most of its first second, or the ADR says why it cannot.
 - [ ] The two chord tests above, the recorded fixtures and the tests of `T-039` hold as they are.
 
