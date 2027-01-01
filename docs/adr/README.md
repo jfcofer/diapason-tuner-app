@@ -73,3 +73,4 @@ agent from "improving" a deliberate choice.
 | [0050](0050-a-stopped-session-speaks-when-asked.md) | A session with no stream sleeps, and speaks once when asked; supersedes part of 0022 | Accepted |
 | [0051](0051-rust-1-101.md) | Rust 1.101.0 | Accepted |
 | [0052](0052-one-partial-is-one-string.md) | A frame that is one partial is one string: a harmonic shows its note | Accepted |
+| [0053](0053-a-common-period-is-remembered.md) | While two strings ring, a multiple of their common period is no note without its fundamental | Accepted |

@@ -354,10 +354,15 @@ defences, which work as one, over the selected range's frames:
   withheld and must repeat, but the needle holds nothing; otherwise the octave guard has it. With
   no note locked, a reading sounding neither its fundamental nor its octave (below 40 Hz: no
   octave, but 3f) is two strings struck together (`chain::Analysis::struck`): withheld, shown as
-  nothing, while the selector moves as it did. On a real fourth through a phone this does not yet
-  hold: it shows a note neither string plays (`T-026`, `T-023`). Fifths from silence and ranges fixed by hand are
+  nothing, while the selector moves as it did. While they ring, a whole multiple of the longest common
+  period read of them is a note only if its own fundamental sounds (`adr/0053`): a real fourth's
+  partials fade into an A1's. Fifths from silence (`T-023`) and ranges fixed by hand are
   left alone. Until the onset, past the filters, fills the tail, nothing is rejected
   (`Analysis::undecided`).
+- **One partial is one string** (`adr/0052`). A harmonic is one partial, and the open string's rest lengthens
+  the period step 4 picks. A partial at a multiple of the reading with `chain::LONE_SHARE` of the power is the
+  reading instead, if Low's window has it at the same pitch and no string sounds under it, which that
+  string's third partial tells. Such a frame needs no repeating at 2τ while a chord is latched.
 
 Tests: `octave::tests` covers both cases of (b), the hysteresis holding and giving way, the
 threshold at its edge and in absolute terms, and which estimates must repeat. `tests/chain.rs` holds the leap sweep to zero wrong
