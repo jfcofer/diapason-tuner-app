@@ -54,7 +54,6 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 
 ## Known gaps (not blocking)
 
-- **Owed to the phone since 2027-01-01:** `just test-android-device --release` and `just bench-android`, on Rust 1.101.0 (`adr/0051`) and the new chord rules.
 - **CI leftovers** (`T-004`): unpinned `just`, cargo-nextest, cargo-deny and cargo-ndk, Xcode; AAB manifest; `Podfile.lock`. **`T-017`**
   (SwiftPM) is blocked by `adr/0035`, which also says what happens if a Flutter bump forces it.
   **`permission_handler` at 12** (13 needs compileSdk 37): `T-018`.

@@ -23,5 +23,5 @@
 - Cargo 1.101 puts test and bench binaries elsewhere. A copy from `target/release/deps` would have been an old build.
 
 ## Left for next session
-- The owner's verdict on the phone, and the two device runs STATE names.
+- The owner's verdict on the phone, where the dev flavour has this code.
 - `T-033b`, whose plan needs the owner. Its file is new.
