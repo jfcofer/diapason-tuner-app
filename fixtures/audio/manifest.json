@@ -445,6 +445,34 @@
       }
     },
     {
+      "id": "phone_fourth_e2_a2",
+      "file": "phone_fourth_e2_a2.wav",
+      "source": "owner-redmi",
+      "member": "fourth_e2_a2.wav",
+      "member_sha256": "15f40a88e831e9237950288bc6055fb26e97a19469456df85704f464c70cc475",
+      "channel": "mono",
+      "start_frame": 33600,
+      "frames": 96000,
+      "instrument": "guitar",
+      "variant": "two-strings",
+      "set": "phone",
+      "note": "A2",
+      "sample_rate": 48000,
+      "bits": 24,
+      "sha256": "4601cad8f4d0cf168e320927d6c148ab2176e9e48943c620de87a54f01bd2cd8",
+      "reference": {
+        "hz": 109.8547,
+        "first_partial_hz": 109.9359,
+        "window_ms": [
+          400,
+          1200
+        ],
+        "method": "harmonic consensus: amplitude-weighted f_k/k over partials 1,2,3,4,6, each by phase advance; Hann 5236 samples (12 periods), hop 654, median",
+        "uncertainty_cents": 0.412,
+        "glide_cents": -0.3
+      }
+    },
+    {
       "id": "phone_harm12_e2",
       "file": "phone_harm12_e2.wav",
       "source": "owner-redmi-2026-12-26",

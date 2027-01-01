@@ -67,7 +67,8 @@ pub const HALF_PERIOD: f32 = 0.98;
 /// harmonic, is one; no open string of the phone's takes is, past its second partial.
 pub const LONE_SHARE: f64 = 0.8;
 
-/// How near, in cents, two measures of one partial lie: a lone one in its range's window and in Low's.
+/// How near, in cents, two measures of one partial lie: a lone one in its range's window and in Low's,
+/// and a whole multiple of two strings' common period.
 pub const AGREES_CENTS: f64 = 25.0;
 
 /// The highest multiple of a reading looked at for a partial that is alone ([`LONE_SHARE`]).
@@ -286,6 +287,9 @@ pub struct Analysis {
     /// the strings were struck together: until another note locks, the two strings may still both ring ([`Self::in_chord`]), even
     /// once the guard forgets the old note, whose string may still beat under the new one.
     chord_over: Option<Over>,
+    /// The longest common period read of the two strings, struck together, that [`Over::Nothing`] stands
+    /// for, in hertz: while they ring, no multiple of it is a note of its own (`docs/adr/0053`).
+    chord_period: Option<f64>,
     /// Since when suspected common periods have had no fundamental, and from when that is longer
     /// than one takes to resolve: then the two strings are taken to ring, and frames are held
     /// ([`Frame::held`]). Before, a low string just plucked may only not be resolved yet.
@@ -362,6 +366,7 @@ impl Analysis {
             current_clarity: None,
             chord_until: 0,
             chord_over: None,
+            chord_period: None,
             chord_since: None,
             strings: 0,
             confident: None,
@@ -820,6 +825,7 @@ impl Analysis {
                 return false;
             }
             self.latch(range, hz);
+            self.chord_period = Some(self.chord_period.map_or(hz, |longest| longest.min(hz)));
             if self.chord_over.is_none() {
                 // No note rang before them, so there is none to hold: a forgotten one is not.
                 self.confident = None;
@@ -911,6 +917,7 @@ impl Analysis {
     fn release_chord(&mut self) {
         self.chord_until = 0;
         self.chord_over = None;
+        self.chord_period = None;
         self.chord_since = None;
         self.strings = 0;
         self.confident = None;
@@ -953,7 +960,8 @@ impl Analysis {
     /// Low: a reading no range can test is withheld while the chord rings.
     ///
     /// A frame that is one partial is one string without repeating ([`Self::is_lone`]), which a harmonic
-    /// over a room's noise does not.
+    /// over a room's noise does not. A multiple of the common period the two were read at is none,
+    /// repeating or not ([`Self::in_common`]).
     fn one_string(&self, range: Range, pick: &PitchEstimate) -> bool {
         let hz = pick.frequency_hz;
         let below = match self.selection {
@@ -963,6 +971,9 @@ impl Analysis {
         if !self.in_chord() {
             return true;
         }
+        if self.in_common(range, hz) {
+            return false;
+        }
         self.guard.is_anchor_note(hz)
             || self.is_lone(range, hz)
             || [range]
@@ -970,6 +981,17 @@ impl Analysis {
                 .chain(below.into_iter().filter(|&lower| lower < range))
                 .find_map(|range| self.repeats_in(range, hz))
                 .unwrap_or(false)
+    }
+
+    /// Whether `hz` is a whole multiple of the common period two strings struck together were read at, and no
+    /// string sounds there (`docs/adr/0053`). A real low E and A read at 27.4 Hz, and then, as the E's odd
+    /// partials fade, at twice it: the partials left are an A1's without its fundamental, and only
+    /// having read the 27.4 Hz tells.
+    fn in_common(&self, range: Range, hz: f64) -> bool {
+        self.chord_period.is_some_and(|common| {
+            let multiple = (hz / common).round();
+            multiple >= 1.0 && agrees(hz, multiple * common) && !self.sounds(range, hz)
+        })
     }
 
     /// Whether some range, from `range` down, can search twice the period of `hz`, as

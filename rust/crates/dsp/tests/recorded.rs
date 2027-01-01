@@ -614,6 +614,23 @@ fn a_harmonic_shows_its_note() {
     }
 }
 
+/// **A real fourth shows no third note** (`docs/adr/0053`): a low E and an A struck together through the
+/// phone have a common period an A1 would have at twice its own, and showed that A1, which neither string
+/// plays, on 230 needle frames of this cut.
+#[test]
+fn a_real_fourth_never_shows_the_note_of_its_common_period() {
+    let fourths: Vec<Fixture> = manifest()
+        .into_iter()
+        .filter(|f| f.variant == TWO_STRINGS)
+        .collect();
+    assert_eq!(fourths.len(), 1);
+    for fixture in &fourths {
+        // The reference is the upper string's, A2.
+        let a1 = on_the_octave_below(fixture);
+        assert_eq!(a1, 0, "{}: needle frames on A1", fixture.id);
+    }
+}
+
 /// A string's octave partial outlives the rest of it: a ukulele's E4 showed an E3, no string of its, on 40
 /// needle frames of its last half second (`docs/adr/0052`). Over the whole recording, not its window.
 #[test]

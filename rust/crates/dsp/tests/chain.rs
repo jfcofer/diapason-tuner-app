@@ -1727,8 +1727,8 @@ fn strum_signal(
 /// fifths, D3 + A3 and G3 + D4, are measured only: their common period sounds the 2f and 3f of a
 /// string's attack with a weak fundamental, and is not told from one (`docs/adr/0034`). Judged
 /// frames (the leap rule, [`Judge`]) showing neither string, by pitch class when ambiguous, and
-/// clear frames at the common period, on the estimate and on the needle. Held out, measured only:
-/// the higher string 20 ms after the lower, and the lower 6 dB under.
+/// clear frames at the common period, on the estimate and on the needle. The lower string 6 dB under
+/// is gated too (`T-023`). Held out, measured only: the higher string 20 ms after the lower.
 #[test]
 fn two_strings_struck_together_from_silence_show_no_third_note() {
     let pairs = [
@@ -1772,19 +1772,23 @@ fn two_strings_struck_together_from_silence_show_no_third_note() {
                              raw / {} shown, {} / {} common-period, of {frames} judged frames",
                             third[0], third[1], common[0], common[1],
                         ));
-                        if strum != Strum::Together || name.ends_with("A3") || name.ends_with("D4") {
+                        if matches!(strum, Strum::Staggered(_)) || name.ends_with("A3") || name.ends_with("D4") {
                             return;
                         }
                         // The frames before the test can decide (`docs/adr/0034`): the window's
                         // tail still holds the silence before the onset, and single notes win.
-                        let ceiling = match (name, timbre_name) {
-                            ("A2 + D3", "sawtooth") => [5, 3],
-                            ("D3 + G3", "sawtooth") => [3, 1],
-                            ("D3 + G3", "sine") => [1, 1],
-                            ("G3 + B3", "sine") => [3, 2],
+                        let ceiling = match (name, timbre_name, strum) {
+                            ("A2 + D3", "sawtooth", Strum::Together) => [5, 3],
+                            ("D3 + G3", "sawtooth", Strum::Together) => [3, 1],
+                            ("D3 + G3", "sine", Strum::Together) => [1, 1],
+                            ("G3 + B3", "sine", Strum::Together) => [3, 2],
+                            ("D3 + G3", "sine", Strum::Under(_)) => [4, 3],
+                            ("B3 + E4", "sine", Strum::Under(_)) => [1, 0],
+                            ("G3 + B3", "sine", Strum::Under(_)) => [3, 1],
+                            ("G3 + B3", "weak", Strum::Under(_)) => [5, 5],
                             _ => [0, 0],
                         };
-                        let what = format_args!("strum {name} ({timbre_name}) at {rate} Hz");
+                        let what = format_args!("strum {name} ({timbre_name}) {strum:?} at {rate} Hz");
                         assert!(third[0] <= ceiling[0] && third[1] <= ceiling[1], "{what}: {third:?}");
                         assert_eq!(common, [0, 0], "{what}");
                     });
