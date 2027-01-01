@@ -10,7 +10,7 @@ resolver = "3"
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.101"
 # Functional Source License, Apache-2.0 after two years (docs/adr/0017, LICENSE.md).
 license = "FSL-1.1-ALv2"
 publish = false

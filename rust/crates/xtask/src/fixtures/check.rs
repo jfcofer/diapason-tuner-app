@@ -259,7 +259,7 @@ pub fn coverage(manifest: &Manifest) -> Vec<String> {
         .map(|(instrument, set, note)| {
             format!(
                 "no {set:?} {instrument} fixture{}",
-                note.map(|n| format!(" at {n}")).unwrap_or_default()
+                note.map_or_default(|n| format!(" at {n}"))
             )
         })
         .collect()
