@@ -496,8 +496,8 @@ The rules are in `AGENTS.md` §6; this is how they are enforced rather than mere
 - Fixtures: synthesised sines, sawtooths and an inharmonic plucked-string model, generated in code
   at test time by `diapason_dsp::synth` (`adr/0027`). The only fixtures checked in are recorded
   notes of acoustic and electric guitar, five-string bass, ukulele and violin (pizzicato, and arco
-  with vibrato), cut from CC0 libraries, each with an independently measured harmonic
-  consensus (`fixtures/audio/`, `adr/0030`). Room noise, phone microphones and notes detuned by known
-  offsets are not yet among them.
+  with vibrato), cut from CC0 libraries, and the owner's guitar through the reference phone (`adr/0037`),
+  each with an independently measured harmonic consensus (`fixtures/audio/`, `adr/0030`). Room noise
+  and notes detuned by known offsets are not yet among them.
 - Scheduling test: run 30 minutes of audio through the offline backend at 47 different tempos and
   assert every onset lands on the exact expected sample index. Zero tolerance.

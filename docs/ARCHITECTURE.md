@@ -33,7 +33,7 @@ UI is a *subscriber* to a state snapshot, never a participant in timing.
 │ core_ui                │ core_domain            │ core_platform      │
 │ tokens, primitives,    │ pure Dart model:       │ permissions, audio │
 │ painters, motion       │ notes, temperaments,   │ capabilities,      │
-│                        │ tunings, cents math    │ haptics, lifecycle │
+│                        │ tunings, cents math    │ settings, lifecycle│
 └────────────────────────┴───────────┬────────────┴────────────────────┘
                                      │
 ┌────────────────────────────────────▼─────────────────────────────────┐
@@ -132,7 +132,7 @@ handling. `adr/0004-state-management.md`.
   discrete in them. `feature_tuner`'s `TunerSignal` is the one listener to the readings.
 - **High-frequency values bypass the widget tree.** The needle, the strobe phase, and the beat
   pulse are driven by a `ValueListenable`/`Listenable` handed straight to a `CustomPainter`, so a
-  50 Hz update repaints one `RepaintBoundary` instead of rebuilding a subtree. Riverpod carries
+  reading, up to 120 a second, repaints one `RepaintBoundary` instead of rebuilding a subtree. Riverpod carries
   *discrete* state (which note, locked or not, transport, settings), not the continuous signal.
   This distinction is the single biggest performance decision on the Flutter side.
 - Settings persist through `core_platform`'s `SettingsStore` (SharedPreferencesAsync), are read

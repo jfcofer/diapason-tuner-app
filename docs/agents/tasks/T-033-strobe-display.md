@@ -16,7 +16,7 @@ after `T-032` proves a stall looks dead. By the owner's decision of 2026-12-25 t
 | Slice | What | State |
 |---|---|---|
 | `T-033a` | The string, the sweep and the note on the real screen; tokens, faces, reduced motion, screen reader | done |
-| `T-033b` | `too loud`, which needs a peak from the engine; the route-change indicator; the 20 Hz low-power rate (L9), and 30 fps under thermal pressure | todo |
+| `T-033b` | `too loud`, which needs a peak from the engine; the route-change indicator; the 20 Hz low-power rate (L9), and 30 fps under thermal pressure; the optional haptic tick on lock (`PRODUCT_SPEC.md` §2 and §4), which needs its setting | todo |
 | `T-033c` | About five guitarists who have not used a strobe, and whether they see 1 ¢ move (`T-032`) | todo |
 
 ## Context
@@ -50,13 +50,13 @@ lawyer has assessed this.
 ## Acceptance criteria
 
 - [ ] `just verify` passes; all six CI jobs green.
-- [ ] `T-016` first: typed routes, before any new screen.
-- [ ] `DESIGN_SYSTEM.md` rewritten to this direction, with its Hz/cents contradiction gone, the sweep
+- [x] `T-016` first: typed routes, before any new screen.
+- [x] `DESIGN_SYSTEM.md` rewritten to this direction, with its Hz/cents contradiction gone, the sweep
       named (`StrobeArc`, not `StrobeRing`), and how the metronome shares the geometry stated.
-- [ ] Tokens and fonts in `core_ui`; font licences confirmed OFL, closing STATE's open question.
+- [x] Tokens and fonts in `core_ui`; font licences confirmed OFL, closing STATE's open question.
 - [ ] Every state in `PRODUCT_SPEC.md` §2 renders. `too loud` needs a peak the engine does not report
       yet: add it, or record why not.
-- [ ] Goldens at 3 widths × 2 themes, with contrast and tap-target guidelines. Usable at 320 dp and in
+- [x] Goldens at 3 widths × 2 themes, with contrast and tap-target guidelines. Usable at 320 dp and in
       landscape. Expanded layout stays M6.
 - [ ] A route change shows a brief indicator (`PLATFORM_AUDIO.md` §2). Only the dev panel shows `rebuilds` since `T-031`.
 - [ ] TalkBack announces state. Reduced motion is fully usable.
