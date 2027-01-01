@@ -69,9 +69,12 @@ Decision: `adr/0052`. What this file said before the work, and what was found:
 
 ## Verification performed
 
-2027-01-01, Fedora 45, rustc 1.101.0, no phone attached.
+2027-01-01, Fedora 45, rustc 1.101.0.
 
 - **The new tests fail on the old code:** the harmonics (435 ms and 49 % of the second on the D string's, now 122 ms and 86 %), the ukulele's octave, and the phone set's octave gate.
 - **All sixteen single-string takes, old against new,** pluck by pluck: `adr/0052` has the table. `just replay` shows any one of them.
 - **Cost:** `chain/analysis`, `chord`, `strum` and `weak`, three alternating runs each: +0.7, +0.3, +1.5 and +0.2 %.
-- **Not done:** the phone. `just bench-android` and `just test-android-device --release` are owed when it is attached.
+- **On the Redmi:** `just test-android-device --release` passes: no block dropped in a minute, and its own A4 locked in 840 of 840 readings.
+  `just bench-android`, slowest cores: a note 8.5 % of a core, two strings 7.9 %, a strum 8.6 %, a weak low E 10.8 %. On 2026-12-24 they were 9.6, 9.1,
+  and 12.2 % for the first, second and last, with an older compiler and a warmer phone. Not saved as the baseline: the phone reported thermal pressure.
+- **The dev flavour with this code is on the Redmi,** a profile build, for the owner to play.
