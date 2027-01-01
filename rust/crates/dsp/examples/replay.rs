@@ -254,14 +254,17 @@ fn replay(path: &str, home: Range, expected: Option<i32>, out: &mut impl Write) 
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let home = match args.get(1).map(String::as_str) {
-        None | Some("mid") => Some(Range::Mid),
-        Some("low") => Some(Range::Low),
-        Some("high") => Some(Range::High),
-        Some(_) => None,
-    };
-    let expected = args.get(2).map(|note| note.parse::<i32>());
-    let (Some(path), Some(home), None | Some(Ok(_))) = (args.first(), home, expected.clone())
+    let named = args.get(1).and_then(|home| match home.as_str() {
+        "low" => Some(Range::Low),
+        "mid" => Some(Range::Mid),
+        "high" => Some(Range::High),
+        _ => None,
+    });
+    // Either may be left out: what names no range must be the note.
+    let rest = args.get(1 + usize::from(named.is_some())..).unwrap_or(&[]);
+    let home = named.unwrap_or(Range::Mid);
+    let expected = rest.first().map(|note| note.parse::<i32>());
+    let (Some(path), None | Some(Ok(_)), 0..=1) = (args.first(), expected.clone(), rest.len())
     else {
         let usage = "usage: replay <file.wav> [low|mid|high] [expected MIDI note]\n";
         return match io::stderr().write_all(usage.as_bytes()) {
