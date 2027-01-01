@@ -62,6 +62,17 @@ pub const FIFTH_UPPER_SHARE: f64 = 0.25;
 /// period, or two sounds (`docs/adr/0038`): a note is as periodic at its period as at twice it.
 pub const HALF_PERIOD: f32 = 0.98;
 
+/// The least share of a frame's power in one partial for the frame to be that partial alone, and so one
+/// string (`docs/adr/0052`): no second string sounds within 6 dB of it. A string touched at a node, a
+/// harmonic, is one; no open string of the phone's takes is, past its second partial.
+pub const LONE_SHARE: f64 = 0.8;
+
+/// How near, in cents, two measures of one partial lie: a lone one in its range's window and in Low's.
+pub const AGREES_CENTS: f64 = 25.0;
+
+/// The highest multiple of a reading looked at for a partial that is alone ([`LONE_SHARE`]).
+const LONE_MULTIPLES: u32 = 8;
+
 /// What a range read in one frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Reading {
@@ -443,7 +454,15 @@ impl Analysis {
     /// Where the NSDF is clearly higher at twice `pick`'s period ([`HALF_PERIOD`]), the odd partials
     /// of the note an octave below decide ([`Self::below_it`]): a string there is the reading, and a
     /// hint of one leaves the octave undecided.
+    ///
+    /// Or the one partial that is all there is of the frame, at a multiple of `pick` ([`Self::lone_multiple`]).
     fn fundamental(&self, range: Range, pick: PitchEstimate) -> Reading {
+        if let Some(estimate) = self.lone_multiple(range, &pick) {
+            return Reading {
+                estimate,
+                undecided: false,
+            };
+        }
         let low = pick.frequency_hz / 2.0;
         // A string left ringing an octave below the one just plucked sounds the same partials
         // (`docs/adr/0029`): only having heard the upper one enter tells the two apart.
@@ -460,6 +479,50 @@ impl Analysis {
             estimate,
             undecided,
         }
+    }
+
+    /// The partial that is alone in the frame ([`Self::is_lone`]), if it is a multiple of `pick` and no string
+    /// sounds at `pick` itself (`docs/adr/0052`). A string touched at its 7th fret sounds its third partial
+    /// and hardly another; what is left of the open string, and the room, lengthen the period `Mpm`
+    /// picks to two or three of the harmonic's, which then reads as two strings. With another note
+    /// locked nothing is looked for: two strings ring at multiples of a common period too.
+    ///
+    /// A partial with [`LONE_SHARE`] of the power puts the NSDF at its period at `2 · LONE_SHARE − 1` or
+    /// more, whatever the rest is: one look at each multiple rules out nearly every frame.
+    fn lone_multiple(&self, range: Range, pick: &PitchEstimate) -> Option<PitchEstimate> {
+        let hz = pick.frequency_hz;
+        (2..=LONE_MULTIPLES).find_map(|multiple| {
+            let k = f64::from(multiple);
+            let lag = pick.period_samples / k;
+            let may_be = f64::from(self.value_at(range, lag)) >= 2.0 * LONE_SHARE - 1.0
+                && (self.guard.anchor().is_none() || self.guard.is_anchor_note(k * hz));
+            (may_be && self.is_lone(range, k * hz) && !self.string_under(range, hz, multiple))
+                .then(|| self.peak_near(range, lag))?
+        })
+    }
+
+    /// Whether a string sounds at `hz`, under its partial `multiple` that holds nearly all the power. Its
+    /// third partial tells: under a second of 80 % or more, a low E through a phone keeps about 2 to 5 % of
+    /// its power there, and a harmonic under 0.1 %. Its fundamental does not tell: either can have 1 % at
+    /// it, the harmonic from the open string it was touched on. Where the third is the one that is
+    /// alone, the fundamental has to. Two strings struck together ([`Self::struck`]) have none at all.
+    fn string_under(&self, range: Range, hz: f64, multiple: u32) -> bool {
+        let telling = if multiple == 3 { hz } else { 3.0 * hz };
+        self.rings(Range::Low, telling) && !self.struck(range, hz)
+    }
+
+    /// Whether the frame is one partial, at `hz`: it holds [`LONE_SHARE`] of the power in `range`, and most of
+    /// it in Low's window, at the same pitch. `range` alone cannot tell: in High's 19 ms two strings a
+    /// fourth apart are one peak. Low's window takes them apart, and the beat between them moves the
+    /// shorter one's reading off it.
+    fn is_lone(&self, range: Range, hz: f64) -> bool {
+        let rate = self.table.spec(Range::Low).analysis_rate;
+        self.partial_share(range, hz, 1.0) >= LONE_SHARE
+            && self
+                .frames
+                .get(slot(Range::Low))
+                .and_then(|frames| partial_near(frames.window(), rate, hz))
+                .is_some_and(|partial| partial.share >= 0.5 && agrees(partial.frequency_hz, hz))
     }
 
     /// The NSDF's peak at twice `pick`'s period, if it is the higher. The NSDF as it stands at the two
@@ -888,14 +951,20 @@ impl Analysis {
     /// does, once it rings clear. Two sines, A2 and D3, read 131.8 Hz in Mid; D3 and G3 read their
     /// mean, 174.5 Hz, in High, which cannot search 2τ there, and in Mid, which can. No range below
     /// Low: a reading no range can test is withheld while the chord rings.
+    ///
+    /// A frame that is one partial is one string without repeating ([`Self::is_lone`]), which a harmonic
+    /// over a room's noise does not.
     fn one_string(&self, range: Range, pick: &PitchEstimate) -> bool {
         let hz = pick.frequency_hz;
         let below = match self.selection {
             Selection::Auto(_) => [Range::Mid, Range::Low],
             Selection::Fixed(fixed) => [fixed, fixed],
         };
-        !self.in_chord()
-            || self.guard.is_anchor_note(hz)
+        if !self.in_chord() {
+            return true;
+        }
+        self.guard.is_anchor_note(hz)
+            || self.is_lone(range, hz)
             || [range]
                 .into_iter()
                 .chain(below.into_iter().filter(|&lower| lower < range))
@@ -1132,6 +1201,11 @@ impl Analysis {
 fn present(partial: crate::pitch::Partial, hz: f64) -> bool {
     partial.share >= FUNDAMENTAL_SHARE
         && (1_200.0 * (partial.frequency_hz / hz).log2()).abs() <= SAME_NOTE_CENTS
+}
+
+/// Whether two frequencies are one partial's ([`AGREES_CENTS`]).
+fn agrees(hz: f64, other: f64) -> bool {
+    (1_200.0 * (hz / other).log2()).abs() <= AGREES_CENTS
 }
 
 #[cfg(test)]

@@ -47,8 +47,9 @@ bytes are the same.
    A take with several plucks needs its window inside one.
 5. `check`, then `cargo nextest run -p diapason_dsp --test recorded`.
 
-**The owner's takes** come from `owner-redmi-2026-11-02.zip`, beside `just capture`'s output in
-`~/.local/share/diapason/captures/` on the owner's machine. Its source has no `url`. The owner listens
+**The owner's takes** come from `owner-redmi-<date>.zip`, one archive a session, beside `just capture`'s output in
+`~/.local/share/diapason/captures/` on the owner's machine. Their sources have no `url`. A `variant` of `harmonic` or
+`two-strings` is judged by a test of its own; a harmonic's `note` is the one that sounds, and two strings' the upper. The owner listens
 to a cut before it is pushed: the repository is public, and a phone hears the room.
 
 ## Traps

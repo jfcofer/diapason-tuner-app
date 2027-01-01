@@ -57,7 +57,16 @@
       "archive_sha256": "9090144d3e31dc0a730ca86c7209e0af8eda3791992702dc141c09e72547b1bd",
       "licence": "CC0-1.0",
       "evidence": "LICENSES/owner-redmi.txt",
-      "evidence_sha256": "c4aac766b72e27c0df581373af47cc9cb14a33c6cf5ef9e412af485792007af9"
+      "evidence_sha256": "8ea951251525047c4b9523b9fc214e67a96307cc97113c162b79dfb8cc5a2d4a"
+    },
+    "owner-redmi-2026-12-26": {
+      "library": "The owner's guitar through a Redmi 23117RA68G",
+      "version": "2026-12-26",
+      "archive": "owner-redmi-2026-12-26.zip",
+      "archive_sha256": "5475e9d5aeec6412b5a2668df406c1c61a9fdccdc06f3d6a31e4bc5ac4eeda24",
+      "licence": "CC0-1.0",
+      "evidence": "LICENSES/owner-redmi.txt",
+      "evidence_sha256": "8ea951251525047c4b9523b9fc214e67a96307cc97113c162b79dfb8cc5a2d4a"
     },
     "vsco-2-ce": {
       "library": "Versilian Studios VSCO 2 Community Edition",
@@ -433,6 +442,90 @@
         "method": "harmonic consensus: amplitude-weighted f_k/k over partials 1,2,3,4,5,6, each by phase advance; Hann 6989 samples (12 periods), hop 873, median",
         "uncertainty_cents": 1.169,
         "glide_cents": -8.6
+      }
+    },
+    {
+      "id": "phone_harm12_e2",
+      "file": "phone_harm12_e2.wav",
+      "source": "owner-redmi-2026-12-26",
+      "member": "harm12_e2.wav",
+      "member_sha256": "2b5fe1f8e42ecb5683bb08d72231b4023ef37fb3dd2fa40c1a5593b44aba1697",
+      "channel": "mono",
+      "start_frame": 124800,
+      "frames": 62400,
+      "instrument": "guitar",
+      "variant": "harmonic",
+      "set": "phone",
+      "note": "E3",
+      "sample_rate": 48000,
+      "bits": 24,
+      "sha256": "3a5c654ba78f71a7648594cbeed3aa08b3e64b64d6f32284289151f2e0e82b4b",
+      "reference": {
+        "hz": 164.4994,
+        "first_partial_hz": 164.2719,
+        "window_ms": [
+          400,
+          1200
+        ],
+        "method": "harmonic consensus: amplitude-weighted f_k/k over partials 1,2,3,5, each by phase advance; Hann 3494 samples (12 periods), hop 436, median",
+        "uncertainty_cents": 2.475,
+        "glide_cents": -7.23
+      }
+    },
+    {
+      "id": "phone_harm5_a2",
+      "file": "phone_harm5_a2.wav",
+      "source": "owner-redmi-2026-12-26",
+      "member": "harm5_a2.wav",
+      "member_sha256": "fc2611802fba1e28833b24c9d4153484b2bae78e8143c83197de614220ea434b",
+      "channel": "mono",
+      "start_frame": 100800,
+      "frames": 72000,
+      "instrument": "guitar",
+      "variant": "harmonic",
+      "set": "phone",
+      "note": "A4",
+      "sample_rate": 48000,
+      "bits": 24,
+      "sha256": "72aa6b5a2896ea04704d101fdee32df38de6545de2968ff57da387e46b96180f",
+      "reference": {
+        "hz": 437.5622,
+        "first_partial_hz": 437.5617,
+        "window_ms": [
+          400,
+          1200
+        ],
+        "method": "harmonic consensus: amplitude-weighted f_k/k over partials 1,2, each by phase advance; Hann 1309 samples (12 periods), hop 163, median",
+        "uncertainty_cents": 1.415,
+        "glide_cents": -0.95
+      }
+    },
+    {
+      "id": "phone_harm7_d3",
+      "file": "phone_harm7_d3.wav",
+      "source": "owner-redmi-2026-12-26",
+      "member": "harm7_d3.wav",
+      "member_sha256": "b91eeeba8f65fcb4712a74c823bcc8497092cc84401cd361ab475e54a5814d6b",
+      "channel": "mono",
+      "start_frame": 137280,
+      "frames": 88320,
+      "instrument": "guitar",
+      "variant": "harmonic",
+      "set": "phone",
+      "note": "A4",
+      "sample_rate": 48000,
+      "bits": 24,
+      "sha256": "ab578bdb11a5b05702847e283671096270c4b343370960c3a80beb2342ac710f",
+      "reference": {
+        "hz": 439.8555,
+        "first_partial_hz": 439.8555,
+        "window_ms": [
+          340,
+          740
+        ],
+        "method": "harmonic consensus: amplitude-weighted f_k/k over partials 1, each by phase advance; Hann 1309 samples (12 periods), hop 163, median",
+        "uncertainty_cents": 1.191,
+        "glide_cents": -4.47
       }
     },
     {
