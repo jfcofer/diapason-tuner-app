@@ -21,7 +21,7 @@ decision (`adr/0039`), as a share of a core at full speed (`AUDIO_ENGINE.md` §1
 
 **`docs/agents/tasks/T-033b-the-other-states.md`** (todo): `too loud`, the route-change indicator, the haptic tick on lock, and the low-power rates.
 It needs a peak from the engine, so its plan needs the owner's approval first.
-**Waiting on the Redmi and a person:** `T-042` (the owner plays harmonics at the three frets, and a low E with an A); `T-002d` (L3/L4 need a call, L10 the silenced mic); `T-039` (a recording of a real hum). The owner's takes are in `~/.local/share/diapason/captures/` on their machine, with the archive the
+**Waiting on the Redmi and a person:** `T-002d` (L3/L4 need a call, L10 the silenced mic); `T-039` (a recording of a real hum). The owner's takes are in `~/.local/share/diapason/captures/` on their machine, with the archive the
 `phone` fixtures were cut from.
 
 ## What exists now
@@ -88,7 +88,7 @@ re-litigate one without a new ADR. **Traps a session would otherwise re-discover
 ## Next up (in order)
 
 1. **`T-033b`** (the rest of the tuner's states, and the haptic tick). Its plan needs the owner.
-2. **`T-002e`** and `T-002f`, then `T-033c`. `T-002d`'s rows and `T-042`'s verdict whenever the Redmi is attached.
+2. **`T-002e`** and `T-002f`, then `T-033c`. `T-002d`'s rows whenever the Redmi is attached.
 3. **`T-023`** (a fifth from silence). Host work, on the owner's takes. `adr/0034` lists what has failed.
 4. **To close M2:** `T-003h`; and, on a quiet host, the owner's `just bench`, then `just bench-baseline`
    (it adopts `chain/smooth`, `chain/chord`, `chain/strum`, `chain/weak`; `T-019`'s hook). `T-004` as slices need it.
