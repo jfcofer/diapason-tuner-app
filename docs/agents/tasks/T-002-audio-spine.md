@@ -26,18 +26,18 @@ diagnosable.
 
 ## Acceptance criteria
 
-- [ ] `AudioBackend` trait with `AAudio` (amended from `Oboe`: `adr/0020`), `CoreAudio` and
-      `Offline` implementations; `Cpal` may be stubbed
-- [ ] A shared backend conformance test suite that every backend passes
-- [ ] Duplex stream: microphone in and output out simultaneously, one clock
-- [ ] Microphone permission flow on both platforms, including denial and revocation-while-running,
+- [x] `AudioBackend` trait with `AAudio` (amended from `Oboe`: `adr/0020`) and `Offline`
+      implementations (`CoreAudio` left with iOS, `adr/0035`)
+- [x] A shared backend conformance test suite that every backend passes
+- [x] Duplex stream: microphone in and output out simultaneously, one clock
+- [x] Microphone permission flow on Android, including denial and revocation-while-running,
       with the metronome path unaffected by denial
 - [ ] Diagnostics overlay reports: actual sample rate, buffer size, measured round-trip latency,
       callback worst-case duration, xrun count, and (Android) the input preset actually obtained
 - [ ] Every row of the lifecycle matrix in `PLATFORM_AUDIO.md` §5 behaves as specified, verified on
       device, with an integration test where automatable
 - [x] Zero-allocation test passes: 10 s through `OfflineBackend` with `assert_no_alloc` armed
-- [ ] Stream rebuilds cleanly on device disconnect and route change, off the RT thread
+- [x] Stream rebuilds cleanly on device disconnect and route change, off the RT thread
 - [ ] Measured latency recorded in the journal for every reference device available (today: the
       Redmi 23117RA68G only - see Implementation notes)
 
@@ -60,7 +60,7 @@ Mac and no iPhone.
 - `T-002f` — round-trip latency, estimated in-app and checked against OboeTester (added 2026-10-21).
 
 **Amended 2026-11-01 (`adr/0035`):** Android only for 1.0, so the `CoreAudio` backend and "both
-platforms" in the criteria above no longer bind this task. This task is done when all its slices are, plus whatever the slices could not reach is listed as open
+platforms" left the criteria above. Ticked 2027-01-01 from the slices that proved them (`T-002a`, `T-002b`, `T-002d`). This task is done when all its slices are, plus whatever the slices could not reach is listed as open
 in STATE.md. **Criterion amended before work started:** "all four reference devices" became "every
 reference device available". Four devices cannot be measured with one, and a criterion nobody can
 meet only gets ticked dishonestly or ignored. **Amended 2026-10-09 (`T-010`):** the Android backend

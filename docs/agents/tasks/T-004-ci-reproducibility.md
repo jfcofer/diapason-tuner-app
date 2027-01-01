@@ -21,7 +21,7 @@ Each one is real; none blocks `T-002`. Read `docs/CI_RELEASE.md` §1 and
 
 ## Acceptance criteria
 
-- [ ] `just`, `cargo-nextest`, `cargo-deny`, `shellcheck` and `cargo-ndk` (used by
+- [ ] `just`, `cargo-nextest`, `cargo-deny` and `cargo-ndk` (used by
       `just test-android-device`; 4.1.2 locally) are installed at versions pinned in
       `tools/versions.env`. Check that `taiki-e/install-action` accepts `tool@version` before
       relying on it. `doctor` compares versions, not just presence, and the selftest proves it
@@ -45,7 +45,7 @@ plugin's SwiftPM support, which is its own task: see STATE.md.
 
 ## Implementation notes
 
-_Fill in during the work._
+- `shellcheck` left the first criterion: `T-036` pinned it, in `versions.env`, the toolchain action and `doctor`.
 
 ## Verification performed
 
