@@ -71,6 +71,6 @@ agent from "improving" a deliberate choice.
 | [0048](0048-goldens-come-from-ci.md) | Golden images are the ones CI drew, fetched by a recipe; supersedes part of 0016 | Accepted |
 | [0049](0049-the-lock-takes-a-median.md) | The lock judges the median of 250 ms on the note the needle shows; supersedes part of 0032 | Accepted |
 | [0050](0050-a-stopped-session-speaks-when-asked.md) | A session with no stream sleeps, and speaks once when asked; supersedes part of 0022 | Accepted |
-| [0051](0051-rust-1-101.md) | Rust 1.101.0 | Accepted |
+| [0051](0051-rust-1-101.md) | Rust 1.101.0, for the engine the app ships too | Accepted |
 | [0052](0052-one-partial-is-one-string.md) | A frame that is one partial is one string: a harmonic shows its note | Accepted |
 | [0053](0053-a-common-period-is-remembered.md) | While two strings ring, a multiple of their common period is no note without its fundamental | Accepted |

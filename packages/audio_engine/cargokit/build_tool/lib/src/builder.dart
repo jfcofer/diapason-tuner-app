@@ -147,7 +147,12 @@ class RustBuilder {
   CargoBuildOptions? get _buildOptions =>
       environment.crateOptions.cargo[environment.configuration];
 
-  String get _toolchain => _buildOptions?.toolchain.name ?? 'stable';
+  // Diapason's change to cargokit, with a line in rustup.dart (docs/adr/0051): without a cargokit.yaml, the toolchain is the one
+  // rust-toolchain.toml pins. `rustup run stable` overrides that file, so releases were built with
+  // whatever "stable" was on the machine.
+  late final String _toolchain = _buildOptions?.toolchain.name ??
+      _pinnedToolchain(environment.manifestDir) ??
+      'stable';
   String get _effectiveToolchain => _resolvedToolchain ?? _toolchain;
 
   /// Returns the path of directory containing build artifacts.
@@ -258,4 +263,19 @@ class RustBuilder {
       'AR_${target.rust}': path.join(sdkPath, 'llvm', 'bin', 'llvm-ar$exe'),
     };
   }
+}
+
+/// The channel of the nearest rust-toolchain.toml at or above [manifestDir].
+String? _pinnedToolchain(String manifestDir) {
+  for (var dir = Directory(path.canonicalize(manifestDir));
+      dir.parent.path != dir.path;
+      dir = dir.parent) {
+    final file = File(path.join(dir.path, 'rust-toolchain.toml'));
+    if (file.existsSync()) {
+      return RegExp(r'^channel\s*=\s*"([^"]+)"', multiLine: true)
+          .firstMatch(file.readAsStringSync())
+          ?.group(1);
+    }
+  }
+  return null;
 }
