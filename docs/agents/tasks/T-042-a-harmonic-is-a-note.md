@@ -1,14 +1,11 @@
 ---
 id: T-042
 title: A 7th-fret harmonic shows its note
-status: blocked
+status: done
 milestone: M3
 owner: claude
 created: 2026-12-26
 ---
-
-**Blocked on the owner playing harmonics on the Redmi** (since 2027-01-01). The code is done (`adr/0052`) and judged on their recordings; whether it
-feels right at the 5th, 7th and 12th frets is theirs to say.
 
 ## Goal
 
@@ -50,7 +47,7 @@ A 7th-fret harmonic is the string's third partial: B3 on the low E, an octave an
 - [x] Each pluck of a 7th-fret harmonic shows its note within 150 ms and for most of its first second, or the ADR says why it cannot.
       It does on most; `adr/0052` has every pluck, and why one of the D string's is at 38 %.
 - [x] The two chord tests above, the recorded fixtures and the tests of `T-039` hold as they are. Three ukulele fixtures read better.
-- [ ] The owner has played harmonics at the three frets on the Redmi.
+- [x] The owner has played harmonics at the three frets on the Redmi, a low E with an A, and tuned as usual (2027-01-01): it all feels right.
 
 ## Out of scope
 
@@ -77,4 +74,4 @@ Decision: `adr/0052`. What this file said before the work, and what was found:
 - **On the Redmi:** `just test-android-device --release` passes: no block dropped in a minute, and its own A4 locked in 840 of 840 readings.
   `just bench-android`, slowest cores: a note 8.5 % of a core, two strings 7.9 %, a strum 8.6 %, a weak low E 10.8 %. On 2026-12-24 they were 9.6, 9.1,
   and 12.2 % for the first, second and last, with an older compiler and a warmer phone. Not saved as the baseline: the phone reported thermal pressure.
-- **The dev flavour with this code is on the Redmi,** a profile build, for the owner to play.
+- **The owner's verdict** was on the dev flavour with this code, a profile build.

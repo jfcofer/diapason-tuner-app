@@ -3,7 +3,7 @@
 **Agent:** Claude Code (Opus 5.6)  **Task:** T-042, T-023, T-044  **Milestone:** M3
 
 ## Done
-- A harmonic at the 5th, 7th or 12th fret shows its note (`adr/0052`). A real low E with an A no longer shows an A1 (`adr/0053`).
+- A harmonic at the 5th, 7th or 12th fret shows its note (`adr/0052`). A real low E with an A no longer shows an A1 (`adr/0053`). The owner played both on the phone: it all feels right.
 - Rust 1.101.0 (`adr/0051`), and for the first time in the app too: cargokit had been using whatever "stable" was installed.
 - Statements that were no longer true, in `ARCHITECTURE.md`, `AUDIO_ENGINE.md` §8 and three open tasks. The haptic tick on lock had no slice to build it.
 
@@ -23,5 +23,4 @@
 - Cargo 1.101 puts test and bench binaries elsewhere. A copy from `target/release/deps` would have been an old build.
 
 ## Left for next session
-- The owner's verdict on the phone, where the dev flavour has this code.
 - `T-033b`, whose plan needs the owner. Its file is new.
