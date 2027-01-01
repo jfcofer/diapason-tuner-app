@@ -44,7 +44,8 @@
 //! - `stress`: reported only;
 //! - `phone`, the owner's guitar through the reference phone (`docs/adr/0037`): over the whole
 //!   recording, no frame shows the note in another octave with that octave known, on the estimate
-//!   or the needle (`T-035`). Its cents, and the other notes its attacks and tails show, are
+//!   or the needle (`T-035`). Three of them are harmonics and one is two strings, by `variant`, each with a
+//!   test of its own (`docs/adr/0052`, `0053`). Its cents, and the other notes its attacks and tails show, are
 //!   reported: no budget covers them yet (`T-003g`).
 //!
 //! `cargo test -p diapason_dsp --test recorded -- --nocapture` prints the table.
@@ -95,6 +96,10 @@ const CEILINGS: [(&str, f64); 14] = [
     ("violin_pizz_g3", 3.0), // −1.025
 ];
 
+/// The manifest's `variant` of a string touched at a node, and of two strings struck together.
+const HARMONIC: &str = "harmonic";
+const TWO_STRINGS: &str = "two-strings";
+
 /// What a fixture is held to: the manifest's `set`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Set {
@@ -130,6 +135,7 @@ struct Fixture {
     id: String,
     file: String,
     instrument: String,
+    variant: String,
     set: Set,
     sample_rate: u32,
     bits: u16,
@@ -199,6 +205,7 @@ fn manifest() -> Vec<Fixture> {
                 id: text(entry, "id").to_owned(),
                 file: text(entry, "file").to_owned(),
                 instrument: text(entry, "instrument").to_owned(),
+                variant: text(entry, "variant").to_owned(),
                 set: match text(entry, "set") {
                     "gold" => Set::Gold,
                     "ceiling" => Set::Ceiling,
@@ -498,14 +505,125 @@ fn stress_fixtures_are_recorded() {
 #[test]
 fn a_string_through_the_phone_never_shows_another_octave_as_known() {
     let rows = measure_set(Set::Phone);
+    // Judged from the pluck on, in `a_harmonic_shows_its_note`.
+    let harmonics: Vec<String> = manifest()
+        .into_iter()
+        .filter(|f| f.variant == HARMONIC)
+        .map(|f| f.id)
+        .collect();
     let failing: Vec<&Row> = rows
         .iter()
-        .filter(|row| row.wrong_octave > 0 || row.frames == 0)
+        .filter(|row| row.frames == 0 || (row.wrong_octave > 0 && !harmonics.contains(&row.id)))
         .collect();
     assert!(
         failing.is_empty(),
         "another octave shown as known: {failing:#?}"
     );
+}
+
+/// Every frame of a whole recording, each with its end in ms.
+fn frames(fixture: &Fixture) -> Vec<(f64, Frame)> {
+    let mut tuner = Tuner::new(
+        fixture.sample_rate,
+        Selection::Auto(home(&fixture.instrument)),
+    );
+    let mut frames = Vec::new();
+    tuner.push(&samples(fixture), |frame: &Frame| {
+        let end = index_to_f64(usize::try_from(frame.end).unwrap());
+        let ms = end * 1e3 / f64::from(fixture.sample_rate);
+        frames.extend([(ms, *frame)]);
+    });
+    frames
+}
+
+/// Frames whose needle shows the octave below the fixture's reference.
+fn on_the_octave_below(fixture: &Fixture) -> usize {
+    frames(fixture)
+        .into_iter()
+        .filter_map(|(_, frame)| frame.display)
+        .filter(|&hz| cents(hz, fixture.reference_hz / 2.0).abs() <= GROSS_CENTS)
+        .count()
+}
+
+/// When the string is plucked, in ms: the first 5 ms whose level is 12 dB over the quietest of the 50 ms
+/// before them, and over −35 dBFS, as `T-031` found a pluck.
+fn plucked_at(fixture: &Fixture) -> f64 {
+    let audio = samples(fixture);
+    let block = usize::try_from(fixture.sample_rate / 200).unwrap();
+    let levels: Vec<f64> = audio
+        .chunks_exact(block)
+        .map(|b| 10.0 * (b.iter().map(|&x| f64::from(x).powi(2)).sum::<f64>()).log10())
+        .map(|db| db - 10.0 * index_to_f64(block).log10())
+        .collect();
+    let at = (10..levels.len())
+        .find(|&i| {
+            let before = levels[i - 10..i].iter().copied().fold(f64::MAX, f64::min);
+            levels[i] > -35.0 && levels[i] - before >= 12.0
+        })
+        .unwrap_or_else(|| panic!("{}: no pluck", fixture.id));
+    index_to_f64(at) * 5.0
+}
+
+/// **A harmonic shows its note** (`docs/adr/0052`): a string touched at its 5th, 7th or 12th fret is on the
+/// needle within 150 ms of the pluck, and for at least three quarters of the second after it. Before, the
+/// D string's 7th-fret harmonic took 438 ms and was there for half of it: what is left of the open string
+/// made it two strings. From the pluck on, no frame shows another octave as known: before it, the cuts hold
+/// the last of the note played before, which a chain that starts there can misread.
+#[test]
+fn a_harmonic_shows_its_note() {
+    let harmonics: Vec<Fixture> = manifest()
+        .into_iter()
+        .filter(|f| f.variant == HARMONIC)
+        .collect();
+    assert_eq!(harmonics.len(), 3, "the 5th, the 7th and the 12th fret");
+    for fixture in &harmonics {
+        let pluck = plucked_at(fixture);
+        let near = |hz: f64, cents: fn(f64, f64) -> f64| {
+            cents(hz, fixture.reference_hz).abs() <= GROSS_CENTS
+        };
+        let played: Vec<(f64, Frame)> = frames(fixture)
+            .into_iter()
+            .filter(|&(ms, _)| ms >= pluck)
+            .collect();
+        let another_octave = played
+            .iter()
+            .filter(|(_, frame)| frame.octave == Octave::Known)
+            .flat_map(|(_, frame)| [frame.estimate.map(|e| e.frequency_hz), frame.display])
+            .flatten()
+            .filter(|&hz| near(hz, pitch_class_cents) && !near(hz, cents))
+            .count();
+        let second: Vec<(f64, bool)> = played
+            .iter()
+            .take_while(|&&(ms, _)| ms < pluck + 1_000.0)
+            .map(|(ms, frame)| (ms - pluck, frame.display.is_some_and(|hz| near(hz, cents))))
+            .collect();
+        let first = second.iter().find(|(_, on)| *on).map(|&(ms, _)| ms);
+        let share =
+            index_to_f64(second.iter().filter(|(_, on)| *on).count()) / index_to_f64(second.len());
+        report(format_args!(
+            "{:<20} first after {first:.0?} ms, {:.0} % of the second",
+            fixture.id,
+            100.0 * share
+        ));
+        assert_eq!(another_octave, 0, "{}: another octave, known", fixture.id);
+        assert!(
+            first.is_some_and(|ms| ms <= 150.0) && share >= 0.75,
+            "{}: first after {first:?} ms, {share:.2} of the second",
+            fixture.id
+        );
+    }
+}
+
+/// A string's octave partial outlives the rest of it: a ukulele's E4 showed an E3, no string of its, on 40
+/// needle frames of its last half second (`docs/adr/0052`). Over the whole recording, not its window.
+#[test]
+fn a_decaying_string_never_shows_the_octave_below_it() {
+    let fixture = manifest()
+        .into_iter()
+        .find(|f| f.id == "ukulele_e4")
+        .unwrap();
+    let below = on_the_octave_below(&fixture);
+    assert_eq!(below, 0, "needle frames an octave low");
 }
 
 /// The share of the time the needle shows a note, from its first frame to its last, for which the lock is
@@ -537,7 +655,7 @@ fn locked_share(fixture: &Fixture, off: f64) -> f64 {
 fn a_string_in_tune_is_locked_most_of_the_time_and_one_out_of_tune_is_not() {
     let plucked: Vec<Fixture> = manifest()
         .into_iter()
-        .filter(|f| f.instrument != "violin" && f.set != Set::Stress)
+        .filter(|f| f.instrument != "violin" && f.set != Set::Stress && f.variant != TWO_STRINGS)
         .collect();
     let offs = [0.0, 2.0, -2.0, 6.0, -6.0, 10.0, -10.0];
     let shares: Vec<[f64; 7]> = std::thread::scope(|scope| {
