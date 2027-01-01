@@ -147,6 +147,15 @@ for so in "${engines[@]}"; do
     else
         ok "$abi: links AAudio, no C++ runtime" "$imports AAudio imports"
     fi
+    # The compiler writes its version into what it builds. cargokit picked its own until adr/0051, and every
+    # other check of the pin passed.
+    built_by="$("$readelf" -p .comment "$so" 2>/dev/null | grep -oP 'rustc version \K[0-9.]+' | sort -u | tr '\n' ' ')"
+    if [[ "$built_by" == "$RUST_VERSION " ]]; then
+        ok "$abi: built by the pinned Rust" "$RUST_VERSION"
+    else
+        fail "$abi: the engine was built by Rust ${built_by:-unknown}, not the pinned $RUST_VERSION" \
+             "cargokit must take the toolchain from rust-toolchain.toml (docs/adr/0051)."
+    fi
     kb=$(( $(stat -c%s "$so") / 1024 ))
     if (( kb > ENGINE_FAIL_KB )); then
         fail "$abi: libdiapason_ffi.so is ${kb} KB (fails above ${ENGINE_FAIL_KB} KB)" \

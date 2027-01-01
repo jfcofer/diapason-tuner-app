@@ -4,7 +4,7 @@
 
 ## Done
 - A harmonic at the 5th, 7th or 12th fret shows its note (`adr/0052`). A real low E with an A no longer shows an A1 (`adr/0053`).
-- Rust 1.101.0 (`adr/0051`).
+- Rust 1.101.0 (`adr/0051`), and for the first time in the app too: cargokit had been using whatever "stable" was installed.
 - Statements that were no longer true, in `ARCHITECTURE.md`, `AUDIO_ENGINE.md` §8 and three open tasks. The haptic tick on lock had no slice to build it.
 
 ## Tried and abandoned
@@ -19,6 +19,7 @@
 - The chain had read the fourth's true common period, 27.4 Hz at 0.99 clarity, for 300 ms, and then forgot it.
 - `T-023`'s unequal strums had been fixed by an earlier change and nobody had looked. They are gated now.
 - The plan for this session said that the 5th fret fails as badly as the 7th. It does not: most of that blank is the silence before the first pluck.
+- **A failed Android build passed for a good one:** `just … | tail` hides the exit code, and `check-android-release` reads whatever bundle is there. CI caught it.
 - Cargo 1.101 puts test and bench binaries elsewhere. A copy from `target/release/deps` would have been an old build.
 
 ## Left for next session

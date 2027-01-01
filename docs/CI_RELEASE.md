@@ -12,7 +12,7 @@ This document owns **everything between a commit and a user**.
 | `dart` | ubuntu-24.04 | `fmt-check-dart`, `lint-dart` (analyze incl. riverpod_lint, `adr/0014`), `test-dart` | Yes |
 | `goldens` | ubuntu-24.04 | `goldens`; on a failure it uploads the images it drew (`adr/0016`, `adr/0048`) | Yes |
 | `checks` | ubuntu-24.04 | `doctor-selftest`, `fmt-check-kotlin`, `check-drift`, `ios-project-check`, `check-deps`, `docs-check`, `pr-check-selftest`, `android-device-selftest`, `pr-check` (pull requests), `lint-ci` | Yes |
-| `build-android` | ubuntu-24.04 | `build-android prod`, `check-android-release` (targetSdk, 16 KB alignment, size, no patrol code or INTERNET, no backup), `build-android-tests` (`adr/0026`) | Yes |
+| `build-android` | ubuntu-24.04 | `build-android prod`, `check-android-release` (targetSdk, 16 KB alignment, the pinned Rust, size, no patrol code or INTERNET, no backup), `build-android-tests` (`adr/0026`) | Yes |
 | `build-ios` | macos-26 | `build-ios-unsigned prod`, `check-ios-release` (privacy manifest *in the .app*, mic string, MinimumOSVersion, Rust linked). Kept until it would need iOS-only work (`adr/0035`) | Yes |
 | `bench` | — | Criterion vs. the committed baseline, > 10 % regression fails | Local only (`just bench`): the baseline belongs to one host, so a CI job needs a dedicated runner first (`T-003a`) |
 | `integration` | — | Engine contract and lifecycle matrix on a real phone (`adr/0026`) | Local only (`just test-integration-android`): no CI runner has a device |
