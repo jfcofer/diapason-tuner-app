@@ -1,11 +1,14 @@
 ---
 id: T-042
 title: A 7th-fret harmonic shows its note
-status: todo
+status: blocked
 milestone: M3
-owner: unassigned
+owner: claude
 created: 2026-12-26
 ---
+
+**Blocked on the owner playing harmonics on the Redmi** (since 2027-01-01). The code is done (`adr/0052`) and judged on their recordings; whether it
+feels right at the 5th, 7th and 12th frets is theirs to say.
 
 ## Goal
 
@@ -42,10 +45,12 @@ A 7th-fret harmonic is the string's third partial: B3 on the low E, an octave an
 
 ## Acceptance criteria
 
-- [ ] `just verify` passes; all six CI jobs green.
-- [ ] One or two of the owner's harmonics are fixtures under `adr/0037`, 5th and 12th fret among those tested.
-- [ ] Each pluck of a 7th-fret harmonic shows its note within 150 ms and for most of its first second, or the ADR says why it cannot.
-- [ ] The two chord tests above, the recorded fixtures and the tests of `T-039` hold as they are.
+- [x] `just verify` passes; all six CI jobs green.
+- [x] One or two of the owner's harmonics are fixtures under `adr/0037`, 5th and 12th fret among those tested. Three are.
+- [x] Each pluck of a 7th-fret harmonic shows its note within 150 ms and for most of its first second, or the ADR says why it cannot.
+      It does on most; `adr/0052` has every pluck, and why one of the D string's is at 38 %.
+- [x] The two chord tests above, the recorded fixtures and the tests of `T-039` hold as they are. Three ukulele fixtures read better.
+- [ ] The owner has played harmonics at the three frets on the Redmi.
 
 ## Out of scope
 
@@ -53,4 +58,20 @@ Pinch harmonics (`AUDIO_ENGINE.md` §2 has them). Naming the string a harmonic b
 
 ## Implementation notes
 
+Decision: `adr/0052`. What this file said before the work, and what was found:
+
+- **The case it describes, no fundamental and no octave, was the smaller part.** On the D string most withheld frames read 220 Hz, half the
+  harmonic, and were held back by the chord's latch, which asks for a repetition a harmonic over noise does not give.
+- **The high E's was the same cause,** not another one: its frames were held by the same latch. It gained least (the first pluck, 59 to 73 %).
+- **The trial broke the chord tests** because it measured the share in the range's own window, where two strings are one peak.
+- **Left as it is:** in the last 100 ms of a note's decay, a chain that *starts* there can read a harmonic an octave low with its octave known (5 frames
+  before one pluck). The harmonics' test judges from the pluck on for that reason.
+
 ## Verification performed
+
+2027-01-01, Fedora 45, rustc 1.101.0, no phone attached.
+
+- **The new tests fail on the old code:** the harmonics (435 ms and 49 % of the second on the D string's, now 122 ms and 86 %), the ukulele's octave, and the phone set's octave gate.
+- **All sixteen single-string takes, old against new,** pluck by pluck: `adr/0052` has the table. `just replay` shows any one of them.
+- **Cost:** `chain/analysis`, `chord`, `strum` and `weak`, three alternating runs each: +0.7, +0.3, +1.5 and +0.2 %.
+- **Not done:** the phone. `just bench-android` and `just test-android-device --release` are owed when it is attached.
